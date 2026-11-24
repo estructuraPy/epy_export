@@ -74,6 +74,7 @@ from ._core._runtime import pin_system_icu
 from ._ui._theme import DEFAULT_THEME, apply_chrome
 from ._ui._theme import apply as apply_theme
 from ._ui._theme import names as theme_names
+from ._ui._updates import open_releases
 from .epy_suite_connect._adapters import _docs as docs_adapter
 from .epy_suite_connect._adapters._adapter import (
     available,
@@ -90,7 +91,7 @@ from .epy_suite_connect._contract._engine import (
 )
 from .epy_suite_connect._data._catalog import ENGINES, engine, engine_ids
 
-__version__ = "0.4.0"
+__version__ = "0.5.0"
 __author__ = "Ing. Angel Navarro-Mora M.Sc."
 
 if TYPE_CHECKING:
@@ -138,6 +139,7 @@ __all__ = [
     "installed",
     "is_truthy",
     "load_backend",
+    "open_releases",
     "parse_front_matter",
     "parse_header_cells",
     "pin_system_icu",

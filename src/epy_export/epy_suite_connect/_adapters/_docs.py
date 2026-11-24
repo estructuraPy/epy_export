@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 from collections.abc import Collection
 from pathlib import Path
@@ -35,7 +36,92 @@ from ..._core._backends import (
 from ..._core._frontmatter import strip_front_matter
 from .._contract._engine import Engine, RenderOptions
 
-__all__ = ["emit_all", "refuse_latex_errors", "understands"]
+__all__ = [
+    "emit_all",
+    "refuse_empty_headings",
+    "refuse_latex_errors",
+    "refuse_pdf_defects",
+    "refuse_unsafe_source",
+    "understands",
+]
+
+UNSAFE_GLYPHS = frozenset("✓✗◐►□�•▪▫●○─═│┌┐└┘├┤┬┴┼")
+HEADING_RE = re.compile(r"^(#{1,6})\s+")
+MANUAL_NUMBER_RE = re.compile(
+    r"^(#{1,6})\s+(?:§\s*)?(?:(?:Capítulo|Apéndice|Sección)\s+[0-9A-F]"
+    r"|[0-9]+(?:\.[0-9]+)+|[A-F]\.[0-9]+)\b"
+)
+
+
+def refuse_unsafe_source(source: Path) -> None:
+    """Refuse a source carrying glyphs the PDF fonts cannot render."""
+    try:
+        text = source.read_text(encoding="utf-8")
+    except OSError:
+        return
+    unsafe = "".join(sorted(set(text) & UNSAFE_GLYPHS))
+    if unsafe:
+        raise RenderFailedError(
+            f"unsafe glyphs in {source.name}: {unsafe}; "
+            "replace them with words or ASCII"
+        )
+
+
+def refuse_empty_headings(source: Path) -> None:
+    """Refuse a source with a heading that has no text before the next one."""
+    try:
+        lines = source.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return
+    headings = [
+        index for index, line in enumerate(lines) if HEADING_RE.match(line)
+    ]
+    for position, index in enumerate(headings):
+        if MANUAL_NUMBER_RE.match(lines[index]):
+            raise RenderFailedError(
+                "manual heading number in "
+                f"{source.name}: {lines[index].strip()}"
+            )
+        end = (
+            headings[position + 1]
+            if position + 1 < len(headings)
+            else len(lines)
+        )
+        if not any(item.strip() for item in lines[index + 1 : end]):
+            raise RenderFailedError(
+                f"empty heading in {source.name}: {lines[index].strip()}"
+            )
+
+
+def refuse_pdf_defects(pdf: Path) -> None:
+    """Refuse a PDF with unresolved refs or replacement glyphs."""
+    try:
+        head = pdf.read_bytes()[:5]
+    except OSError:
+        return
+    if not head.startswith(b"%PDF"):
+        return
+    try:
+        from pypdf import PdfReader
+    except ImportError:
+        return
+    try:
+        reader = PdfReader(str(pdf))
+        text = "\n".join(
+            (page.extract_text() or "") for page in reader.pages
+        )
+    except Exception as exc:
+        raise RenderFailedError(
+            f"the exported PDF cannot be read: {exc}"
+        ) from exc
+    if "??" in text:
+        raise RenderFailedError(
+            "unresolved cross-reference in the exported PDF"
+        )
+    if any(glyph in text for glyph in "□�"):
+        raise RenderFailedError(
+            "replacement glyph in the exported PDF"
+        )
 
 _UNDERSTOOD = (
     "appearance",
@@ -376,6 +462,8 @@ def emit_all(
         RenderFailedError: When LaTeX errored, or a requested file is
             not on disk afterwards.
     """
+    refuse_unsafe_source(source)
+    refuse_empty_headings(source)
     source, _repaired = staged_for_latex(source, output_dir)
     job = _job(
         source, output_dir, formats, opts,
@@ -407,4 +495,6 @@ def emit_all(
             + ", ".join(str(path) for path in missing)
             + "; the underlying Quarto or LaTeX run failed."
         )
+    if "pdf" in formats:
+        refuse_pdf_defects(output_dir / f"{source.stem}.pdf")
     return produced

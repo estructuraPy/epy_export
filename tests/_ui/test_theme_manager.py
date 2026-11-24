@@ -1,0 +1,611 @@
+"""The shared theme menu, editor, gallery and controller, offscreen.
+
+Every modal is replaced by a stand-in: a test must not wait on a dialog
+nobody can close. Widgets stay hidden and are deleted when the test ends.
+"""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+import pytest
+
+from epy_export._core._runtime import pin_system_icu
+
+pin_system_icu()
+
+from PySide6.QtGui import QColor  # noqa: E402
+from PySide6.QtWidgets import QDialog, QMenu, QMessageBox  # noqa: E402
+
+from epy_export._ui import _theme, theme_manager  # noqa: E402
+
+
+class _Settings:
+    """A QSettings stand-in with only the two methods the controller uses."""
+
+    def __init__(self, **values: object) -> None:
+        self.values: dict[str, object] = dict(values)
+
+    def value(self, key: str, default: object = None) -> object:
+        return self.values.get(key, default)
+
+    def setValue(self, key: str, value: object) -> None:  # noqa: N802
+        self.values[key] = value
+
+
+class _App:
+    """A QApplication stand-in that records the stylesheet."""
+
+    def __init__(self) -> None:
+        self.sheet = ""
+
+    def setStyleSheet(self, sheet: str) -> None:  # noqa: N802
+        self.sheet = sheet
+
+    def styleSheet(self) -> str:  # noqa: N802
+        return self.sheet
+
+
+@pytest.fixture(scope="module")
+def qt_app():
+    """One offscreen QApplication for this file."""
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    return QApplication.instance() or QApplication([])
+
+
+@pytest.fixture(autouse=True)
+def clean_catalogue(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Give every test its own empty custom-theme directory."""
+    monkeypatch.setenv("EPY_SUITE_THEMES_DIR", str(tmp_path / "themes"))
+    _theme.use_namespace("")
+    _theme.reload_user_themes()
+    yield
+    _theme.use_namespace("")
+    _theme.reload_user_themes()
+
+
+def test_translations_fall_back_and_format() -> None:
+    assert (
+        theme_manager._tr("es", "saved", name="Tema")
+        == "Tema guardado: Tema"
+    )
+    assert theme_manager._tr("xx", "menu") == "Theme"
+    assert theme_manager._tr("es", "not-a-key") == "not-a-key"
+    assert theme_manager._tr("es", "editor") == "Editor de temas"
+
+
+def test_initial_theme_prefers_default_then_stored_then_fallback() -> None:
+    chosen = _Settings(theme_default="technical", theme="academic")
+    assert theme_manager.initial_theme(chosen) == "technical"
+    stored = _Settings(theme_default="gone", theme="academic")
+    assert theme_manager.initial_theme(stored) == "academic"
+    empty = _Settings(theme_default="gone", theme="also-gone")
+    assert theme_manager.initial_theme(empty) == _theme.DEFAULT_THEME
+
+
+def test_a_theme_swatch_is_drawn_at_the_requested_size(
+    qt_app: object,
+) -> None:
+    swatch = theme_manager.theme_swatch("craft", 40)
+    assert swatch.width() == 40
+    assert swatch.height() == int(40 * 0.68)
+
+
+def test_the_editor_opens_on_a_base_theme(qt_app: object) -> None:
+    dialog = theme_manager.ThemeEditorDialog(
+        base_theme_id="academic", language="en"
+    )
+    try:
+        assert dialog.document_layout() == "academic"
+        assert dialog.name_edit.text() == ""
+        assert dialog.edit_id() is None
+        assert (
+            dialog.palette_values()["primary"]
+            == _theme.palette("academic")["primary"]
+        )
+        assert dialog.windowTitle() == "Theme editor"
+    finally:
+        dialog.deleteLater()
+
+
+def test_the_editor_opens_on_a_custom_theme(qt_app: object) -> None:
+    dialog = theme_manager.ThemeEditorDialog(edit_id="technical")
+    try:
+        assert dialog.theme_name() == "Technical"
+        assert dialog.document_layout() == "technical"
+        assert dialog.edit_id() == "technical"
+    finally:
+        dialog.deleteLater()
+
+
+def test_an_unknown_base_theme_opens_as_corporate(qt_app: object) -> None:
+    dialog = theme_manager.ThemeEditorDialog(base_theme_id="not-a-style")
+    try:
+        assert dialog.document_layout() == "corporate"
+    finally:
+        dialog.deleteLater()
+
+
+def test_picking_a_colour_repaints_and_cancelling_keeps_it(
+    qt_app: object, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    dialog = theme_manager.ThemeEditorDialog()
+    try:
+        monkeypatch.setattr(
+            theme_manager.QColorDialog,
+            "getColor",
+            lambda *_a, **_k: QColor("#112233"),
+        )
+        dialog._pick("primary")
+        assert dialog.palette_values()["primary"] == "#112233"
+        assert dialog._buttons["primary"].text() == "#112233"
+
+        monkeypatch.setattr(
+            theme_manager.QColorDialog,
+            "getColor",
+            lambda *_a, **_k: QColor(),
+        )
+        dialog._pick("accent")
+        assert (
+            dialog.palette_values()["accent"]
+            == _theme.palette(_theme.DEFAULT_THEME)["accent"]
+        )
+    finally:
+        dialog.deleteLater()
+
+
+def test_the_editor_refuses_an_empty_name_and_a_bad_colour(
+    qt_app: object, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    warnings: list[tuple[object, ...]] = []
+    monkeypatch.setattr(
+        QMessageBox,
+        "warning",
+        lambda *_a, **_k: warnings.append(_a),
+    )
+    dialog = theme_manager.ThemeEditorDialog()
+    try:
+        dialog._accept()
+        assert len(warnings) == 1
+        assert dialog.result() != QDialog.DialogCode.Accepted
+
+        dialog.name_edit.setText("Mine")
+        dialog._colors["border"] = "not-a-colour"
+        dialog._accept()
+        assert len(warnings) == 2
+
+        dialog._colors = dict(_theme.palette("craft"))
+        dialog._accept()
+        assert dialog.result() == QDialog.DialogCode.Accepted
+    finally:
+        dialog.deleteLater()
+
+
+def test_a_short_colour_is_unreadable_so_text_stays_black() -> None:
+    assert theme_manager._contrast("#fff") == "#000000"
+
+
+def test_the_gallery_marks_the_current_theme_and_falls_back(
+    qt_app: object,
+) -> None:
+    gallery = theme_manager.ThemeGalleryDialog(current_id="craft")
+    try:
+        assert gallery.selected_theme_id() == "craft"
+    finally:
+        gallery.deleteLater()
+
+    first = theme_manager.ThemeGalleryDialog()
+    try:
+        assert first.selected_theme_id() == _theme.names()[0]
+        first._list.clear()
+        assert first.selected_theme_id() is None
+    finally:
+        first.deleteLater()
+
+
+def test_the_controller_populates_and_applies_an_action(
+    qt_app: object,
+) -> None:
+    settings = _Settings()
+    applied: list[str] = []
+    controller = theme_manager.ThemeController(
+        _App(),
+        settings,  # type: ignore[arg-type]
+        key="theme",
+        language="en",
+        on_apply=applied.append,
+    )
+    controller.populate()
+    assert controller.menu is None
+
+    menu = QMenu()
+    try:
+        assert controller.current() == _theme.DEFAULT_THEME
+        assert controller.default() == ""
+        controller.attach(menu)
+        assert menu.title() == "Theme"
+        assert set(controller.actions) == set(_theme.names())
+
+        controller.actions["technical"].trigger()
+        assert applied == ["technical"]
+        assert settings.value("theme") == "technical"
+        assert controller.current() == "technical"
+        assert (
+            os.environ["EPY_SUITE_DOCUMENT_LAYOUT"] == "technical"
+        )
+
+        controller.set_default()
+        assert settings.value("theme_default") == "technical"
+        assert controller.default() == "technical"
+        controller.sync()
+        assert controller.default_action.isChecked()
+        assert controller.actions["technical"].isChecked()
+
+        controller.apply("not-a-theme")
+        controller.apply("academic", persist=False)
+        assert settings.value("theme") == "technical"
+        assert applied[-1] == "academic"
+    finally:
+        menu.deleteLater()
+
+
+def test_the_controller_falls_back_to_applying_the_theme_itself(
+    qt_app: object,
+) -> None:
+    app = _App()
+    controller = theme_manager.ThemeController(
+        app, _Settings(), on_apply=None  # type: ignore[arg-type]
+    )
+    controller.apply("academic", persist=False)
+    assert app.sheet == _theme.qss("academic")
+    controller.apply_initial()
+    assert app.sheet == _theme.qss(_theme.DEFAULT_THEME)
+
+
+def test_the_controller_adopts_a_namespace_and_the_running_app(
+    qt_app: object,
+) -> None:
+    from PySide6.QtWidgets import QApplication
+
+    controller = theme_manager.ThemeController(
+        None,
+        _Settings(),  # type: ignore[arg-type]
+        namespace="inbox",
+    )
+    assert _theme.namespace() == "inbox"
+    assert controller.app is QApplication.instance()
+
+
+def test_browse_applies_the_chosen_theme(
+    qt_app: object, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    class _Gallery:
+        answer = QDialog.DialogCode.Accepted
+        chosen: str | None = "academic"
+
+        def __init__(self, *_a: object, **_k: object) -> None:
+            pass
+
+        def exec(self) -> QDialog.DialogCode:
+            return self.answer
+
+        def selected_theme_id(self) -> str | None:
+            return self.chosen
+
+    monkeypatch.setattr(theme_manager, "ThemeGalleryDialog", _Gallery)
+    applied: list[str] = []
+    controller = theme_manager.ThemeController(
+        _App(),
+        _Settings(),  # type: ignore[arg-type]
+        on_apply=applied.append,
+    )
+    controller.browse()
+    assert applied == ["academic"]
+
+    _Gallery.answer = QDialog.DialogCode.Rejected
+    controller.browse()
+    assert applied == ["academic"]
+
+    _Gallery.answer = QDialog.DialogCode.Accepted
+    _Gallery.chosen = None
+    controller.browse()
+    assert applied == ["academic"]
+
+
+class _Editor:
+    """A stand-in editor that answers exactly what a test set."""
+
+    answer: QDialog.DialogCode = QDialog.DialogCode.Accepted
+    name = "A new theme"
+    colors: dict[str, str] = dict(_theme.palette("craft"))
+    layout = "academic"
+    current_id: str | None = None
+    opened_with: dict[str, object] = {}
+
+    def __init__(self, *_a: object, **kwargs: object) -> None:
+        _Editor.opened_with = dict(kwargs)
+
+    def exec(self) -> QDialog.DialogCode:
+        return _Editor.answer
+
+    def theme_name(self) -> str:
+        return _Editor.name
+
+    def palette_values(self) -> dict[str, str]:
+        return dict(_Editor.colors)
+
+    def document_layout(self) -> str:
+        return _Editor.layout
+
+    def edit_id(self) -> str | None:
+        return _Editor.current_id
+
+
+@pytest.fixture()
+def editor(
+    qt_app: object, monkeypatch: pytest.MonkeyPatch
+) -> type[_Editor]:
+    """Install the stand-in editor and reset it between tests."""
+    _Editor.answer = QDialog.DialogCode.Accepted
+    _Editor.name = "A new theme"
+    _Editor.colors = dict(_theme.palette("craft"))
+    _Editor.layout = "academic"
+    _Editor.current_id = None
+    _Editor.opened_with = {}
+    monkeypatch.setattr(theme_manager, "ThemeEditorDialog", _Editor)
+    return _Editor
+
+
+def test_create_saves_and_applies_the_new_theme(
+    editor: type[_Editor],
+) -> None:
+    applied: list[str] = []
+    controller = theme_manager.ThemeController(
+        _App(),
+        _Settings(),  # type: ignore[arg-type]
+        on_apply=applied.append,
+    )
+    controller.create()
+    assert editor.opened_with["base_theme_id"] == _theme.DEFAULT_THEME
+    assert editor.opened_with["language"] == "es"
+    assert applied == ["a-new-theme"]
+    assert _theme.document_layout("a-new-theme") == "academic"
+
+
+def test_create_stops_when_the_editor_is_cancelled(
+    editor: type[_Editor],
+) -> None:
+    applied: list[str] = []
+    controller = theme_manager.ThemeController(
+        _App(),
+        _Settings(),  # type: ignore[arg-type]
+        on_apply=applied.append,
+    )
+    editor.answer = QDialog.DialogCode.Rejected
+    controller.create()
+    assert applied == []
+    assert "a-new-theme" not in _theme.names()
+
+
+@pytest.mark.parametrize("error", [ValueError, OSError])
+def test_create_reports_a_save_error(
+    editor: type[_Editor],
+    monkeypatch: pytest.MonkeyPatch,
+    error: type[Exception],
+) -> None:
+    warnings: list[tuple[object, ...]] = []
+    monkeypatch.setattr(
+        QMessageBox,
+        "warning",
+        lambda *_a, **_k: warnings.append(_a),
+    )
+
+    def _fail(*_a: object, **_k: object) -> str:
+        raise error("cannot save")
+
+    monkeypatch.setattr(_theme, "save_user_theme", _fail)
+    controller = theme_manager.ThemeController(
+        _App(), _Settings()  # type: ignore[arg-type]
+    )
+    controller.create()
+    assert len(warnings) == 1
+
+
+def test_edit_stops_when_the_editor_is_cancelled(
+    editor: type[_Editor],
+) -> None:
+    applied: list[str] = []
+    controller = theme_manager.ThemeController(
+        _App(),
+        _Settings(),  # type: ignore[arg-type]
+        on_apply=applied.append,
+    )
+    editor.answer = QDialog.DialogCode.Rejected
+    controller.edit()
+    assert applied == []
+    assert "a-new-theme" not in _theme.names()
+
+
+def test_edit_clones_a_bundled_theme(
+    editor: type[_Editor],
+) -> None:
+    applied: list[str] = []
+    controller = theme_manager.ThemeController(
+        _App(),
+        _Settings(),  # type: ignore[arg-type]
+        on_apply=applied.append,
+    )
+    controller.edit()
+    assert editor.opened_with["base_theme_id"] == _theme.DEFAULT_THEME
+    assert editor.opened_with["edit_id"] is None
+
+
+def test_edit_updates_a_custom_theme(
+    editor: type[_Editor],
+) -> None:
+    theme_id = _theme.save_user_theme(
+        "Mine", dict(_theme.palette("craft"))
+    )
+    editor.name = "Mine again"
+    editor.current_id = theme_id
+    applied: list[str] = []
+    controller = theme_manager.ThemeController(
+        _App(),
+        _Settings(theme=theme_id),  # type: ignore[arg-type]
+        on_apply=applied.append,
+    )
+    controller.edit()
+    assert editor.opened_with["base_theme_id"] is None
+    assert editor.opened_with["edit_id"] == theme_id
+    assert applied == [theme_id]
+
+
+@pytest.mark.parametrize("error", [ValueError, OSError])
+def test_edit_reports_a_save_error(
+    editor: type[_Editor],
+    monkeypatch: pytest.MonkeyPatch,
+    error: type[Exception],
+) -> None:
+    warnings: list[tuple[object, ...]] = []
+    monkeypatch.setattr(
+        QMessageBox,
+        "warning",
+        lambda *_a, **_k: warnings.append(_a),
+    )
+
+    def _fail(*_a: object, **_k: object) -> str:
+        raise error("cannot save")
+
+    monkeypatch.setattr(_theme, "save_user_theme", _fail)
+    controller = theme_manager.ThemeController(
+        _App(), _Settings()  # type: ignore[arg-type]
+    )
+    controller.edit()
+    assert len(warnings) == 1
+
+
+def test_delete_says_so_when_there_is_nothing_to_delete(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    messages: list[tuple[object, ...]] = []
+    monkeypatch.setattr(
+        QMessageBox,
+        "information",
+        lambda *_a, **_k: messages.append(_a),
+    )
+    controller = theme_manager.ThemeController(
+        _App(), _Settings()  # type: ignore[arg-type]
+    )
+    controller.delete()
+    assert len(messages) == 1
+
+
+def test_delete_removes_the_chosen_theme_and_clears_its_settings(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    theme_id = _theme.save_user_theme(
+        "Doomed", dict(_theme.palette("craft"))
+    )
+    settings = _Settings(theme=theme_id, theme_default=theme_id)
+    applied: list[str] = []
+    monkeypatch.setattr(
+        theme_manager.QInputDialog,
+        "getItem",
+        lambda *_a, **_k: ("Doomed", True),
+    )
+    monkeypatch.setattr(
+        QMessageBox,
+        "question",
+        lambda *_a, **_k: QMessageBox.StandardButton.Yes,
+    )
+    controller = theme_manager.ThemeController(
+        _App(),
+        settings,  # type: ignore[arg-type]
+        on_apply=applied.append,
+    )
+    controller.delete()
+    assert theme_id not in _theme.names()
+    assert settings.value("theme") == _theme.DEFAULT_THEME
+    assert settings.value("theme_default") == ""
+    assert applied == [_theme.DEFAULT_THEME]
+
+
+def test_delete_stops_when_cancelled_or_not_confirmed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    theme_id = _theme.save_user_theme(
+        "Kept", dict(_theme.palette("craft"))
+    )
+    controller = theme_manager.ThemeController(
+        _App(), _Settings()  # type: ignore[arg-type]
+    )
+    monkeypatch.setattr(
+        theme_manager.QInputDialog,
+        "getItem",
+        lambda *_a, **_k: ("", False),
+    )
+    controller.delete()
+    assert theme_id in _theme.names()
+
+    monkeypatch.setattr(
+        theme_manager.QInputDialog,
+        "getItem",
+        lambda *_a, **_k: ("Kept", True),
+    )
+    monkeypatch.setattr(
+        QMessageBox,
+        "question",
+        lambda *_a, **_k: QMessageBox.StandardButton.No,
+    )
+    controller.delete()
+    assert theme_id in _theme.names()
+
+
+def test_delete_leaves_settings_that_name_another_theme(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    theme_id = _theme.save_user_theme(
+        "Other", dict(_theme.palette("craft"))
+    )
+    settings = _Settings(theme="technical", theme_default="academic")
+    monkeypatch.setattr(
+        theme_manager.QInputDialog,
+        "getItem",
+        lambda *_a, **_k: ("Other", True),
+    )
+    monkeypatch.setattr(
+        QMessageBox,
+        "question",
+        lambda *_a, **_k: QMessageBox.StandardButton.Yes,
+    )
+    controller = theme_manager.ThemeController(
+        _App(),
+        settings,  # type: ignore[arg-type]
+        on_apply=lambda _name: None,
+    )
+    controller.delete()
+    assert theme_id not in _theme.names()
+    assert settings.value("theme") == "technical"
+    assert settings.value("theme_default") == "academic"
+
+
+def test_set_language_retranslates_an_attached_menu(
+    qt_app: object,
+) -> None:
+    controller = theme_manager.ThemeController(
+        _App(), _Settings()  # type: ignore[arg-type]
+    )
+    controller.set_language("en")
+    menu = QMenu()
+    try:
+        controller.attach(menu)
+        controller.set_language("es")
+        assert menu.title() == "Tema"
+        assert set(controller.actions) == set(_theme.names())
+    finally:
+        menu.deleteLater()
