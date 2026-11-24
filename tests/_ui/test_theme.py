@@ -2,6 +2,11 @@
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
+import pytest
+
 from epy_export._ui import _theme
 
 
@@ -113,3 +118,95 @@ def test_each_app_owns_its_theme_catalogue(tmp_path, monkeypatch) -> None:
     finally:
         _theme.use_namespace("")
         _theme.reload_user_themes()
+
+
+def test_namespace_reports_the_catalogue_in_force(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("EPY_SUITE_THEMES_DIR", str(tmp_path))
+    try:
+        _theme.use_namespace("chosen")
+        assert _theme.namespace() == "chosen"
+    finally:
+        _theme.use_namespace("")
+        _theme.reload_user_themes()
+
+
+def test_a_bad_colour_is_refused() -> None:
+    colors = dict(_theme.palette("craft"))
+    colors["primary"] = "blue"
+    with pytest.raises(ValueError, match="invalid colour"):
+        _theme.validate_palette(colors)
+
+
+def test_malformed_user_theme_files_are_ignored(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A broken, non-object, wrongly-coloured or unreadable file is skipped."""
+    monkeypatch.setenv("EPY_SUITE_THEMES_DIR", str(tmp_path))
+    (tmp_path / "broken.json").write_text("{", encoding="utf-8")
+    (tmp_path / "not-an-object.json").write_text(
+        '{"palette": []}', encoding="utf-8"
+    )
+    invalid = dict(_theme.palette("craft"))
+    invalid["accent"] = "nope"
+    (tmp_path / "invalid.json").write_text(
+        json.dumps({"palette": invalid}), encoding="utf-8"
+    )
+    (tmp_path / "folder.json").mkdir()
+    try:
+        assert _theme.reload_user_themes() == {}
+    finally:
+        _theme.reload_user_themes()
+
+
+def test_document_layout_follows_a_theme_and_its_custom_layout(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("EPY_SUITE_THEMES_DIR", str(tmp_path))
+    try:
+        _theme.use_namespace("")
+        assert _theme.document_layout("technical") == "technical"
+        theme_id = _theme.save_user_theme(
+            "Custom layout",
+            dict(_theme.palette("craft")),
+            document_layout="academic",
+        )
+        assert _theme.document_layout(theme_id) == "academic"
+        assert _theme.document_layout("unknown") == "corporate"
+    finally:
+        _theme.use_namespace("")
+        _theme.reload_user_themes()
+
+
+def test_a_custom_theme_is_identified_and_listed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("EPY_SUITE_THEMES_DIR", str(tmp_path))
+    try:
+        _theme.use_namespace("")
+        theme_id = _theme.save_user_theme(
+            "Custom one", dict(_theme.palette("craft"))
+        )
+        assert _theme.is_user_theme(theme_id)
+        assert not _theme.is_user_theme("craft")
+        assert theme_id in _theme.user_theme_ids()
+    finally:
+        _theme.use_namespace("")
+        _theme.reload_user_themes()
+
+
+def test_saving_a_theme_needs_a_name_and_avoids_bundled_ids(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("EPY_SUITE_THEMES_DIR", str(tmp_path))
+    colors = dict(_theme.palette("craft"))
+    with pytest.raises(ValueError, match="display name"):
+        _theme.save_user_theme("   ", colors)
+    with pytest.raises(ValueError, match="bundled"):
+        _theme.save_user_theme("Corporate", colors)
+
+
+def test_a_bundled_theme_cannot_be_deleted() -> None:
+    with pytest.raises(ValueError, match="bundled"):
+        _theme.delete_user_theme("craft")

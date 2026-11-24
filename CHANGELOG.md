@@ -4,6 +4,38 @@ All notable changes to epy_export are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.0] — 2026-11-23
+
+### Added
+
+- **`.zepy`, the suite-wide report package.** `pack` writes a manifest
+  before its members and records every member's size and SHA-256;
+  `verify` recomputes them instead of trusting the archive; `unpack`,
+  `open_folder`, `first_markdown` and `read_manifest` let any library
+  read a package without knowing which application wrote it.
+- **The shared application chrome.** App header, workflow guide, theme
+  catalogue and manager, docs export dialog, sibling handoff and Studio
+  connection live once here instead of once per editor.
+- **Suite provider preferences and workspace roots.** The provider a
+  person chooses and the folder an interface writes to survive a
+  restart and are shared by the applications.
+- **`open_releases`.** Every editor's update action points at the same
+  release URL shape through one helper.
+
+### Changed
+
+- **PDF exports refuse output the fonts and references cannot support.**
+  Unsafe glyphs, empty headings, manual heading numbers, unresolved
+  cross-references and replacement glyphs stop the render with a named
+  error instead of producing a document that looks finished.
+- The ePy Docs adapter runs those gates for every export it drives.
+
+### Fixed
+
+- **The 100% coverage gate is green again.** The package reader, the
+  shared chrome and the new PDF gates carry their own tests; no module
+  is omitted and no test is skipped.
+
 ## [0.4.0] — 2026-09-08
 
 ### Added
