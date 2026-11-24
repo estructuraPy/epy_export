@@ -15,9 +15,11 @@ class _App:
 
     def __init__(self) -> None:
         self.sheet: str | None = None
+        self.calls = 0
 
     def setStyleSheet(self, sheet: str) -> None:  # noqa: N802 - Qt spelling
         self.sheet = sheet
+        self.calls += 1
 
     def styleSheet(self) -> str:  # noqa: N802 - Qt spelling
         return self.sheet or ""
@@ -87,6 +89,35 @@ def test_apply_chrome_appends_and_replaces_the_block() -> None:
     assert app.sheet.count("ePy craft chrome") == 1
     assert "document theme" in app.sheet
     _theme.apply_chrome(None)
+
+
+def test_applying_the_same_chrome_twice_does_not_rewrite_it() -> None:
+    """Re-applying the same chrome is a no-op: Qt parses the whole sheet."""
+    app = _App()
+    app.setStyleSheet("document theme")
+    app.calls = 0
+
+    _theme.apply_chrome(app, "craft")
+    assert app.calls == 1
+
+    _theme.apply_chrome(app, "craft")
+    assert app.calls == 1
+
+    _theme.apply_chrome(app, "craft_dark")
+    assert app.calls == 2
+
+
+def test_a_document_theme_invalidates_the_chrome_cache() -> None:
+    """A new document sheet must get the chrome appended again."""
+    app = _App()
+    app.setStyleSheet("document theme")
+    _theme.apply_chrome(app, "craft")
+    app.calls = 0
+
+    _theme.apply(app, "classic")
+    _theme.apply_chrome(app, "craft")
+
+    assert app.calls == 2
 
 
 def test_a_user_theme_round_trips(tmp_path, monkeypatch) -> None:

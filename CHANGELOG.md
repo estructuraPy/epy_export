@@ -4,6 +4,18 @@ All notable changes to epy_export are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.1] — 2026-11-23
+
+### Fixed
+
+- **The shared chrome is applied once per theme, not once per window.**
+  Every `PaperWindow` or `MarkdownWindow` construction re-applied the full
+  Qt stylesheet to the same `QApplication`; on Windows that call can take
+  minutes with the family sheet, and the epy_papers suite hung in the
+  window fixture. `apply_chrome` now records the applied theme on the
+  application and skips an identical re-application; `apply` invalidates
+  the record when the document theme changes.
+
 ## [0.5.0] — 2026-11-23
 
 ### Added

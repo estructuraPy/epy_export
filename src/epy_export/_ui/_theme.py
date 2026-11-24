@@ -17,6 +17,7 @@ from a package that never draws anything.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import re
@@ -744,6 +745,10 @@ def apply(app: object, name: str = DEFAULT_THEME) -> None:
         # import) has nothing to paint; a missing app is not an error.
         return
     app.setStyleSheet(qss(name))  # type: ignore[attr-defined]
+    # The document theme changed, so the chrome block must be rebuilt even
+    # when its own name did not.
+    with contextlib.suppress(AttributeError):
+        app._epy_chrome_name = None  # type: ignore[attr-defined]
 
 
 _CHROME_MARKER = "/* ePy craft chrome */"
@@ -760,9 +765,13 @@ def apply_chrome(app: object, name: str = DEFAULT_THEME) -> None:
     """
     if app is None:
         return
+    if getattr(app, "_epy_chrome_name", None) == name:
+        return
     current = getattr(app, "styleSheet", lambda: "")()
     base = current.split(_CHROME_MARKER, 1)[0]
     app.setStyleSheet(base + _CHROME_MARKER + qss(name))  # type: ignore[attr-defined]
+    with contextlib.suppress(AttributeError):
+        app._epy_chrome_name = name  # type: ignore[attr-defined]
 
 
 reload_user_themes()
