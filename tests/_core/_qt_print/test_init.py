@@ -193,3 +193,90 @@ def test_giving_up_on_the_temporary_file_raises_nothing(
     # worth losing the outcome over -- an OSError from inside a finally
     # replaces whatever the export was about to report.
     assert calls, "it did not retry at all"
+
+
+@pytest.fixture(name="qapp", scope="module")
+def _qapp():
+    """One offscreen ``QApplication`` for the lifecycle tests."""
+    import os
+
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    return QApplication.instance() or QApplication([])
+
+
+def test_release_view_delivers_the_deferred_delete(qapp: object) -> None:
+    import shiboken6
+    from PySide6.QtCore import QObject
+
+    view = QObject()
+    _qt_print.release_view(view)
+    assert not shiboken6.isValid(view)
+
+
+def test_application_returns_the_running_instance(qapp: object) -> None:
+    assert _qt_print.application() is qapp
+
+
+def test_application_creates_and_owns_one_when_none_runs(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from PySide6 import QtWidgets
+
+    registered: list[object] = []
+    created: list[object] = []
+
+    class _NoApp:
+        @staticmethod
+        def instance() -> None:
+            return None
+
+        def __new__(cls, argv: list[str]) -> _NoApp:
+            created.append(argv)
+            return object.__new__(cls)
+
+    monkeypatch.setattr(QtWidgets, "QApplication", _NoApp)
+    monkeypatch.setattr(_qt_print, "_owned_app", None)
+    monkeypatch.setattr(_qt_print.atexit, "register", registered.append)
+    app = _qt_print.application()
+    assert created == [[]]
+    assert _qt_print._owned_app is app
+    assert registered == [_qt_print._release_application]
+
+
+def test_release_application_destroys_the_owned_application(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import shiboken6
+
+    destroyed: list[object] = []
+
+    class _Owned:
+        processed = 0
+
+        def processEvents(self) -> None:  # noqa: N802 - Qt API name
+            type(self).processed += 1
+
+    owned = _Owned()
+    monkeypatch.setattr(_qt_print, "_owned_app", owned)
+    monkeypatch.setattr(shiboken6, "isValid", lambda _o: True)
+    monkeypatch.setattr(shiboken6, "delete", destroyed.append)
+    _qt_print._release_application()
+    assert destroyed == [owned]
+    assert _Owned.processed == 1
+    assert _qt_print._owned_app is None
+
+
+@pytest.mark.parametrize("owned", [None, "gone"])
+def test_release_application_ignores_nothing_to_release(
+    monkeypatch: pytest.MonkeyPatch, owned: str | None
+) -> None:
+    import shiboken6
+
+    destroyed: list[object] = []
+    monkeypatch.setattr(_qt_print, "_owned_app", owned)
+    monkeypatch.setattr(shiboken6, "isValid", lambda _o: False)
+    monkeypatch.setattr(shiboken6, "delete", destroyed.append)
+    _qt_print._release_application()
+    assert destroyed == []

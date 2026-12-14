@@ -24,8 +24,9 @@ from pathlib import Path
 from typing import Any
 
 __all__ = [
+    "CONTRACT_VERSION",
     "Handoff",
-    "StudioConnectError",
+    "HandoffError",
     "available",
     "command",
     "handoff",
@@ -36,7 +37,7 @@ CONTRACT_VERSION = 1
 """The version of the request envelope this module writes."""
 
 
-class StudioConnectError(RuntimeError):
+class HandoffError(RuntimeError):
     """A sibling application could not be found or started."""
 
 
@@ -61,7 +62,7 @@ def command(app_id: str) -> list[str]:
     if getattr(sys, "frozen", False):
         sibling = Path(sys.executable).with_name(app_id + suffix)
         if not sibling.is_file():
-            raise StudioConnectError(
+            raise HandoffError(
                 f"{app_id} is not beside {sys.executable}."
             )
         return [str(sibling)]
@@ -82,7 +83,7 @@ def available(app_id: str) -> bool:
     """Return whether an application can be resolved on this machine."""
     try:
         command(app_id)
-    except StudioConnectError:
+    except HandoffError:
         return False
     return True
 
@@ -106,7 +107,7 @@ def open_app(
     try:
         return subprocess.Popen([*command(app_id), *args])
     except OSError as exc:
-        raise StudioConnectError(
+        raise HandoffError(
             f"{app_id} could not be started: {exc}"
         ) from exc
 

@@ -33,6 +33,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from ._core import _backends as backends
+from ._core import _provider_prefs as provider_prefs
 from ._core._backends import (
     ENV_DOCS_PYTHON,
     BackendUnavailableError,
@@ -64,14 +65,28 @@ from ._core._pdf_stamp import (
     scale_pages_to_width,
 )
 from ._core._qt_print import (
+    application,
     eval_js,
     print_to_pdf,
     pump,
+    release_view,
     remove_temp,
     wait_until,
 )
 from ._core._runtime import pin_system_icu
-from ._ui._theme import DEFAULT_THEME, apply_chrome
+from ._core._workspace import (
+    WorkspaceError,
+    allocate_folder,
+    root_for,
+    set_root,
+    write_markdown,
+)
+from ._ui._theme import (
+    DEFAULT_THEME,
+    apply_chrome,
+    document_layout,
+    use_namespace,
+)
 from ._ui._theme import apply as apply_theme
 from ._ui._theme import names as theme_names
 from ._ui._updates import open_releases
@@ -96,15 +111,19 @@ __author__ = "Ing. Angel Navarro-Mora M.Sc."
 
 if TYPE_CHECKING:
     from epy_export._ui import docs_export_dialog
+    from epy_export._ui.app_header import AppHeader, install_header
     from epy_export._ui.docs_export_dialog import (
         DocsExportDialog,
         RenderWorker,
     )
+    from epy_export._ui.theme_manager import ThemeController, initial_theme
+    from epy_export._ui.workflow_guide import WorkflowGuide
 
 
 __all__ = [
     "APPEARANCES",
     "DOCUMENT_TYPES",
+    "AppHeader",
     "DEFAULT_THEME",
     "DocsExportDialog",
     "ENV_DOCS_PYTHON",
@@ -118,12 +137,17 @@ __all__ = [
     "RenderWorker",
     "RenderOptions",
     "Route",
+    "ThemeController",
+    "WorkflowGuide",
+    "WorkspaceError",
     "add_footer",
     "add_header",
     "add_metadata",
     "add_page_background",
     "add_watermark",
+    "allocate_folder",
     "append_pdf",
+    "application",
     "apply_chrome",
     "apply_theme",
     "available",
@@ -132,10 +156,13 @@ __all__ = [
     "backends",
     "docs_adapter",
     "docs_export_dialog",
+    "document_layout",
     "engine",
     "engine_ids",
     "eval_js",
     "extract_anchor_pages",
+    "initial_theme",
+    "install_header",
     "installed",
     "is_truthy",
     "load_backend",
@@ -144,17 +171,23 @@ __all__ = [
     "parse_header_cells",
     "pin_system_icu",
     "prepend_pdf",
+    "provider_prefs",
     "print_to_pdf",
     "pump",
+    "release_view",
     "remove_temp",
     "render",
     "require_pdfs",
+    "root_for",
     "scale_pages_to_width",
     "set_metadata_field",
+    "set_root",
     "strip_front_matter",
     "theme_names",
     "understood_by",
+    "use_namespace",
     "wait_until",
+    "write_markdown",
     "write_text_atomic",
     "zepy",
 ]
@@ -165,7 +198,15 @@ __all__ = [
 #: pull Qt in before any consumer could pin, and break the pin suite-wide.
 #: These two are therefore published lazily (PEP 562): the names are part
 #: of the public API, the import cost is paid by whoever touches them.
-_QT_EXPORTS = frozenset({"DocsExportDialog", "RenderWorker"})
+_QT_EXPORTS = {
+    "AppHeader": "app_header",
+    "DocsExportDialog": "docs_export_dialog",
+    "RenderWorker": "docs_export_dialog",
+    "ThemeController": "theme_manager",
+    "WorkflowGuide": "workflow_guide",
+    "initial_theme": "theme_manager",
+    "install_header": "app_header",
+}
 
 
 def __getattr__(name: str) -> object:
@@ -175,9 +216,10 @@ def __getattr__(name: str) -> object:
 
         return docs_export_dialog
     if name in _QT_EXPORTS:
-        from epy_export._ui import docs_export_dialog
+        import importlib
 
-        return getattr(docs_export_dialog, name)
+        module = importlib.import_module(f"epy_export._ui.{_QT_EXPORTS[name]}")
+        return getattr(module, name)
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
