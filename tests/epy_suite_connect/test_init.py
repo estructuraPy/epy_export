@@ -2,7 +2,12 @@
 
 from __future__ import annotations
 
+import pytest
+
+from epy_export._core._runtime import pin_system_icu
 from epy_export.epy_suite_connect import get_suite_info
+
+pin_system_icu()
 
 
 def test_suite_info_names_this_package_and_its_version() -> None:
@@ -12,3 +17,47 @@ def test_suite_info_names_this_package_and_its_version() -> None:
 
     assert info["pkg"] == "epy_export"
     assert info["version"] == epy_export.__version__
+
+
+def test_the_qt_widgets_and_theme_helpers_resolve_to_their_modules() -> None:
+    from epy_export import epy_suite_connect as door
+    from epy_export._ui import app_header, theme_manager, workflow_guide
+
+    assert door.AppHeader is app_header.AppHeader
+    assert door.install_header is app_header.install_header
+    assert door.ThemeController is theme_manager.ThemeController
+    assert door.initial_theme is theme_manager.initial_theme
+    assert door.WorkflowGuide is workflow_guide.WorkflowGuide
+
+
+def test_the_workspace_and_provider_preference_names_are_public() -> None:
+    from epy_export import epy_suite_connect as door
+    from epy_export._core import _provider_prefs, _workspace
+    from epy_export._ui import _theme
+
+    assert door.provider_prefs is _provider_prefs
+    for name in (
+        "WorkspaceError",
+        "allocate_folder",
+        "root_for",
+        "set_root",
+        "write_markdown",
+    ):
+        assert getattr(door, name) is getattr(_workspace, name)
+    assert door.use_namespace is _theme.use_namespace
+    assert door.document_layout is _theme.document_layout
+
+
+def test_the_print_lifecycle_helpers_are_public() -> None:
+    from epy_export import epy_suite_connect as door
+    from epy_export._core import _qt_print
+
+    assert door.application is _qt_print.application
+    assert door.release_view is _qt_print.release_view
+
+
+def test_an_unknown_attribute_still_raises() -> None:
+    from epy_export import epy_suite_connect as door
+
+    with pytest.raises(AttributeError):
+        _ = door.not_a_public_name

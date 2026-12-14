@@ -21,6 +21,18 @@ it that way.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
+from epy_export._core import _provider_prefs as provider_prefs
+from epy_export._core._qt_print import application, release_view
+from epy_export._core._workspace import (
+    WorkspaceError,
+    allocate_folder,
+    root_for,
+    set_root,
+    write_markdown,
+)
+from epy_export._ui._theme import document_layout, use_namespace
 from epy_export.epy_suite_connect._contract._handoff import (
     CONTRACT_VERSION,
     Handoff,
@@ -31,16 +43,56 @@ from epy_export.epy_suite_connect._contract._handoff import (
     open_app,
 )
 
+if TYPE_CHECKING:
+    from epy_export._ui.app_header import AppHeader, install_header
+    from epy_export._ui.theme_manager import ThemeController, initial_theme
+    from epy_export._ui.workflow_guide import WorkflowGuide
+
 __all__ = [
     "CONTRACT_VERSION",
+    "AppHeader",
     "Handoff",
     "HandoffError",
+    "ThemeController",
+    "WorkflowGuide",
+    "WorkspaceError",
+    "allocate_folder",
+    "application",
     "available",
     "command",
+    "document_layout",
     "get_suite_info",
     "handoff",
+    "initial_theme",
+    "install_header",
     "open_app",
+    "provider_prefs",
+    "release_view",
+    "root_for",
+    "set_root",
+    "use_namespace",
+    "write_markdown",
 ]
+
+#: Qt widgets are published lazily (PEP 562): importing this door must not
+#: load Qt, because every library pins the system ICU before Qt loads.
+_QT_EXPORTS = {
+    "AppHeader": "app_header",
+    "ThemeController": "theme_manager",
+    "WorkflowGuide": "workflow_guide",
+    "initial_theme": "theme_manager",
+    "install_header": "app_header",
+}
+
+
+def __getattr__(name: str) -> object:
+    """Resolve the Qt-backed exports on first use."""
+    if name in _QT_EXPORTS:
+        import importlib  # noqa: PLC0415
+
+        module = importlib.import_module(f"epy_export._ui.{_QT_EXPORTS[name]}")
+        return getattr(module, name)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 def get_suite_info() -> dict[str, str]:
