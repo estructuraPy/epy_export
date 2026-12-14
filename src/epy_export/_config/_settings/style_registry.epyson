@@ -1,0 +1,57 @@
+{
+  "config_id": "style_registry",
+  "version": "1.0.0",
+  "description": "Registry of the layout key paths engine X consumes, defers to a later stage, or ignores as metadata. Every leaf of a layout must match exactly one entry, so a key added to the layout schema cannot be dropped silently.",
+  "audit_status": "n_a",
+  "audit_notes": "Bookkeeping of which layout keys the CSS translator reads. Path syntax: dot-separated segments, * matches one segment, a trailing ** matches one or more.",
+  "references": {"entries": ["SPEC_dos_motores_layouts_2026-12-14.md REQ-X4 (registry of consumed paths per engine)"]},
+  "consumed": [
+    {"path": "fonts.*.asset_id", "css": "@font-face and --epy-font-<role>", "req": "REQ-X5"},
+    {"path": "fonts.*.weight", "css": "--epy-weight-<role> and font-weight of the role's elements", "req": "REQ-X5"},
+    {"path": "fonts.*.figures", "css": "font-variant-numeric on the role's elements", "req": "REQ-X5"},
+    {"path": "fonts.*.policy", "css": "companion wrapping of missing glyphs", "req": "REQ-X7"},
+    {"path": "type_scale.*.size_pt", "css": "--epy-size-<role> and font-size", "req": "REQ-X8"},
+    {"path": "type_scale.*.leading", "css": "--epy-leading-<role> and line-height", "req": "REQ-X8"},
+    {"path": "type_scale.body.align", "css": "text-align of body text", "req": "REQ-X8"},
+    {"path": "type_scale.body.paragraph", "css": "paragraph spacing or indent", "req": "REQ-X8"},
+    {"path": "type_scale.*.space_before_pt", "css": "margin-top of the heading", "req": "REQ-X8"},
+    {"path": "type_scale.*.space_after_pt", "css": "margin-bottom of the heading", "req": "REQ-X8"},
+    {"path": "type_scale.*.case", "css": "text-transform or font-variant-caps of the heading", "req": "REQ-X9"},
+    {"path": "type_scale.*.new_page", "css": "break-before of the heading", "req": "REQ-X9"},
+    {"path": "palette.*", "css": "--epy-<role> custom properties, page background and link colour", "req": "REQ-X20"},
+    {"path": "headings.numbering", "css": "heading counters", "req": "REQ-X9"},
+    {"path": "headings.number_color", "css": "colour of the heading number", "req": "REQ-X9"},
+    {"path": "headings.*.color", "css": "colour of the heading", "req": "REQ-X9"},
+    {"path": "headings.*.weight", "css": "font-weight of the heading", "req": "REQ-X9"},
+    {"path": "headings.*.style", "css": "font-style of the heading", "req": "REQ-X9"},
+    {"path": "headings.*.align", "css": "text-align of the heading", "req": "REQ-X9"},
+    {"path": "headings.*.rule", "css": "border of the heading", "req": "REQ-X9"},
+    {"path": "headings.*.rule_color", "css": "border colour of the heading", "req": "REQ-X9"},
+    {"path": "headings.*.rule_pt", "css": "border width of the heading", "req": "REQ-X9"},
+    {"path": "headings.*.run_in", "css": "display of the heading and its paragraph", "req": "REQ-X9"}
+  ],
+  "deferred": [
+    {"path": "page.**", "stage": "X3", "req": "REQ-X10"},
+    {"path": "header_footer.**", "stage": "X3", "req": "REQ-X11"},
+    {"path": "cover.**", "stage": "X3", "req": "REQ-X12"},
+    {"path": "brand.**", "stage": "X3", "req": "REQ-X12"},
+    {"path": "tables.**", "stage": "X4", "req": "REQ-X13"},
+    {"path": "captions.**", "stage": "X4", "req": "REQ-X14"},
+    {"path": "callouts.**", "stage": "X4", "req": "REQ-X15"},
+    {"path": "code.**", "stage": "X4", "req": "REQ-X16"},
+    {"path": "figures.**", "stage": "X4", "req": "REQ-X18"},
+    {"path": "citation_style", "stage": "X4", "req": "REQ-X19"}
+  ],
+  "metadata": [
+    {"path": "layout_id"},
+    {"path": "kind"},
+    {"path": "version"},
+    {"path": "description"},
+    {"path": "audit_status"},
+    {"path": "audit_notes"},
+    {"path": "references.entries"}
+  ],
+  "redundant": [
+    {"path": "handwriting.**", "reason": "restates which roles use the handwriting font; engine X derives that from fonts.*"}
+  ]
+}
