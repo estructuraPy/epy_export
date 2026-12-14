@@ -1,0 +1,11 @@
+{
+  "config_id": "style_rhythm",
+  "version": "1.0.0",
+  "description": "Vertical-rhythm ratios of engine X: how the body paragraph spacing, the paragraph indent and the gap after a heading number or a run-in heading follow from the layout's body size and leading.",
+  "audit_status": "n_a",
+  "audit_notes": "Presentation ratios of a render engine, no engineering magnitude. paragraph_space_ratio and paragraph_indent_em are fixed by the identity spec (section 2.2); heading_gap_em is an engine presentation choice with no external source.",
+  "references": {"entries": ["SPEC_identidad_layouts_2026-12-14.md section 2.2 (rhythm unit r = body.size_pt x leading; paragraph space 0.5 r; indent 1 em)"]},
+  "paragraph_space_ratio": 0.5,
+  "paragraph_indent_em": 1.0,
+  "heading_gap_em": 0.5
+}
