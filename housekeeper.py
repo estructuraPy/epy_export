@@ -108,6 +108,88 @@ def report_tests_layout(violations: list[str]) -> None:
         print(f"    [!] {v}")
 
 
+# Repo-level meta suites that mirror no module (the same names as META_TEST_FILES elsewhere).
+NON_MODULE_TESTS = {"test_housekeeper.py", "test_import_isolation.py", "test_tutorials.py"}
+PACKAGING_DIR = ("epy_suite_connect", "_packaging")
+
+
+def _defines_code(path: Path) -> bool:
+    """Whether a package ``__init__.py`` holds more than imports, ``__all__``, dunders and a docstring."""
+    import ast
+
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    for node in tree.body:
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            continue
+        if isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant):
+            continue
+        if isinstance(node, ast.Assign) and all(
+            isinstance(t, ast.Name) and t.id in {"__all__", "__version__", "__author__"}
+            for t in node.targets
+        ):
+            continue
+        if (
+            isinstance(node, ast.AnnAssign)
+            and isinstance(node.target, ast.Name)
+            and node.target.id in {"__all__", "__version__", "__author__"}
+        ):
+            continue
+        return True
+    return False
+
+
+def audit_faithful_mirror(lib_root: Path) -> list[str]:
+    """One test file per module, at the mirrored path, and no test file without a module.
+
+    ``src/<pkg>/<a>/<b>/_mod.py`` is tested by ``tests/<a>/<b>/test_mod.py``; a
+    root module ``src/<pkg>/x.py`` by ``tests/test_x.py``. A package ``__init__.py``
+    that holds more than imports, ``__all__``, dunders and a docstring mirrors
+    ``test_init.py`` in its folder; one that only re-exports needs no test. The repo-level meta suites stay at
+    the root of ``tests/``.
+    """
+    pkg = _find_pkg_dir(lib_root)
+    tests = lib_root / "tests"
+    if pkg is None:
+        return []
+    violations: list[str] = []
+    expected: set[Path] = set()
+    for module in sorted(pkg.rglob("*.py")):
+        if "__pycache__" in module.parts:
+            continue
+        rel = module.relative_to(pkg)
+        if rel.parts[:2] == PACKAGING_DIR:
+            continue
+        if module.name == "__init__.py":
+            if not _defines_code(module):
+                continue
+            want = tests / rel.parent / "test_init.py"
+        else:
+            want = tests / rel.parent / f"test_{module.stem.lstrip('_')}.py"
+        expected.add(want)
+        if not want.is_file():
+            violations.append(
+                f"src/{pkg.name}/{rel.as_posix()} lacks {want.relative_to(lib_root).as_posix()}"
+            )
+    if tests.is_dir():
+        for test in sorted(tests.rglob("test_*.py")):
+            if "__pycache__" in test.parts or test in expected:
+                continue
+            if test.parent == tests and test.name in NON_MODULE_TESTS:
+                continue
+            violations.append(f"{test.relative_to(lib_root).as_posix()} mirrors no module")
+    return violations
+
+
+def report_faithful_mirror(violations: list[str]) -> None:
+    """Print the faithful-mirror verdict."""
+    if not violations:
+        print("\n  Faithful mirror: OK (one test file per module, no orphan test file)")
+        return
+    print(f"\n  FAITHFUL-MIRROR VIOLATIONS ({len(violations)} total):")
+    for v in violations:
+        print(f"    [!] {v}")
+
+
 def _is_mirror_exempt(rel: str) -> bool:
     """Whether ``rel`` is not a unit-test target.
 
@@ -1343,6 +1425,10 @@ def main() -> None:
     doc_ref_violations = audit_doc_standard_refs_strict(LIB_ROOT)
     report_doc_standard_refs(doc_ref_violations)
 
+    # Faithful mirror: one test file per module at the mirrored path
+    faithful_violations = audit_faithful_mirror(LIB_ROOT)
+    report_faithful_mirror(faithful_violations)
+
     # Skipped-test audit (Rule 8: a test that cannot run is fixed or
     # deleted, never skipped)
     skip_violations = audit_no_skipped_tests(LIB_ROOT)
@@ -1385,7 +1471,8 @@ def main() -> None:
     report_unit_suffixes(unit_suffix_violations)
 
     if args.strict and (
-        doc_ref_violations
+        faithful_violations
+        or doc_ref_violations
         or         module_mirror_violations or tutorials_layout_violations
         or skip_violations
         or shadowed_violations

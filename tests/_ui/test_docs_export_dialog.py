@@ -258,3 +258,30 @@ def test_the_worker_asks_for_exactly_what_was_chosen(
     assert seen["pdf"] is False
     assert seen["html"] is True
     assert seen["docx"] is True
+
+
+@pytest.mark.parametrize(
+    ("key", "stale", "combo", "default"),
+    [
+        ("LAYOUT_KEY", "gothic", "_combo_layout", "academic"),
+        ("DOCTYPE_KEY", "leaflet", "_combo_doctype", "report"),
+    ],
+)
+def test_a_remembered_value_the_vocabulary_dropped_is_not_selected(
+    key: str,
+    stale: str,
+    combo: str,
+    default: str,
+    qt_app,
+    scratch_settings,
+    tmp_path: Path,
+) -> None:
+    from epy_export import ORGANIZATION
+    from epy_export._ui import docs_export_dialog as module
+
+    stored = scratch_settings(ORGANIZATION, "epy_slides")
+    stored.setValue(getattr(module, key), stale)
+    stored.sync()
+    dialog = _dialog(tmp_path)
+
+    assert getattr(dialog, combo).currentText() == default

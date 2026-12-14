@@ -211,8 +211,10 @@ def test_install_header_stacks_above_an_existing_widget(
         layout = container.layout()
         assert layout is not None
         assert layout.count() == 2
-        assert layout.itemAt(0).widget() is header
-        assert layout.itemAt(1).widget() is existing
+        first, second = layout.itemAt(0), layout.itemAt(1)
+        assert first is not None and second is not None
+        assert first.widget() is header
+        assert second.widget() is existing
         assert window.windowIcon().isNull()
     finally:
         window.deleteLater()

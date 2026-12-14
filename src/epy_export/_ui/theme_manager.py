@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Callable
+from typing import Any, Protocol
 
 from PySide6.QtCore import QSettings, Qt
 from PySide6.QtGui import QAction, QActionGroup, QColor, QIcon, QPixmap
@@ -28,6 +29,7 @@ from PySide6.QtWidgets import (
 from . import _theme
 
 __all__ = [
+    "SettingsReader",
     "ThemeController",
     "ThemeEditorDialog",
     "ThemeGalleryDialog",
@@ -130,7 +132,15 @@ def _tr(language: str, key: str, **values: object) -> str:
     return text.format(**values) if values else text
 
 
-def initial_theme(settings: QSettings, key: str = "theme") -> str:
+class SettingsReader(Protocol):
+    """What the startup choice reads: a ``QSettings`` or a ``value`` lookup."""
+
+    def value(self, key: str, default: Any = ..., /) -> Any:
+        """Return the stored value of ``key``."""
+        ...
+
+
+def initial_theme(settings: SettingsReader, key: str = "theme") -> str:
     """Return the theme a window should use at startup."""
     choices = _theme.names()
     default = str(settings.value(f"{key}_default", "") or "")
@@ -389,6 +399,12 @@ class ThemeController:
         self.menu: QMenu | None = None
         self.actions: dict[str, QAction] = {}
 
+    def _owner(self) -> QWidget:
+        """Return the parent of a message box, which Qt lets be absent."""
+        # The PySide6 stubs type the parent of QMessageBox and QInputDialog
+        # statics as QWidget; the C++ signatures take a nullable pointer.
+        return self._parent  # pyright: ignore[reportReturnType] - stub gap
+
     def current(self) -> str:
         """Return the theme in force."""
         choices = _theme.names()
@@ -509,7 +525,7 @@ class ThemeController:
             )
         except (OSError, ValueError) as exc:
             QMessageBox.warning(
-                self._parent, _tr(self.language, "editor"), str(exc)
+                self._owner(), _tr(self.language, "editor"), str(exc)
             )
             return
         self.populate()
@@ -536,7 +552,7 @@ class ThemeController:
             )
         except (OSError, ValueError) as exc:
             QMessageBox.warning(
-                self._parent, _tr(self.language, "editor"), str(exc)
+                self._owner(), _tr(self.language, "editor"), str(exc)
             )
             return
         self.populate()
@@ -547,14 +563,14 @@ class ThemeController:
         custom = sorted(_theme.user_theme_ids())
         if not custom:
             QMessageBox.information(
-                self._parent,
+                self._owner(),
                 _tr(self.language, "menu"),
                 _tr(self.language, "no_custom"),
             )
             return
         labels = [_theme.display_name(name) for name in custom]
         choice, accepted = QInputDialog.getItem(
-            self._parent,
+            self._owner(),
             _tr(self.language, "delete_title"),
             _tr(self.language, "menu"),
             labels,
@@ -566,7 +582,7 @@ class ThemeController:
         theme_id = custom[labels.index(choice)]
         if (
             QMessageBox.question(
-                self._parent,
+                self._owner(),
                 _tr(self.language, "delete_title"),
                 _tr(self.language, "delete_prompt", name=choice),
             )

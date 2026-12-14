@@ -14,6 +14,7 @@ from pathlib import Path
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
+    QDockWidget,
     QHBoxLayout,
     QLabel,
     QPushButton,
@@ -33,8 +34,8 @@ class AppHeader(QWidget):
         title: str,
         subtitle: str = "",
         logo_path: str | Path | None = None,
-        guide_dock: QWidget | None = None,
-        assistant_dock: QWidget | None = None,
+        guide_dock: QDockWidget | None = None,
+        assistant_dock: QDockWidget | None = None,
         on_studio: Callable[[], None] | None = None,
         language: str = "en",
         parent: QWidget | None = None,
@@ -167,8 +168,8 @@ def install_header(
     title: str,
     subtitle: str = "",
     logo_path: str | Path | None = None,
-    guide_dock: QWidget | None = None,
-    assistant_dock: QWidget | None = None,
+    guide_dock: QDockWidget | None = None,
+    assistant_dock: QDockWidget | None = None,
     on_studio: Callable[[], None] | None = None,
     language: str = "en",
 ) -> AppHeader | None:

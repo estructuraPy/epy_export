@@ -6,7 +6,14 @@ from pathlib import Path
 
 import pytest
 
-from epy_export import RenderOptions, render
+from epy_export import (
+    APPEARANCES,
+    DOCUMENT_TYPES,
+    ENGINES,
+    RenderOptions,
+    engine,
+    render,
+)
 from epy_export.epy_suite_connect._adapters import _adapter
 
 
@@ -169,3 +176,118 @@ def test_a_reported_success_that_wrote_nothing_is_refused(
 
     with pytest.raises(_adapter.EngineUnavailableError, match="wrote no"):
         render(source, tmp_path, engine_id="reports", formats=("pdf",))
+
+
+class _ReadsAppearance(_FakeAdapter):
+    """A stand-in adapter that, like the real ones, reads ``appearance``."""
+
+    def understands(self) -> tuple[str, ...]:
+        return ("appearance",)
+
+
+FORMATS_BY_ENGINE = [
+    (spec.engine_id, fmt)
+    for spec in ENGINES
+    if spec.engine_id != "docs"
+    for fmt in spec.formats
+]
+
+
+@pytest.mark.parametrize(("engine_id", "fmt"), FORMATS_BY_ENGINE)
+def test_each_format_of_each_engine_is_emitted_to_its_own_file(
+    engine_id: str,
+    fmt: str,
+    source: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(_adapter, "available", lambda _id: True)
+    fake = _FakeAdapter(write=True)
+    monkeypatch.setitem(_adapter._ADAPTERS, engine_id, fake)
+
+    (produced,) = render(source, tmp_path, engine_id=engine_id, formats=(fmt,))
+
+    assert produced == tmp_path / f"doc.{fmt}"
+    assert fake.calls == [produced]
+
+
+@pytest.mark.parametrize(
+    ("engine_id", "refused"),
+    [
+        (spec.engine_id, fmt)
+        for spec in ENGINES
+        for fmt in ("pdf", "docx", "html", "pptx", "epub")
+        if fmt not in spec.formats
+    ],
+)
+def test_a_format_outside_each_engines_set_is_refused_by_name(
+    engine_id: str, refused: str, source: Path, tmp_path: Path
+) -> None:
+    with pytest.raises(ValueError) as raised:
+        render(source, tmp_path, engine_id=engine_id, formats=(refused,))
+
+    assert refused in str(raised.value)
+    for offered in engine(engine_id).formats:
+        assert offered in str(raised.value)
+
+
+@pytest.mark.parametrize("appearance", APPEARANCES)
+@pytest.mark.parametrize("engine_id", ["reports", "slides", "docs"])
+def test_every_layout_id_is_accepted_by_every_themed_engine(
+    engine_id: str,
+    appearance: str,
+    source: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    seen: list[RenderOptions] = []
+    monkeypatch.setattr(_adapter, "available", lambda _id: True)
+    fake = _ReadsAppearance(write=True)
+    if engine_id != "docs":
+        monkeypatch.setitem(_adapter._ADAPTERS, engine_id, fake)
+    monkeypatch.setattr(
+        _adapter._docs,
+        "emit_all",
+        lambda spec, src, out, formats, opts, **_kw: seen.append(opts) or [],
+    )
+
+    render(
+        source,
+        tmp_path,
+        engine_id=engine_id,
+        formats=("pdf",),
+        options=RenderOptions(appearance=appearance),
+    )
+
+    if engine_id == "docs":
+        assert [o.appearance for o in seen] == [appearance]
+    else:
+        assert fake.calls
+
+
+@pytest.mark.parametrize("document_type", DOCUMENT_TYPES)
+def test_every_document_type_reaches_the_docs_adapter(
+    document_type: str,
+    source: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    seen: list[str | None] = []
+    monkeypatch.setattr(_adapter, "available", lambda _id: True)
+    monkeypatch.setattr(
+        _adapter._docs,
+        "emit_all",
+        lambda spec, src, out, formats, opts, document_type=None: (
+            seen.append(document_type) or []
+        ),
+    )
+
+    render(
+        source,
+        tmp_path,
+        engine_id="docs",
+        formats=("pdf",),
+        options=RenderOptions(document_type=document_type),
+    )
+
+    assert seen == [document_type]

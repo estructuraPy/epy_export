@@ -14,7 +14,7 @@ class _App:
     """A stand-in for ``QApplication`` that records the stylesheet."""
 
     def __init__(self) -> None:
-        self.sheet: str | None = None
+        self.sheet = ""
         self.calls = 0
 
     def setStyleSheet(self, sheet: str) -> None:  # noqa: N802 - Qt spelling
@@ -241,3 +241,22 @@ def test_saving_a_theme_needs_a_name_and_avoids_bundled_ids(
 def test_a_bundled_theme_cannot_be_deleted() -> None:
     with pytest.raises(ValueError, match="bundled"):
         _theme.delete_user_theme("craft")
+
+
+@pytest.mark.parametrize("name", _theme.bundled_names())
+def test_every_bundled_theme_paints_its_whole_palette(name: str) -> None:
+    sheet = _theme.qss(name)
+
+    for colour in _theme.PALETTES[name].values():
+        assert colour in sheet
+    assert "{primary}" not in sheet
+    assert _theme.document_layout(name)
+
+
+@pytest.mark.parametrize("name", _theme.bundled_names())
+def test_applying_each_theme_sets_its_own_sheet(name: str) -> None:
+    app = _App()
+
+    _theme.apply(app, name)
+
+    assert app.sheet == _theme.qss(name)

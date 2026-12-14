@@ -238,8 +238,8 @@ def validate_palette(colors: dict[str, str]) -> dict[str, str]:
     return clean
 
 
-def _read_theme(path: Path) -> tuple[str, str, Theme] | None:
-    """Read one user theme file, returning ``(id, name, palette)``."""
+def _read_theme(path: Path) -> tuple[str, str, Theme, str] | None:
+    """Read one user theme file, returning ``(id, name, palette, layout)``."""
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):

@@ -125,3 +125,17 @@ def test_the_arrow_asks_the_host_to_collapse(qt_app: object) -> None:
     assert guide._collapse_button.text() == "\u2192"
     guide._collapse_button.click()
     assert seen == [True]
+
+
+def test_back_at_the_first_step_and_next_at_the_last_ask_nothing(
+    qt_app: object,
+) -> None:
+    """Both edges are closed: no callback fires past either end."""
+    seen: list[int] = []
+    guide = _guide(qt_app, seen.append)
+
+    guide._go_back()
+    guide.set_current(len(STEPS) - 1)
+    guide._go_next()
+
+    assert seen == []

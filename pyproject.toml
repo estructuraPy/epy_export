@@ -69,7 +69,7 @@ convention = "google"
 # _packaging/_tooling/templates/housekeeper_minimal.py; no such file or
 # directory exists in any repo of the suite, so it is not cited here.)
 "housekeeper.py" = ["E501", "D103"]
-"tests/*" = ["D"]
+"tests/**" = ["D1"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]
@@ -80,5 +80,6 @@ markers = [
 ]
 
 [tool.coverage.run]
+branch = true
 source = ["src"]
 omit = ["*/tests/*", "*/__pycache__/*", "*/.venv/*", "*/_archive/*", "*/epy_suite_connect/_packaging/*"]
