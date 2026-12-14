@@ -221,3 +221,16 @@ def test_markdown_names_and_suffix(tmp_path: Path) -> None:
     assert written.name == "tracking.md"
     with pytest.raises(WorkspaceError, match="needs a name"):
         write_markdown(tmp_path, " ", "text")
+
+
+def test_a_folder_that_does_not_follow_the_pattern_is_not_counted(
+    tmp_path: Path,
+) -> None:
+    (tmp_path / "unrelated").mkdir()
+    (tmp_path / "PRY-2026-0007").mkdir()
+
+    assert allocate_folder(tmp_path, "PRY", year=2026).name == "PRY-2026-0008"
+
+
+def test_a_name_that_already_ends_in_md_is_kept(tmp_path: Path) -> None:
+    assert write_markdown(tmp_path, "notes.MD", "text").name == "notes.MD"

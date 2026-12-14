@@ -96,3 +96,44 @@ def test_an_unthemed_engine_opens_without_a_theme(
 
     assert result == target
     assert target.is_file()
+
+
+@pytest.mark.parametrize("fmt", ["pdf", "html", "docx", "pptx"])
+@pytest.mark.parametrize(
+    ("engine_id", "factory"), sorted(_from_file.FACTORIES.items())
+)
+def test_each_engine_opens_its_own_factory_and_writes_each_format(
+    engine_id: str,
+    factory: str,
+    fmt: str,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path,
+) -> None:
+    written: list[tuple[str, object]] = []
+
+    class _Document:
+        def __getattr__(self, name: str):
+            return lambda target: written.append((name, target))
+
+    class _Factory:
+        @staticmethod
+        def from_file(_source: object, theme: str | None = None) -> object:
+            return _Document()
+
+    monkeypatch.setattr(
+        _from_file,
+        "load_backend",
+        lambda *_a, **_k: SimpleNamespace(**{factory: _Factory}),
+    )
+    target = tmp_path / f"doc.{fmt}"
+
+    result = _from_file.emit(
+        _engine(engine_id=engine_id, formats=(fmt,)),
+        tmp_path / "doc.md",
+        target,
+        fmt,
+        RenderOptions(),
+    )
+
+    assert result == target
+    assert written == [(f"to_{fmt}", target)]

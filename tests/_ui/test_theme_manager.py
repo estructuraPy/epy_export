@@ -7,6 +7,7 @@ nobody can close. Widgets stay hidden and are deleted when the test ends.
 from __future__ import annotations
 
 import os
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -59,7 +60,7 @@ def qt_app():
 @pytest.fixture(autouse=True)
 def clean_catalogue(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+) -> Iterator[None]:
     """Give every test its own empty custom-theme directory."""
     monkeypatch.setenv("EPY_SUITE_THEMES_DIR", str(tmp_path / "themes"))
     _theme.use_namespace("")

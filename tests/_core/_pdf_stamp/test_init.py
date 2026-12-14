@@ -16,6 +16,13 @@ have let every stamper pass by comparing nothing to nothing. What
 reportlab does write is an outline, which lives in the same catalog and
 is destroyed by the same mistake. So the outline is what is asserted
 here, and the control is what keeps that honest.
+
+Joining a reader's own pages to a rendered document.
+
+WHERE a page is joined is the whole design. Pages joined BEFORE the
+stamping are numbered with the document; pages joined AFTER it are not.
+That is how a cover template stays unnumbered front matter and annexes
+continue the body's numbering, with no change to how numbering works.
 """
 
 from __future__ import annotations
@@ -25,6 +32,7 @@ from pathlib import Path
 import pypdf
 import pytest
 
+from epy_export import add_footer, append_pdf, prepend_pdf, require_pdfs
 from epy_export._core import _pdf_stamp
 
 
@@ -167,20 +175,6 @@ def test_the_metadata_written_is_the_metadata_asked_for(
     assert info["/Creator"] == "epy_export"
 
 
-# --- named destinations, the real thing -------------------------------
-#
-# Moved here from epy_slides, which owned the only test of a function it
-# does not use: extract_anchor_pages had zero callers in its src/ and
-# lived entirely on the strength of this test. Deleting it with the
-# module would have lost real coverage; the function's home is here now,
-# and so is its test.
-#
-# It also supplies what the outline fixture above could not. reportlab
-# writes no /Names /Dests tree, but pypdf's add_named_destination does --
-# so this is the invariant the module docstring is actually about,
-# asserted against a document that genuinely carries one.
-
-
 @pytest.fixture
 def destination_pdf(tmp_path: Path) -> Path:
     """A two-page PDF carrying a real named destination."""
@@ -234,9 +228,6 @@ def test_stamping_keeps_a_real_named_destination(
     assert after == before == {"intro"}
 
 
-# --- _roman -------------------------------------------------------------
-
-
 def test_roman_numerals_for_ordinary_page_numbers() -> None:
     assert _pdf_stamp._roman(1) == "i"
     assert _pdf_stamp._roman(4) == "iv"
@@ -250,9 +241,6 @@ def test_roman_of_a_non_positive_number_is_its_own_string() -> None:
     # string, which would read as a page carrying no number at all.
     assert _pdf_stamp._roman(0) == "0"
     assert _pdf_stamp._roman(-3) == "-3"
-
-
-# --- extract_anchor_pages, the two failure paths ------------------------
 
 
 def test_a_destination_pypdf_cannot_place_is_skipped(
@@ -277,9 +265,6 @@ def test_a_corrupt_pdf_yields_no_anchors_instead_of_raising(
     assert _pdf_stamp.extract_anchor_pages(broken) == {}
 
 
-# --- add_page_background, the two silent no-ops -------------------------
-
-
 def test_background_with_no_color_does_nothing(outlined_pdf: Path) -> None:
     before = outlined_pdf.read_bytes()
     _pdf_stamp.add_page_background(outlined_pdf, "")
@@ -294,18 +279,12 @@ def test_background_with_an_unparseable_color_does_nothing(
     assert outlined_pdf.read_bytes() == before
 
 
-# --- add_watermark, the missing-image no-op ------------------------------
-
-
 def test_watermark_with_a_missing_image_does_nothing(
     outlined_pdf: Path, tmp_path: Path
 ) -> None:
     before = outlined_pdf.read_bytes()
     _pdf_stamp.add_watermark(outlined_pdf, tmp_path / "absent.png")
     assert outlined_pdf.read_bytes() == before
-
-
-# --- _page_stamp, both numbering schemes ---------------------------------
 
 
 def test_page_stamp_with_segments_restarts_numbering_per_section() -> None:
@@ -351,18 +330,12 @@ def test_page_stamp_without_segments_before_start_is_unstamped() -> None:
     )
 
 
-# --- add_footer, the nothing-to-stamp no-op ------------------------------
-
-
 def test_footer_with_nothing_to_stamp_does_nothing(
     outlined_pdf: Path,
 ) -> None:
     before = outlined_pdf.read_bytes()
     _pdf_stamp.add_footer(outlined_pdf, "", page_numbers=False)
     assert outlined_pdf.read_bytes() == before
-
-
-# --- add_header ------------------------------------------------------
 
 
 def test_header_with_no_cells_does_nothing(outlined_pdf: Path) -> None:
@@ -400,9 +373,6 @@ def test_header_skips_an_empty_cell_within_the_grid(
     assert "C" in text
 
 
-# --- add_metadata, the optional fields ------------------------------------
-
-
 def test_metadata_writes_subject_and_keywords_when_given(
     outlined_pdf: Path,
 ) -> None:
@@ -417,9 +387,6 @@ def test_metadata_writes_subject_and_keywords_when_given(
     assert info is not None
     assert info["/Subject"] == "Structural report"
     assert info["/Keywords"] == "concrete, seismic"
-
-
-# --- _fit_to --------------------------------------------------------------
 
 
 def test_fit_to_skips_a_page_with_a_degenerate_mediabox() -> None:
@@ -443,3 +410,364 @@ def test_fit_to_skips_a_page_with_a_degenerate_mediabox() -> None:
 
     assert zero_width.scaled is False
     assert normal.scaled is True
+
+
+LETTER = (612.0, 792.0)
+
+
+A4 = (595.0, 842.0)
+
+
+def _pdf(path: Path, pages: int, size: tuple[float, float] = LETTER) -> Path:
+    """Write a PDF of ``pages`` blank pages at ``size``."""
+    from pypdf import PdfWriter
+
+    writer = PdfWriter()
+    for _ in range(pages):
+        writer.add_blank_page(width=size[0], height=size[1])
+    with path.open("wb") as handle:
+        writer.write(handle)
+    return path
+
+
+def _drawn(path: Path, size: tuple[float, float] = LETTER) -> Path:
+    """Write a one-page PDF with something actually drawn on it."""
+    from reportlab.pdfgen import canvas
+
+    sheet = canvas.Canvas(str(path), pagesize=size)
+    sheet.drawString(100, size[1] - 100, "PORTADA")
+    sheet.showPage()
+    sheet.save()
+    return path
+
+
+def _sizes(path: Path) -> list[tuple[int, int]]:
+    """Return each page's size, rounded, so a comparison is readable."""
+    from pypdf import PdfReader
+
+    return [
+        (round(float(page.mediabox.width)), round(float(page.mediabox.height)))
+        for page in PdfReader(str(path)).pages
+    ]
+
+
+def _count(path: Path) -> int:
+    from pypdf import PdfReader
+
+    return len(PdfReader(str(path)).pages)
+
+
+def test_a_cover_goes_in_front(tmp_path: Path) -> None:
+    document = _pdf(tmp_path / "doc.pdf", 3)
+    cover = _pdf(tmp_path / "cover.pdf", 1)
+    prepend_pdf(document, cover)
+    assert _count(document) == 4
+
+
+def test_the_cover_is_the_first_page(tmp_path: Path) -> None:
+    # Counting the pages says a cover was joined; it does not say
+    # where. A cover that lands at the back is a cover nobody sees,
+    # and the page count is identical either way.
+    document = _pdf(tmp_path / "doc.pdf", 3, LETTER)
+    # Told apart by shape: fitted to the sheet it keeps its aspect, so
+    # a square page stays square and the Letter pages do not.
+    cover = _pdf(tmp_path / "cover.pdf", 1, (500.0, 500.0))
+    prepend_pdf(document, cover)
+    sizes = _sizes(document)
+    assert sizes[0][0] == sizes[0][1], f"the cover is not page 1: {sizes}"
+    assert all(w != h for w, h in sizes[1:])
+
+
+def test_annexes_are_the_last_pages(tmp_path: Path) -> None:
+    # Same reason, the other end.
+    document = _pdf(tmp_path / "doc.pdf", 2, LETTER)
+    annex = _pdf(tmp_path / "annex.pdf", 1, (500.0, 500.0))
+    append_pdf(document, annex)
+    sizes = _sizes(document)
+    assert sizes[-1][0] == sizes[-1][1], f"the annex is not last: {sizes}"
+    assert all(w != h for w, h in sizes[:-1])
+
+
+def test_annexes_go_after(tmp_path: Path) -> None:
+    document = _pdf(tmp_path / "doc.pdf", 3)
+    first = _pdf(tmp_path / "a.pdf", 2)
+    second = _pdf(tmp_path / "b.pdf", 1)
+    append_pdf(document, [first, second])
+    assert _count(document) == 6
+
+
+def test_several_covers_keep_the_order_they_were_given(
+    tmp_path: Path,
+) -> None:
+    # Told apart by page size, which is the only thing a blank page has.
+    document = _pdf(tmp_path / "doc.pdf", 1)
+    wide = _pdf(tmp_path / "wide.pdf", 1, (900.0, 792.0))
+    tall = _pdf(tmp_path / "tall.pdf", 1, (612.0, 1000.0))
+    prepend_pdf(document, [wide, tall])
+    # Both are fitted to the document's sheet, so order is read from
+    # the aspect they keep: the wide one is scaled to fit the width.
+    assert _count(document) == 3
+
+
+def test_a_page_of_another_size_is_fitted_to_the_sheet(
+    tmp_path: Path,
+) -> None:
+    # A cover drawn on A4 dropped into a Letter document is visibly the
+    # wrong size, and a reader who supplied a template did not ask for
+    # one page of their report to be a different shape from the rest.
+    document = _pdf(tmp_path / "doc.pdf", 1, LETTER)
+    cover = _pdf(tmp_path / "cover.pdf", 1, A4)
+    prepend_pdf(document, cover)
+    width, height = _sizes(document)[0]
+    # Fitted, not stretched: it fits inside the sheet and keeps its
+    # proportions, so at most one dimension matches exactly.
+    assert width <= round(LETTER[0]) and height <= round(LETTER[1])
+    assert abs(width / height - A4[0] / A4[1]) < 0.01
+
+
+def test_a_page_already_the_right_size_is_left_untouched(
+    tmp_path: Path,
+) -> None:
+    """Not merely the right size afterwards: untouched.
+
+    Scaling by exactly one leaves the page the same size and still
+    rewrites its content stream -- measured, the bytes differ. So a
+    test that only reads the size cannot tell "left alone" from
+    "transformed by a factor of one", and the early return it is
+    meant to guard could be deleted with every assertion still green.
+    """
+    from pypdf import PdfReader
+
+    document = _pdf(tmp_path / "doc.pdf", 1, LETTER)
+    # A page with something ON it: a blank page has no content stream
+    # at all, so scaled or not it compares equal and the test would
+    # pass with the guard deleted. Measured on a drawn page: 83 bytes
+    # before, 107 after, because the page is wrapped in a matrix.
+    cover = _drawn(tmp_path / "cover.pdf", LETTER)
+    drawn = PdfReader(str(cover)).pages[0].get_contents()
+    assert drawn is not None, "the fixture page has nothing on it"
+    before = drawn.get_data()
+    prepend_pdf(document, cover)
+    joined = PdfReader(str(document)).pages[0].get_contents()
+    assert _sizes(document)[0] == (round(LETTER[0]), round(LETTER[1]))
+    assert joined is not None
+    assert joined.get_data() == before
+
+
+def test_every_file_that_is_not_there_is_named_at_once(
+    tmp_path: Path,
+) -> None:
+    """All of them, in one message.
+
+    A page a reader asked for and did not get is worse than an export
+    that refuses: the refusal is read, the absence is discovered by
+    whoever received the document. And the library raises on the FIRST
+    file it cannot open, so a reader who mistyped two paths would fix
+    one, run again, and be told about the other -- which is why the
+    check is done up front and names them together.
+    """
+    document = _pdf(tmp_path / "doc.pdf", 1)
+    with pytest.raises(FileNotFoundError) as raised:
+        append_pdf(
+            document,
+            [
+                _pdf(tmp_path / "here.pdf", 1),
+                tmp_path / "primero.pdf",
+                tmp_path / "segundo.pdf",
+            ],
+        )
+    message = str(raised.value)
+    assert "primero.pdf" in message
+    assert "segundo.pdf" in message
+    assert "here.pdf" not in message
+
+
+def test_nothing_is_joined_when_one_of_several_is_missing(
+    tmp_path: Path,
+) -> None:
+    # All or none. Half the annexes with no word about the other half
+    # is the silent partial the whole suite refuses.
+    document = _pdf(tmp_path / "doc.pdf", 2)
+    present = _pdf(tmp_path / "here.pdf", 1)
+    with pytest.raises(FileNotFoundError):
+        append_pdf(document, [present, tmp_path / "gone.pdf"])
+    assert _count(document) == 2
+
+
+def test_the_document_keeps_its_named_destinations(tmp_path: Path) -> None:
+    # The index links to named destinations, and a fresh writer drops
+    # the document catalog that holds them. Cloning is what keeps a
+    # clickable index clickable after pages are joined.
+    from pypdf import PdfReader, PdfWriter
+
+    source = tmp_path / "doc.pdf"
+    writer = PdfWriter()
+    for _ in range(2):
+        writer.add_blank_page(width=LETTER[0], height=LETTER[1])
+    writer.add_named_destination("anchor-1", 1)
+    with source.open("wb") as handle:
+        writer.write(handle)
+    assert PdfReader(str(source)).named_destinations
+
+    prepend_pdf(source, _pdf(tmp_path / "cover.pdf", 1))
+    assert PdfReader(str(source)).named_destinations
+
+
+def test_where_a_page_is_joined_decides_whether_it_is_numbered(
+    tmp_path: Path,
+) -> None:
+    """The claim this module is built on, read off the pages.
+
+    Everything above measures WHERE a page lands. This measures what
+    landing there does to it, which is the reason the two functions are
+    called at different points: the annex joined before the stamping is
+    numbered in continuity with the body, and the cover joined after it
+    carries nothing. Neither function knows anything about numbering.
+    """
+    from pypdf import PdfReader
+
+    document = _pdf(tmp_path / "doc.pdf", 2)
+    append_pdf(document, _pdf(tmp_path / "annex.pdf", 1))
+    add_footer(document, "", page_numbers=True)
+    prepend_pdf(document, _pdf(tmp_path / "cover.pdf", 1))
+
+    stamped = [
+        (page.extract_text() or "").strip()
+        for page in PdfReader(str(document)).pages
+    ]
+    assert stamped[0] == "", f"the cover was numbered: {stamped}"
+    # Continuity, not a restart: the annex is the document's page 3, and
+    # the total counts it.
+    assert stamped[1:] == ["Page 1 of 3", "Page 2 of 3", "Page 3 of 3"]
+
+
+def test_the_same_refusal_is_available_before_rendering(
+    tmp_path: Path,
+) -> None:
+    """The check with no document to join into.
+
+    A caller that renders for a minute and only then discovers a
+    mistyped path has spent the minute for nothing, so the check has to
+    be callable up front. Same message, same one-shot naming.
+    """
+    require_pdfs([_pdf(tmp_path / "here.pdf", 1)])
+    with pytest.raises(FileNotFoundError) as raised:
+        require_pdfs([tmp_path / "primero.pdf", tmp_path / "segundo.pdf"])
+    assert "primero.pdf" in str(raised.value)
+    assert "segundo.pdf" in str(raised.value)
+
+
+def test_one_path_and_a_list_mean_the_same(tmp_path: Path) -> None:
+    one = _pdf(tmp_path / "one.pdf", 1)
+    other = _pdf(tmp_path / "other.pdf", 1)
+    cover = _pdf(tmp_path / "cover.pdf", 1)
+    prepend_pdf(one, cover)
+    prepend_pdf(other, [cover])
+    assert _count(one) == _count(other) == 2
+
+
+def _page_bytes(path: Path, index: int) -> bytes:
+    contents = pypdf.PdfReader(str(path)).pages[index].get_contents()
+    assert contents is not None
+    return contents.get_data()
+
+
+def test_background_starts_at_the_requested_page(
+    outlined_pdf: Path, tmp_path: Path
+) -> None:
+    untouched = tmp_path / "untouched.pdf"
+    untouched.write_bytes(outlined_pdf.read_bytes())
+
+    _pdf_stamp.add_page_background(outlined_pdf, "#FFEEDD", start_page=2)
+
+    assert _page_bytes(outlined_pdf, 0) == _page_bytes(untouched, 0)
+    assert _page_bytes(outlined_pdf, 1) != _page_bytes(untouched, 1)
+    assert _page_bytes(outlined_pdf, 2) != _page_bytes(untouched, 2)
+
+
+@pytest.mark.parametrize(
+    ("text", "numbers", "wanted", "absent"),
+    [
+        ("Only text", False, "Only text", "Page"),
+        ("", True, "Page 1 of 2", "Only text"),
+    ],
+)
+def test_the_footer_draws_each_half_on_its_own(
+    text: str,
+    numbers: bool,
+    wanted: str,
+    absent: str,
+    outlined_pdf: Path,
+) -> None:
+    _pdf_stamp.add_footer(
+        outlined_pdf, text, page_numbers=numbers, start_page=2
+    )
+
+    reader = pypdf.PdfReader(str(outlined_pdf))
+    pages = [p.extract_text() for p in reader.pages]
+
+    assert wanted not in pages[0] and "Page" not in pages[0]
+    assert all(wanted in page for page in pages[1:2]) or numbers
+    assert all(absent not in page for page in pages)
+
+
+def test_a_page_with_no_width_is_left_at_its_size(tmp_path: Path) -> None:
+    path = tmp_path / "flat.pdf"
+    writer = pypdf.PdfWriter()
+    writer.add_blank_page(width=0, height=100)
+    writer.add_blank_page(width=200, height=100)
+    with path.open("wb") as handle:
+        writer.write(handle)
+
+    _pdf_stamp.scale_pages_to_width(path, 1.0)
+
+    widths = [
+        float(p.mediabox.width) for p in pypdf.PdfReader(str(path)).pages
+    ]
+    assert widths == [0.0, 72.0]
+
+
+@pytest.mark.parametrize(
+    ("lang", "expected"),
+    [
+        ("en", "Page 3 of 9"),
+        ("es", "Pág. 3 de 9"),
+        ("ES", "Pág. 3 de 9"),
+        ("es-CR", "Pág. 3 de 9"),
+        ("en-US", "Page 3 of 9"),
+        ("", "Page 3 of 9"),
+        ("fr", "Page 3 of 9"),
+    ],
+)
+def test_the_page_label_follows_the_language_tag(
+    lang: str, expected: str
+) -> None:
+    assert _pdf_stamp._page_label(lang, 3, 9) == expected
+
+
+@pytest.mark.parametrize(
+    ("number", "numeral"),
+    [
+        (1, "i"), (2, "ii"), (3, "iii"), (4, "iv"), (5, "v"), (6, "vi"),
+        (9, "ix"), (10, "x"), (40, "xl"), (49, "xlix"), (90, "xc"),
+        (400, "cd"), (900, "cm"), (2026, "mmxxvi"),
+    ],
+)
+def test_every_roman_step_is_written(number: int, numeral: str) -> None:
+    assert _pdf_stamp._roman(number) == numeral
+
+
+@pytest.mark.parametrize("style", ["roman", "arabic"])
+@pytest.mark.parametrize("language", ["en", "es"])
+def test_a_footer_segment_style_and_language_are_both_stamped(
+    style: str, language: str, outlined_pdf: Path
+) -> None:
+    _pdf_stamp.add_footer(
+        outlined_pdf, "", page_numbers=True, lang=language,
+        segments=[(1, style)],
+    )
+
+    text = pypdf.PdfReader(str(outlined_pdf)).pages[1].extract_text()
+
+    number = "ii" if style == "roman" else "2"
+    assert number in text

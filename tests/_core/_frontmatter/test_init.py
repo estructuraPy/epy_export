@@ -158,3 +158,11 @@ def test_is_truthy_is_false_for_none_and_anything_else() -> None:
     assert _frontmatter.is_truthy("") is False
     assert _frontmatter.is_truthy("false") is False
     assert _frontmatter.is_truthy("nope") is False
+
+
+def test_a_new_field_goes_after_a_block_that_ends_in_a_newline() -> None:
+    text = "---\ntitle: T\n\n---\nBody\n"
+
+    result = _frontmatter.set_metadata_field(text, "author", "A")
+
+    assert result == "---\ntitle: T\nauthor: A\n\n---\nBody\n"

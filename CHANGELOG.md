@@ -4,6 +4,26 @@ All notable changes to epy_export are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **Standard library layout.** `src/epy_export` is `_config` + `_core` +
+  `_ui` + `epy_suite_connect` + `zepy.py`. `_core/_siblings.py` became the
+  package `_core/_siblings/` (same import path). No public name moved.
+- **The tests mirror the source one file per module.** Satellite files were
+  merged into their mirror (`test_docs_gates` and `test_docs_out_of_process`
+  into `_adapters/test_docs.py`, `test_pdf_join` into `_pdf_stamp/test_init.py`,
+  and so on) with no assertion lost; `housekeeper.py` audits the mirror
+  (`audit_faithful_mirror`).
+- Coverage now counts branches and stays at 100 %.
+
+### Fixed
+
+- The four-element result of `_theme._read_theme`, the dock types of
+  `install_header` and the message-box parent of `ThemeController` no longer
+  fail the type check.
+
 ## [0.5.1] — 2026-11-23
 
 ### Fixed

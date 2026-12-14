@@ -1,4 +1,10 @@
-"""The same document, whether the engine is here or in another interpreter.
+"""The ePy Docs adapter's gates: safe glyphs, headings and PDF defects.
+
+``emit_all`` runs these before and after the render; this file exercises
+the refusals directly, plus the two source-reading branches of ``_job``
+that only a front-matter block or an unreadable file reaches.
+
+The same document, whether the engine is here or in another interpreter.
 
 Inside a frozen bundle ePy Docs can never be imported, so the render has
 to run in the interpreter ePy Studio found. The call sequence is
@@ -12,6 +18,7 @@ from __future__ import annotations
 import json
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -23,6 +30,171 @@ from epy_export.epy_suite_connect._contract._engine import (
     RenderOptions,
 )
 
+OPTS = RenderOptions(appearance="corporate", language="es")
+
+
+def _job(source: Path, output_dir: Path) -> dict[str, Any]:
+    """Build the job for one source with every optional field empty."""
+    return _docs._job(
+        source,
+        output_dir,
+        ("html",),
+        OPTS,
+        document_type="report",
+        title=None,
+        client=None,
+        footer="",
+        bibliography=None,
+        csl=None,
+    )
+
+
+def test_an_unsafe_glyph_is_refused_and_named(tmp_path: Path) -> None:
+    source = tmp_path / "doc.md"
+    source.write_text("# Title\n\n✓ done\n", encoding="utf-8")
+    with pytest.raises(_docs.RenderFailedError, match="unsafe glyphs"):
+        _docs.refuse_unsafe_source(source)
+
+
+def test_an_unreadable_source_has_no_glyph_to_judge(tmp_path: Path) -> None:
+    _docs.refuse_unsafe_source(tmp_path / "absent.md")
+
+
+def test_a_clean_source_passes_the_glyph_gate(tmp_path: Path) -> None:
+    source = tmp_path / "doc.md"
+    source.write_text("# Title\n\nplain text\n", encoding="utf-8")
+    _docs.refuse_unsafe_source(source)
+
+
+def test_an_empty_heading_is_refused(tmp_path: Path) -> None:
+    source = tmp_path / "doc.md"
+    source.write_text(
+        "# Title\n\nbody\n\n## Empty\n## Next\n\nbody\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(_docs.RenderFailedError, match="empty heading"):
+        _docs.refuse_empty_headings(source)
+
+
+def test_a_manually_numbered_heading_is_refused(tmp_path: Path) -> None:
+    source = tmp_path / "doc.md"
+    source.write_text(
+        "# Title\n\nbody\n\n## 1.2 Section\n\nbody\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(
+        _docs.RenderFailedError, match="manual heading number"
+    ):
+        _docs.refuse_empty_headings(source)
+
+
+def test_an_unreadable_source_has_no_heading_to_judge(tmp_path: Path) -> None:
+    _docs.refuse_empty_headings(tmp_path / "absent.md")
+
+
+def _pdf(tmp_path: Path) -> Path:
+    path = tmp_path / "doc.pdf"
+    path.write_bytes(b"%PDF-1.4\n%stand-in\n")
+    return path
+
+
+def _reader(monkeypatch: pytest.MonkeyPatch, text: str) -> None:
+    """Install a pypdf stand-in whose pages extract ``text``."""
+
+    class _Page:
+        def extract_text(self) -> str:
+            return text
+
+    class _Reader:
+        def __init__(self, _path: str) -> None:
+            self.pages = [_Page()]
+
+    monkeypatch.setitem(
+        sys.modules, "pypdf", SimpleNamespace(PdfReader=_Reader)
+    )
+
+
+def test_a_non_pdf_is_left_alone(tmp_path: Path) -> None:
+    path = tmp_path / "doc.pdf"
+    path.write_bytes(b"not a pdf")
+    _docs.refuse_pdf_defects(path)
+
+
+def test_an_unreadable_pdf_is_left_to_the_renderer(tmp_path: Path) -> None:
+    _docs.refuse_pdf_defects(tmp_path / "absent.pdf")
+
+
+def test_without_pypdf_there_is_nothing_to_inspect(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setitem(sys.modules, "pypdf", None)
+    _docs.refuse_pdf_defects(_pdf(tmp_path))
+
+
+def test_a_clean_pdf_passes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _reader(monkeypatch, "clean text")
+    _docs.refuse_pdf_defects(_pdf(tmp_path))
+
+
+def test_an_unresolved_reference_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _reader(monkeypatch, "see section ??")
+    with pytest.raises(
+        _docs.RenderFailedError, match="unresolved cross-reference"
+    ):
+        _docs.refuse_pdf_defects(_pdf(tmp_path))
+
+
+@pytest.mark.parametrize("glyph", ["□", "\ufffd"])
+def test_a_replacement_glyph_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, glyph: str
+) -> None:
+    _reader(monkeypatch, f"text {glyph} text")
+    with pytest.raises(
+        _docs.RenderFailedError, match="replacement glyph"
+    ):
+        _docs.refuse_pdf_defects(_pdf(tmp_path))
+
+
+def test_an_unreadable_pdf_is_refused_by_name(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def _broken(_path: str) -> None:
+        raise ValueError("startxref missing")
+
+    monkeypatch.setitem(
+        sys.modules, "pypdf", SimpleNamespace(PdfReader=_broken)
+    )
+    with pytest.raises(_docs.RenderFailedError, match="cannot be read"):
+        _docs.refuse_pdf_defects(_pdf(tmp_path))
+
+
+def test_front_matter_is_stripped_into_a_staged_copy(tmp_path: Path) -> None:
+    source = tmp_path / "doc.md"
+    source.write_text(
+        "---\ntitle: A report\n---\n# Body\n", encoding="utf-8"
+    )
+    job = _job(source, tmp_path)
+    steps = dict(job["steps"])
+    staged = Path(steps["add_markdown_file"]["file_path"])
+    assert staged != source
+    assert staged.parent.name == "_staged"
+    body = staged.read_text(encoding="utf-8")
+    assert "title: A report" not in body
+    assert "# Body" in body
+
+
+def test_an_unreadable_source_still_builds_a_job(tmp_path: Path) -> None:
+    source = tmp_path / "absent.md"
+    job = _job(source, tmp_path)
+    steps = dict(job["steps"])
+    assert steps["add_markdown_file"]["file_path"] == str(source)
+    assert not (tmp_path / "_staged").exists()
+
+
 SPEC = Engine(
     engine_id="docs",
     label="ePy Docs",
@@ -32,13 +204,15 @@ SPEC = Engine(
     purpose="The generic writer.",
 )
 
-OPTS = RenderOptions(
+
+FULL_OPTS = RenderOptions(
     appearance="corporate",
     author={"name": "Ing. Angel Navarro-Mora M.Sc.", "role": "Author"},
     language="es",
     project_type="Structural report",
     source_kind="markdown",
 )
+
 
 # A stand-in for the library, written into the child's import path. It
 # records the sequence instead of rendering, and writes whatever files
@@ -118,7 +292,7 @@ def _out_of_process_calls(
     monkeypatch.setattr(_docs, "backend_route", _backends.backend_route)
     monkeypatch.setenv(_backends.ENV_DOCS_PYTHON, sys.executable)
     _docs.emit_all(
-        SPEC, source, tmp_path / "out", ("pdf", "html"), OPTS,
+        SPEC, source, tmp_path / "out", ("pdf", "html"), FULL_OPTS,
         title="Un proyecto", footer="pie",
     )
     return _read(calls)
@@ -144,7 +318,7 @@ def _in_process_calls(
         here = _backends.Route("in_process")
         monkeypatch.setattr(_docs, "backend_route", lambda module: here)
         _docs.emit_all(
-            SPEC, source, tmp_path / "out", ("pdf", "html"), OPTS,
+            SPEC, source, tmp_path / "out", ("pdf", "html"), FULL_OPTS,
             title="Un proyecto", footer="pie",
         )
     finally:
@@ -227,7 +401,7 @@ def test_a_child_that_exits_zero_and_produces_nothing_is_refused(
     monkeypatch.setattr(_docs, "backend_route", _backends.backend_route)
     monkeypatch.setenv(_backends.ENV_DOCS_PYTHON, sys.executable)
     with pytest.raises(_docs.RenderFailedError, match="did not produce"):
-        _docs.emit_all(SPEC, source, tmp_path / "out", ("pdf",), OPTS)
+        _docs.emit_all(SPEC, source, tmp_path / "out", ("pdf",), FULL_OPTS)
 
 
 def test_a_child_that_fails_reports_its_own_diagnosis(
@@ -243,7 +417,7 @@ def test_a_child_that_fails_reports_its_own_diagnosis(
     monkeypatch.setattr(_docs, "backend_route", _backends.backend_route)
     monkeypatch.setenv(_backends.ENV_DOCS_PYTHON, sys.executable)
     with pytest.raises(_docs.RenderFailedError, match="QUARTO GONE"):
-        _docs.emit_all(SPEC, source, tmp_path / "out", ("pdf",), OPTS)
+        _docs.emit_all(SPEC, source, tmp_path / "out", ("pdf",), FULL_OPTS)
 
 
 def test_a_child_that_hangs_is_given_up_on(
@@ -257,7 +431,7 @@ def test_a_child_that_hangs_is_given_up_on(
     monkeypatch.setattr(_docs, "backend_route", _backends.backend_route)
     monkeypatch.setenv(_backends.ENV_DOCS_PYTHON, sys.executable)
     with pytest.raises(_docs.RenderFailedError, match="did not finish"):
-        _docs.emit_all(SPEC, source, tmp_path / "out", ("pdf",), OPTS)
+        _docs.emit_all(SPEC, source, tmp_path / "out", ("pdf",), FULL_OPTS)
 
 
 def test_an_absent_bibliography_is_refused_before_anything_runs(
@@ -267,7 +441,7 @@ def test_an_absent_bibliography_is_refused_before_anything_runs(
     # itself instead of dying inside a child process.
     with pytest.raises(ValueError, match="Bibliography not found"):
         _docs._job(
-            source, tmp_path, ("pdf",), OPTS,
+            source, tmp_path, ("pdf",), FULL_OPTS,
             document_type="report", title=None, client=None, footer="",
             bibliography=tmp_path / "absent.bib", csl=None,
         )
@@ -280,7 +454,7 @@ def test_an_absent_csl_is_refused_before_anything_runs(
     # the csl branch at all before this, present or absent.
     with pytest.raises(ValueError, match="CSL file not found"):
         _docs._job(
-            source, tmp_path, ("pdf",), OPTS,
+            source, tmp_path, ("pdf",), FULL_OPTS,
             document_type="report", title=None, client=None, footer="",
             bibliography=None, csl=tmp_path / "absent.csl",
         )
@@ -295,7 +469,7 @@ def test_a_present_bibliography_and_csl_both_reach_the_job(
     csl.write_text("<style/>", encoding="utf-8")
 
     job = _docs._job(
-        source, tmp_path, ("pdf",), OPTS,
+        source, tmp_path, ("pdf",), FULL_OPTS,
         document_type="report", title=None, client=None, footer="",
         bibliography=bib, csl=csl,
     )
@@ -309,7 +483,7 @@ def test_the_job_is_json_serialisable(tmp_path: Path, source: Path) -> None:
     # serialisable would fail at the boundary and nowhere else, so it
     # would pass every in-process test.
     job = _docs._job(
-        source, tmp_path, ("pdf", "docx"), OPTS,
+        source, tmp_path, ("pdf", "docx"), FULL_OPTS,
         document_type="report", title="T", client={"name": "C"},
         footer="f", bibliography=None, csl=None,
     )
@@ -373,9 +547,6 @@ def test_a_document_kind_nobody_publishes_is_refused(
         )
 
 
-# --------------------------------------------------- refuse_latex_errors
-
-
 def test_refuse_latex_errors_is_quiet_on_a_clean_log(tmp_path: Path) -> None:
     log = tmp_path / "clean.log"
     log.write_text("Output written on doc.pdf (3 pages).\n", encoding="utf-8")
@@ -410,9 +581,6 @@ def test_refuse_latex_errors_treats_an_unreadable_log_as_nothing_to_judge(
     _docs.refuse_latex_errors(log)  # must not raise
 
 
-# ------------------------------------------------------- staged_for_latex
-
-
 def test_staged_for_latex_writes_a_repaired_copy_when_needed(
     tmp_path: Path,
 ) -> None:
@@ -441,9 +609,6 @@ def test_staged_for_latex_is_the_source_itself_when_nothing_needs_fixing(
     assert staged == source
 
 
-# ------------------------------------------------------- _out_of_process
-
-
 def test_a_child_that_cannot_be_started_is_reported_by_name(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, source: Path
 ) -> None:
@@ -460,4 +625,4 @@ def test_a_child_that_cannot_be_started_is_reported_by_name(
     monkeypatch.setattr(_docs.subprocess, "run", _raise)
 
     with pytest.raises(_docs.RenderFailedError, match="could not be started"):
-        _docs.emit_all(SPEC, source, tmp_path / "out", ("pdf",), OPTS)
+        _docs.emit_all(SPEC, source, tmp_path / "out", ("pdf",), FULL_OPTS)
