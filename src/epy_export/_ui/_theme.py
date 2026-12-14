@@ -24,6 +24,8 @@ import re
 from pathlib import Path
 from typing import Any
 
+from epy_export._core._style._door import list_layout_ids
+
 __all__ = [
     "DEFAULT_THEME",
     "PALETTES",
@@ -152,16 +154,6 @@ PALETTES: dict[str, Theme] = {
         "border": "#b8d2d8",
         "on_primary": "#ffffff",
     },
-    "quotation": {
-        "primary": "#7a1f3d",
-        "accent": "#b8862b",
-        "surface": "#fffdf8",
-        "surface_alt": "#f7efe4",
-        "text": "#2d1b20",
-        "muted": "#725b58",
-        "border": "#d8c3b6",
-        "on_primary": "#ffffff",
-    },
     "craft_dark": {
         "primary": "#8ed8ec",
         "accent": "#14a3c7",
@@ -286,27 +278,45 @@ def bundled_names() -> list[str]:
     return list(PALETTES)
 
 
-_DOCUMENT_LAYOUTS = {
-    "academic",
-    "classic",
-    "corporate",
-    "creative",
-    "handwritten",
-    "minimal",
-    "professional",
-    "quotation",
-    "scientific",
-    "technical",
-}
-
-
 def document_layout(name: str) -> str:
-    """Return the epy_docs layout a theme carries."""
+    """Return the epy_docs layout a theme carries.
+
+    A custom theme carries the layout it was saved with. A bundled
+    palette named after a layout carries that layout. A palette that
+    paints only the application chrome (``craft``, ``craft_dark``) is
+    named after no layout and carries none, so it answers ``""`` and the
+    document keeps the layout it already has.
+
+    Args:
+        name: A bundled or custom theme name.
+
+    Returns:
+        The layout id, or ``""`` for a chrome-only palette.
+
+    Raises:
+        ValueError: Naming the theme and what epy_docs offers, when the
+            name is no theme, or its layout is not one epy_docs
+            publishes. There is no layout to fall back to.
+        BackendUnavailableError: When epy_docs cannot be asked.
+    """
+    published = list_layout_ids()
     if name in USER_LAYOUTS:
-        return USER_LAYOUTS[name]
-    if name in _DOCUMENT_LAYOUTS:
+        layout = USER_LAYOUTS[name]
+        if layout not in published:
+            raise ValueError(
+                f"theme {name!r} carries the layout {layout!r}, which "
+                f"epy_docs does not publish; it offers: "
+                f"{', '.join(published)}."
+            )
+        return layout
+    if name in published:
         return name
-    return "corporate"
+    if name in PALETTES:
+        return ""
+    raise ValueError(
+        f"{name!r} is neither a theme nor a layout; epy_docs offers the "
+        f"layouts: {', '.join(published)}."
+    )
 
 
 def names() -> list[str]:

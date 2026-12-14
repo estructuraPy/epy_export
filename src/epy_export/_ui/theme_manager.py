@@ -26,6 +26,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ..epy_suite_connect._contract._engine import appearances
 from . import _theme
 
 __all__ = [
@@ -100,18 +101,8 @@ _LABELS = {
     },
 }
 
-_DOCUMENT_STYLES = (
-    "academic",
-    "classic",
-    "corporate",
-    "creative",
-    "handwritten",
-    "minimal",
-    "professional",
-    "quotation",
-    "scientific",
-    "technical",
-)
+_NEW_THEME_LAYOUT = "corporate"
+"""The document style a new theme starts on when its base names none."""
 
 _COLOR_KEYS = (
     "primary",
@@ -219,17 +210,17 @@ class ThemeEditorDialog(QDialog):
             self.name_edit.setText(_theme.display_name(edit_id))
         form.addRow(QLabel(_tr(language, "name")), self.name_edit)
         self.layout_combo = QComboBox(self)
-        self.layout_combo.addItems(_DOCUMENT_STYLES)
-        chosen_layout = (
-            _theme.document_layout(edit_id)
-            if edit_id
-            else (
+        styles = appearances()
+        self.layout_combo.addItems(styles)
+        carried = _theme.document_layout(edit_id) if edit_id else ""
+        self.layout_combo.setCurrentText(
+            carried
+            or (
                 base_theme_id
-                if base_theme_id in _DOCUMENT_STYLES
-                else "corporate"
+                if base_theme_id in styles
+                else _NEW_THEME_LAYOUT
             )
         )
-        self.layout_combo.setCurrentText(chosen_layout)
         form.addRow(
             QLabel(_tr(language, "document_style")), self.layout_combo
         )

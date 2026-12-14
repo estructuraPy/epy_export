@@ -1,10 +1,11 @@
-"""One window for three editors, and it builds without the engine.
+"""One window for three editors, and it opens even without the engine.
 
-The dialog that configures an ePy Docs export used to ask the ENGINE
-for its layouts and document kinds in its constructor. Inside a frozen
-bundle the engine can never be imported, so the window could not be
-built at all and the export entry was unreachable even once
-availability was answered correctly.
+The layouts are asked of their one owner, ePy Docs (owner decision
+2026-12-14: no copy of the list here). When the owner cannot be reached
+the window still opens, so the export entry stays reachable, but it says
+what is missing, offers no layout and disables OK; it never offers a
+guessed list. That replaces the earlier rule that the window listed
+the layouts from a copy it carried.
 """
 
 from __future__ import annotations
@@ -15,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from epy_export import APPEARANCES, DOCUMENT_TYPES
+from epy_export import DOCUMENT_TYPES, appearances
 from epy_export._core._runtime import pin_system_icu
 
 # Qt does not import at all in a conda environment until ICU is pinned,
@@ -35,15 +36,21 @@ class _Blocker:
 @pytest.fixture()
 def engine_hidden():
     """Hide the engine from every import in this process."""
-    saved = sys.modules.pop("epy_docs", None)
+    saved = {
+        name: sys.modules.pop(name)
+        for name in [
+            n
+            for n in sys.modules
+            if n == "epy_docs" or n.startswith("epy_docs.")
+        ]
+    }
     blocker = _Blocker()
     sys.meta_path.insert(0, blocker)
     try:
         yield
     finally:
         sys.meta_path.remove(blocker)
-        if saved is not None:
-            sys.modules["epy_docs"] = saved
+        sys.modules.update(saved)
 
 
 @pytest.fixture(scope="module")
@@ -83,16 +90,34 @@ def _dialog(tmp_path: Path, app_name: str = "epy_slides"):
     return DocsExportDialog(source, app_name=app_name)
 
 
-def test_it_is_built_with_no_engine_on_the_machine(
+def _ok_button(dialog):
+    """Return the OK button of the dialog's button box."""
+    from PySide6.QtWidgets import QDialogButtonBox
+
+    box = dialog.findChild(QDialogButtonBox)
+    assert box is not None
+    return box.button(QDialogButtonBox.StandardButton.Ok)
+
+
+def test_it_opens_with_no_engine_on_the_machine_and_says_what_is_missing(
     qt_app, scratch_settings, engine_hidden, tmp_path: Path
 ) -> None:
     dialog = _dialog(tmp_path)
+
     assert dialog.windowTitle()
     assert dialog.output_dir == tmp_path / "results"
+    assert dialog._combo_layout.count() == 0
+    assert not dialog._lbl_status.isHidden()
+    assert "layout identity" in dialog._lbl_status.text()
+    assert not _ok_button(dialog).isEnabled()
+    assert [
+        dialog._combo_doctype.itemText(i)
+        for i in range(dialog._combo_doctype.count())
+    ] == list(DOCUMENT_TYPES)
 
 
-def test_both_combos_carry_the_family_vocabulary(
-    qt_app, scratch_settings, engine_hidden, tmp_path: Path
+def test_the_layout_combo_carries_what_the_owner_publishes(
+    qt_app, scratch_settings, tmp_path: Path
 ) -> None:
     dialog = _dialog(tmp_path)
     layouts = [
@@ -103,8 +128,11 @@ def test_both_combos_carry_the_family_vocabulary(
         dialog._combo_doctype.itemText(index)
         for index in range(dialog._combo_doctype.count())
     ]
-    assert layouts == list(APPEARANCES)
+
+    assert layouts == list(appearances())
     assert kinds == list(DOCUMENT_TYPES)
+    assert dialog._lbl_status.isHidden()
+    assert _ok_button(dialog).isEnabled()
 
 
 def test_the_defaults_are_pdf_and_html(

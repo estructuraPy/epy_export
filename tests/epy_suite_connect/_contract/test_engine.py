@@ -17,13 +17,12 @@ invisible to it, the adapter would never see it, and the refusal that
 justifies the bundle would silently stop covering it. That is a defect
 that cannot be read off either piece alone.
 
-The words a window is drawn from, against the engine that owns them.
+The words a window is drawn from.
 
-Inside a frozen bundle the engine cannot be imported at all, so a dialog
-that asked IT for its layouts and document types could not be built and
-the whole export entry stayed unreachable. The vocabularies therefore
-live in this package, which every application already carries -- and a
-copy is only safe while something compares it with the original.
+The layouts are asked of ePy Docs, their one owner, every time: this
+package keeps no copy of them (owner decision 2026-12-14, one owner and
+no redundancy). The document kinds are still a fixed list here, pinned
+and compared with the engine below.
 """
 
 from __future__ import annotations
@@ -33,7 +32,7 @@ from typing import Any, cast
 
 import pytest
 
-from epy_export import APPEARANCES, DOCUMENT_TYPES
+from epy_export import DOCUMENT_TYPES, appearances
 from epy_export.epy_suite_connect._contract import _engine
 
 #: One non-default value per field, chosen to differ from the default the
@@ -127,20 +126,39 @@ def test_the_contract_types_are_frozen(built: object, field: str) -> None:
         setattr(built, field, "other")
 
 
-def test_the_vocabularies_are_pinned() -> None:
+def test_the_document_types_are_pinned() -> None:
     # Pinned here as well as against the engine below: a list that is
     # only checked against something else is not pinned at all.
-    assert APPEARANCES == (
-        "academic", "classic", "corporate", "creative", "handwritten",
-        "minimal", "professional", "quotation", "scientific", "technical",
-    )
     assert DOCUMENT_TYPES == ("report", "paper", "book", "notebook")
 
 
-def test_the_layouts_still_match_the_engine() -> None:
-    import epy_docs  # noqa: PLC0415 - the engine whose layouts these mirror
+def test_the_nine_layouts_come_from_the_identity_owner() -> None:
+    from epy_docs.epy_suite_connect import list_layout_ids  # noqa: PLC0415
 
-    assert sorted(APPEARANCES) == sorted(epy_docs.available_layouts())
+    assert appearances() == tuple(list_layout_ids())
+    assert appearances() == (
+        "academic", "classic", "corporate", "creative", "handwritten",
+        "minimal", "professional", "scientific", "technical",
+    )
+    assert "quotation" not in appearances()
+
+
+def test_there_is_no_copy_of_the_layouts_in_the_contract() -> None:
+    # The name that held the copy is gone, not renamed.
+    assert not hasattr(_engine, "APPEARANCES")
+    import epy_export  # noqa: PLC0415
+
+    assert not hasattr(epy_export, "APPEARANCES")
+
+
+def test_the_layouts_are_asked_again_every_time(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    answers = iter([["a"], ["a", "b"]])
+    monkeypatch.setattr(_engine, "list_layout_ids", lambda: next(answers))
+
+    assert appearances() == ("a",)
+    assert appearances() == ("a", "b")
 
 
 def test_the_document_types_still_match_the_engine() -> None:

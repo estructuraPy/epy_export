@@ -124,6 +124,34 @@ def test_the_editor_opens_on_a_custom_theme(qt_app: object) -> None:
         dialog.deleteLater()
 
 
+def test_the_editor_offers_the_layouts_its_owner_publishes(
+    qt_app: object,
+) -> None:
+    from epy_export import appearances
+
+    dialog = theme_manager.ThemeEditorDialog(base_theme_id="academic")
+    try:
+        offered = [
+            dialog.layout_combo.itemText(i)
+            for i in range(dialog.layout_combo.count())
+        ]
+        assert offered == list(appearances())
+        assert len(offered) == 9
+        assert "quotation" not in offered
+    finally:
+        dialog.deleteLater()
+
+
+def test_a_chrome_only_theme_carries_no_layout_so_the_editor_starts_new(
+    qt_app: object,
+) -> None:
+    dialog = theme_manager.ThemeEditorDialog(edit_id="craft")
+    try:
+        assert dialog.document_layout() == "corporate"
+    finally:
+        dialog.deleteLater()
+
+
 def test_an_unknown_base_theme_opens_as_corporate(qt_app: object) -> None:
     dialog = theme_manager.ThemeEditorDialog(base_theme_id="not-a-style")
     try:
