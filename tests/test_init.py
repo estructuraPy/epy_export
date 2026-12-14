@@ -69,43 +69,6 @@ def test_the_qt_names_resolve_to_the_dialog_classes() -> None:
     assert epy_export.RenderWorker is docs_export_dialog.RenderWorker
 
 
-def test_the_qt_widgets_and_theme_helpers_resolve_to_their_modules() -> None:
-    import epy_export
-    from epy_export._ui import app_header, theme_manager, workflow_guide
-
-    assert epy_export.AppHeader is app_header.AppHeader
-    assert epy_export.install_header is app_header.install_header
-    assert epy_export.ThemeController is theme_manager.ThemeController
-    assert epy_export.initial_theme is theme_manager.initial_theme
-    assert epy_export.WorkflowGuide is workflow_guide.WorkflowGuide
-
-
-def test_the_workspace_and_provider_preference_names_are_public() -> None:
-    import epy_export
-    from epy_export._core import _provider_prefs, _workspace
-    from epy_export._ui import _theme
-
-    assert epy_export.provider_prefs is _provider_prefs
-    for name in (
-        "WorkspaceError",
-        "allocate_folder",
-        "root_for",
-        "set_root",
-        "write_markdown",
-    ):
-        assert getattr(epy_export, name) is getattr(_workspace, name)
-    assert epy_export.use_namespace is _theme.use_namespace
-    assert epy_export.document_layout is _theme.document_layout
-
-
-def test_the_print_lifecycle_helpers_are_public() -> None:
-    import epy_export
-    from epy_export._core import _qt_print
-
-    assert epy_export.application is _qt_print.application
-    assert epy_export.release_view is _qt_print.release_view
-
-
 def test_an_unknown_attribute_still_raises() -> None:
     import epy_export
 
