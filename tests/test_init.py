@@ -28,6 +28,7 @@ neither file.
 
 from __future__ import annotations
 
+import ast
 import re
 from pathlib import Path
 
@@ -100,3 +101,90 @@ def test_the_changelog_has_a_heading_for_it() -> None:
     # read the notes for.
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     assert f"## [{epy_export.__version__}]" in changelog
+
+
+SRC = ROOT / "src"
+_DOTTED = re.compile(r"epy_[a-z0-9_]+(?:\.[A-Za-z0-9_]+)+")
+
+
+def _is_private_sibling(dotted: str) -> bool:
+    """Whether ``dotted`` names a private part of a library other than this."""
+    head, *rest = dotted.split(".")
+    return (
+        head.startswith("epy_")
+        and head != "epy_export"
+        and any(part.startswith("_") for part in rest)
+    )
+
+
+def _private_references(source: str) -> list[str]:
+    """Return the private sibling paths ``source`` imports or names.
+
+    Looks at ``import`` and ``from ... import`` statements and at every
+    string constant that is a bare dotted path, which is how a backend is
+    reached by name at call time. Docstrings are prose, not references.
+    """
+    tree = ast.parse(source)
+    docstrings = {
+        id(node.body[0].value)
+        for node in ast.walk(tree)
+        if isinstance(
+            node,
+            (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef),
+        )
+        and node.body
+        and isinstance(node.body[0], ast.Expr)
+        and isinstance(node.body[0].value, ast.Constant)
+    }
+    found: list[str] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            found += [a.name for a in node.names]
+        elif isinstance(node, ast.ImportFrom) and node.level == 0:
+            found.append(node.module or "")
+        elif (
+            isinstance(node, ast.Constant)
+            and isinstance(node.value, str)
+            and id(node) not in docstrings
+            and _DOTTED.fullmatch(node.value)
+        ):
+            found.append(node.value)
+    return [name for name in found if _is_private_sibling(name)]
+
+
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        ("import epy_docs._core._quarto", ["epy_docs._core._quarto"]),
+        ("from epy_reports._core import x", ["epy_reports._core"]),
+        ("from epy_docs.epy_suite_connect import x", []),
+        ("import epy_docs", []),
+        ("from epy_export._core import x", []),
+        ("from . import _core", []),
+        (
+            'load_backend("epy_slides._core._export", why="x")',
+            ["epy_slides._core._export"],
+        ),
+        ('load_backend("epy_docs.epy_suite_connect", why="x")', []),
+        ('"""See epy_docs._core._quarto for the old way."""', []),
+        ('def f():\n    "epy_docs._core._quarto"\n    return 1', []),
+        ('x = "epy_docs is a sibling"', []),
+    ],
+)
+def test_the_private_path_guard_sees_what_it_should(
+    source: str, expected: list[str]
+) -> None:
+    assert _private_references(source) == expected
+
+
+def test_no_source_file_imports_a_private_path_of_a_sibling_library() -> None:
+    # The suite forbids one library reaching another through a private
+    # path: a sibling is reached through its epy_suite_connect door or its
+    # public names, never through an underscore module.
+    offenders = {
+        path.relative_to(ROOT).as_posix(): hits
+        for path in sorted(SRC.rglob("*.py"))
+        if (hits := _private_references(path.read_text(encoding="utf-8")))
+    }
+
+    assert offenders == {}
