@@ -6,8 +6,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Decorations are drawn** (`draw_decoration`, `section_break_canvas`,
+  `fitted_canvas`). The shapes `epy_docs` resolves for a layout's cover,
+  chapter opener, page furniture, section break and fitted callout marks
+  are drawn as inline SVG plus absolutely positioned text blocks that take
+  the layout's own font variables, with the same hand-drawn wobble as the
+  other engine. A token with no field, or a character no font has, is
+  refused by name.
+- The style registry names the reader of each consumed key (the
+  stylesheet translator or the decoration drawer) and gives every deferred
+  key a reason and a stage.
+- `tests/test_init.py` guards that no source file imports, or names by
+  string, a private path of a sibling library.
+
 ### Changed
 
+- **The layout list has one owner.** `APPEARANCES` is gone; ask
+  `epy_export.appearances()`, which reads the ids from `epy_docs`'s identity
+  door every time. The theme editor and the export dialog draw from it, and
+  the dialog, when `epy_docs` cannot be reached, still opens, says what is
+  missing and disables OK.
+- `document_layout(name)` no longer maps an unknown name to `corporate`:
+  an unknown name, or a custom theme whose layout `epy_docs` does not
+  publish, raises `ValueError` naming it. A chrome-only palette (`craft`,
+  `craft_dark`) carries no layout and answers `""`.
+- Heading levels take their own `type_scale.hN.leading`; block code takes
+  `code.block` (type scale and slant); `decorations.chapter_opener.title_color`
+  colours the title inside `.epy-chapter-opener`.
 - **Standard library layout.** `src/epy_export` is `_config` + `_core` +
   `_ui` + `epy_suite_connect` + `zepy.py`. `_core/_siblings.py` became the
   package `_core/_siblings/` (same import path). No public name moved.
@@ -20,9 +47,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The style suite is green against `epy_docs` 6491e27 again: the registry
+  knew none of `decorations.*` and `headings.keep_mm`, the heading leading
+  was fixed to the body's, and the tests named a companion font, a
+  paragraph mode and a heading leading the identity owner has since changed.
 - The four-element result of `_theme._read_theme`, the dock types of
   `install_header` and the message-box parent of `ThemeController` no longer
   fail the type check.
+
+### Removed
+
+- **The `quotation` layout id is gone** (owner decision 2026-12-14: the retro
+  look is `classic`). It leaves the layout list (nine names remain), the
+  theme palette table and the tests. Asking for it is refused like any
+  unknown appearance.
 
 ## [0.5.1] — 2026-11-23
 
