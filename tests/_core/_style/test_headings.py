@@ -55,6 +55,7 @@ def test_a_level_takes_its_style_from_the_layout(
     got = _rules(layout, fonts[layout_id])[level]
 
     assert got["font-size"] == f"var(--epy-size-{level})"
+    assert got["line-height"] == f"var(--epy-leading-{level})"
     assert got["color"] == _var(head["color"])
     assert got["font-weight"] == WEIGHTS[head["weight"]]
     assert got["font-style"] == head["style"]
@@ -98,7 +99,9 @@ def test_the_levels_share_the_heading_font_and_keep_with_next(
     ]
 
     assert got["font-family"] == "var(--epy-font-heading)"
-    assert got["line-height"] == "var(--epy-leading-body)"
+    # Each level sets its own leading; the shared rule must not carry one
+    # that the level rule would have to fight.
+    assert "line-height" not in got
     assert got["break-after"] == "avoid"
     assert got["break-inside"] == "avoid"
 

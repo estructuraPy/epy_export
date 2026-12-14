@@ -4,7 +4,11 @@
 layout in one of four groups. A layout leaf that matches no entry is
 refused by name, so a key added to the layout schema cannot be dropped
 silently; the paired test proves each ``consumed`` entry is really read.
-Presentation ratios live next to it in ``style_rhythm.epyson``.
+A ``consumed`` entry also names its reader, the part of the engine that
+reads it: the stylesheet translator or the decoration drawer. A
+``deferred`` entry is a key the engine does not draw yet, and it carries
+the reason and the stage. Presentation ratios live next to it in
+``style_rhythm.epyson``.
 """
 
 from __future__ import annotations
@@ -20,6 +24,8 @@ from epy_export._core._style._door import layout_error
 
 __all__ = [
     "CONSUMED",
+    "DECORATIONS",
+    "STYLE",
     "Entry",
     "Registry",
     "classify",
@@ -32,16 +38,23 @@ __all__ = [
 
 SETTINGS = Path(__file__).resolve().parents[2] / "_config" / "_settings"
 CONSUMED = "consumed"
+STYLE = "style"
+DECORATIONS = "decorations"
+READERS = (STYLE, DECORATIONS)
 GROUPS = (CONSUMED, "deferred", "metadata", "redundant")
 
 
 @dataclass(frozen=True)
 class Entry:
-    """One registry line: a path pattern and what it is for."""
+    """One registry line: a path pattern and what it is for.
+
+    ``reader`` says which part of the engine reads a ``consumed`` path.
+    """
 
     group: str
     path: str
     note: str
+    reader: str
 
 
 @dataclass(frozen=True)
@@ -70,11 +83,17 @@ def registry() -> Registry:
         for item in data[group]:
             note = (
                 item.get("css")
-                or item.get("stage")
                 or item.get("reason")
+                or item.get("stage")
                 or ""
             )
-            entries.append(Entry(group, item["path"], note))
+            reader = item.get("reader", STYLE)
+            if reader not in READERS:
+                raise layout_error(
+                    f"style registry: {item['path']}: reader {reader!r} is "
+                    f"not one of {list(READERS)}"
+                )
+            entries.append(Entry(group, item["path"], note, reader))
     return Registry(tuple(entries))
 
 
@@ -131,12 +150,27 @@ def classify(path: str) -> Entry | None:
     return None
 
 
-def consumed_paths(style: Mapping[str, Any]) -> frozenset[str]:
-    """Return the leaves of ``style`` that the registry says X consumes.
+def consumed_paths(
+    style: Mapping[str, Any], reader: str = STYLE
+) -> frozenset[str]:
+    """Return the leaves of ``style`` that ``reader`` consumes.
+
+    Every leaf is classified, whichever reader it belongs to, so an
+    unknown key is refused here too.
+
+    Args:
+        style: A validated layout or composed style.
+        reader: ``"style"`` (the stylesheet translator, the default) or
+            ``"decorations"`` (the decoration drawer).
 
     Raises:
         LayoutError: Naming the first leaf that no registry entry covers.
     """
+    if reader not in READERS:
+        raise layout_error(
+            f"style registry: reader {reader!r} is not one of "
+            f"{list(READERS)}"
+        )
     consumed = set()
     for path in leaf_paths(style):
         entry = classify(path)
@@ -145,6 +179,6 @@ def consumed_paths(style: Mapping[str, Any]) -> frozenset[str]:
                 f"layout {style.get('layout_id')!r}: {path}: key is not in "
                 "the engine X style registry (add it to style_registry.epyson)"
             )
-        if entry.group == CONSUMED:
+        if entry.group == CONSUMED and entry.reader == reader:
             consumed.add(path)
     return frozenset(consumed)

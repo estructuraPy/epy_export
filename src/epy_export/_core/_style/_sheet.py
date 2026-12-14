@@ -183,6 +183,45 @@ def _role_rules(reader: StyleReader) -> list[tuple[str, Declarations]]:
     return rules
 
 
+def _code_block_rules(reader: StyleReader) -> list[tuple[str, Declarations]]:
+    """Block code takes the code size and leading and, if asked, italics.
+
+    A layout without ``code.block`` asks for nothing, so no rule is
+    written for it; one that declares it must declare it whole.
+    """
+    if reader.maybe("code.block") is None:
+        return []
+    if reader.get("code.block.use_type_scale") is not True:
+        raise layout_error(
+            f"layout {reader.layout_id!r}: code.block.use_type_scale: "
+            "expected true (block code always takes the code type scale)"
+        )
+    italic = reader.boolean("code.block.italic")
+    return [
+        (
+            "pre, pre code",
+            [
+                ("font-size", "var(--epy-size-code)"),
+                ("line-height", "var(--epy-leading-code)"),
+                ("font-style", "italic" if italic else "normal"),
+            ],
+        )
+    ]
+
+
+def _opener_rules(reader: StyleReader) -> list[tuple[str, Declarations]]:
+    """Colour the title of a chapter opener, when the layout says so."""
+    colour = reader.get("decorations.chapter_opener.title_color")
+    if colour == "none":
+        return []
+    return [
+        (
+            ".epy-chapter-opener h1",
+            [("color", reader.palette_var(colour))],
+        )
+    ]
+
+
 def compile_style(
     style: Mapping[str, Any], *, type_scale_factor: float, fonts: Any
 ) -> StyleSheet:
@@ -239,6 +278,10 @@ def compile_style(
     blocks += [
         rule(sel, decl)
         for sel, decl in heading_rules(reader, type_scale_factor, fonts)
+    ]
+    blocks += [
+        rule(sel, decl)
+        for sel, decl in [*_code_block_rules(reader), *_opener_rules(reader)]
     ]
     if fonts.companion is not None:
         blocks.append(

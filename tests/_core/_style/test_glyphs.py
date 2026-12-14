@@ -25,8 +25,15 @@ def test_text_the_font_draws_is_only_escaped(fonts: Mapping[str, Any]) -> None:
 
 @pytest.mark.parametrize("char", ["φ", "±", "Δ"])
 def test_handwritten_sets_a_missing_glyph_in_the_companion(
-    char: str, fonts: Mapping[str, Any], caplog: pytest.LogCaptureFixture
+    char: str,
+    layouts: Mapping[str, Mapping[str, Any]],
+    fonts: Mapping[str, Any],
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
+    # The companion is whatever the layout declares, never a name this
+    # test remembers: the identity owner changed it once already.
+    companion = layouts["handwritten"]["fonts"]["missing_glyphs"]["asset_id"]
+
     with caplog.at_level(logging.WARNING, logger="epy_export.style"):
         html, substitutions = _glyphs.wrap_companion_text(
             f"x{char}y", fonts["handwritten"], "body"
@@ -34,9 +41,9 @@ def test_handwritten_sets_a_missing_glyph_in_the_companion(
 
     assert html == "x" + SPAN.format(char) + "y"
     assert [s.char for s in substitutions] == [char]
-    assert substitutions[0].companion_asset == "font_roboto_condensed"
+    assert substitutions[0].companion_asset == companion
     assert "'handwritten'" in caplog.text
-    assert "font_roboto_condensed" in caplog.text
+    assert companion in caplog.text
     assert char in caplog.text
 
 
@@ -44,11 +51,12 @@ def test_handwritten_sets_a_missing_glyph_in_the_companion(
 def test_a_glyph_in_no_font_is_refused_naming_it_and_the_role(
     layout_id: str, fonts: Mapping[str, Any]
 ) -> None:
+    # U+2713 (check mark) is in neither the handwriting nor its companion.
     with pytest.raises(door().MissingGlyphError) as caught:
-        _glyphs.wrap_companion_text("go \u2192", fonts[layout_id], "body")
+        _glyphs.wrap_companion_text("ok \u2713", fonts[layout_id], "body")
 
     message = str(caught.value)
-    assert "'\u2192' (U+2192)" in message
+    assert "'\u2713' (U+2713)" in message
     assert "'body' font" in message
     assert f"layout {layout_id!r}" in message
 

@@ -16,7 +16,7 @@ def test_the_door_is_the_epy_docs_identity_door() -> None:
     assert _door.door().__name__ == "epy_docs.epy_suite_connect"
 
 
-def test_the_door_publishes_exactly_the_ten_layouts() -> None:
+def test_the_door_publishes_exactly_the_nine_layouts() -> None:
     assert tuple(_door.list_layout_ids()) == LAYOUT_IDS
 
 
@@ -39,6 +39,7 @@ def test_an_unknown_layout_is_refused_by_the_door() -> None:
     [
         (_door.layout_error, "LayoutError"),
         (_door.asset_error, "AssetError"),
+        (_door.decoration_error, "DecorationError"),
     ],
 )
 def test_the_errors_are_the_doors_own_types(factory, name: str) -> None:
@@ -62,3 +63,27 @@ def test_an_absent_door_names_what_the_reader_lost(monkeypatch) -> None:
 
     with pytest.raises(BackendUnavailableError, match="layout identity"):
         _door.door()
+
+
+def test_the_door_resolves_decorations_with_its_own_shapes() -> None:
+    layout = _door.load_layout("handwritten")
+
+    shapes = _door.resolve_decorations(
+        layout, "cover", (215.9, 279.4), "es", 0, None, {}
+    )
+
+    assert shapes
+    kinds = {type(shape).__name__ for shape in shapes}
+    assert kinds <= {"Polyline", "Polygon", "Circle", "Text"}
+    assert "Text" in kinds
+
+
+def test_a_decoration_the_layout_does_not_declare_is_refused_by_the_door() -> (
+    None
+):
+    layout = _door.load_layout("handwritten")
+
+    with pytest.raises(_door.door().DecorationError, match="unknown fitted"):
+        _door.resolve_decorations(
+            layout, "fitted", (5.0, 5.0), "es", 0, "no_such_shape", {}
+        )

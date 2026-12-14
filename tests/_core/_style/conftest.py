@@ -1,4 +1,4 @@
-"""The ten layouts, their resolved fonts and their stylesheets, once."""
+"""The nine layouts, their resolved fonts and their stylesheets, once."""
 
 from __future__ import annotations
 

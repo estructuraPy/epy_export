@@ -14,7 +14,6 @@ LAYOUT_IDS = (
     "handwritten",
     "minimal",
     "professional",
-    "quotation",
     "scientific",
     "technical",
 )

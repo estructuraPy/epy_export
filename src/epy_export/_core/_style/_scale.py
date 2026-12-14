@@ -17,9 +17,10 @@ __all__ = ["BODY_ALIGN", "PARAGRAPH", "paragraph_rules", "scale_variables"]
 
 BODY_ALIGN = {"justify": "justify", "left": "left"}
 PARAGRAPH = {"space": "space", "indent": "indent"}
-NO_LEADING = frozenset({"h1", "h2", "h3", "h4", "header_footer"})
-"""Type-scale roles that declare a size only: headings take the body
-leading, and the page margin boxes are one line."""
+NO_LEADING = frozenset({"header_footer"})
+"""Type-scale roles that declare a size only: the page margin boxes are
+one line. Every other role, the four heading levels included, declares
+its own leading."""
 
 
 def scale_variables(reader: StyleReader, factor: float) -> Declarations:

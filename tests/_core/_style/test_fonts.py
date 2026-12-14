@@ -148,3 +148,50 @@ def test_reading_features_without_fonttools_names_what_is_missing(
     with pytest.raises(_backends.BackendUnavailableError, match="fontTools"):
         _fonts.font_has_feature(path, "smcp")
     _fonts.font_has_feature.cache_clear()
+
+
+def _tiny_font(path: Path, space_advance: int | None) -> Path:
+    """Write a one-glyph font, with a space glyph of the given advance."""
+    from fontTools.fontBuilder import FontBuilder
+    from fontTools.pens.ttGlyphPen import TTGlyphPen
+
+    names = [".notdef", "a"] + ([] if space_advance is None else ["space"])
+    cmap = {0x61: "a"} | ({} if space_advance is None else {0x20: "space"})
+    builder = FontBuilder(1000, isTTF=True)
+    builder.setupGlyphOrder(names)
+    builder.setupCharacterMap(cmap)
+    glyph = TTGlyphPen(None).glyph()
+    builder.setupGlyf({name: glyph for name in names})
+    metrics = {".notdef": (500, 0), "a": (600, 0)}
+    if space_advance is not None:
+        metrics["space"] = (space_advance, 0)
+    builder.setupHorizontalMetrics(metrics)
+    builder.setupHorizontalHeader(ascent=800, descent=-200)
+    builder.setupNameTable({"familyName": "Tiny", "styleName": "Regular"})
+    builder.setupOS2()
+    builder.setupPost()
+    builder.save(str(path))
+    return path
+
+
+def test_the_space_advance_is_read_in_em(tmp_path: Path) -> None:
+    font = _tiny_font(tmp_path / "with_space.ttf", 275)
+
+    assert _fonts.space_advance_em(font) == pytest.approx(0.275)
+
+
+def test_a_font_without_a_space_glyph_is_refused_by_name(
+    tmp_path: Path,
+) -> None:
+    font = _tiny_font(tmp_path / "no_space.ttf", None)
+
+    with pytest.raises(door().AssetError, match="no_space.ttf.*no space"):
+        _fonts.space_advance_em(font)
+
+
+def test_the_space_advance_of_a_catalog_font_is_a_fraction_of_the_em(
+    fonts: Mapping[str, Any],
+) -> None:
+    regular = fonts["creative"].roles["heading"].faces["regular"]
+
+    assert 0.1 < _fonts.space_advance_em(regular) < 0.6
