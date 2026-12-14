@@ -126,3 +126,79 @@ def test_a_leaf_the_registry_does_not_know_is_refused_by_name() -> None:
 
     assert "layout 'tiny': brand_new.key: key is not in" in str(caught.value)
     assert _registry.classify("brand_new.key") is None
+
+
+def test_every_entry_names_a_known_reader() -> None:
+    readers = {e.reader for e in _registry.registry().entries}
+
+    assert readers <= set(_registry.READERS)
+    assert {e.reader for e in _registry.registry().group("consumed")} == set(
+        _registry.READERS
+    )
+
+
+def test_a_reader_other_than_the_two_is_refused_in_the_file(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    data = {
+        "consumed": [{"path": "a.b", "reader": "elsewhere"}],
+        "deferred": [],
+        "metadata": [],
+        "redundant": [],
+    }
+    monkeypatch.setattr(_registry, "_read", lambda _stem: data)
+    _registry.registry.cache_clear()
+    try:
+        with pytest.raises(door().LayoutError, match="reader 'elsewhere'"):
+            _registry.registry()
+    finally:
+        monkeypatch.undo()
+        _registry.registry.cache_clear()
+
+
+@pytest.mark.parametrize("layout_id", LAYOUT_IDS)
+def test_each_leaf_has_one_reader_and_the_readers_share_none(
+    layout_id: str, layouts: Mapping[str, Mapping[str, Any]]
+) -> None:
+    layout = layouts[layout_id]
+
+    style = _registry.consumed_paths(layout, _registry.STYLE)
+    drawn = _registry.consumed_paths(layout, _registry.DECORATIONS)
+
+    assert style and drawn
+    assert style.isdisjoint(drawn)
+    assert all(p.startswith("decorations.") for p in drawn)
+    assert "decorations.chapter_opener.title_color" in style
+    assert "decorations.cover" in drawn
+
+
+def test_the_default_reader_is_the_stylesheet(
+    layouts: Mapping[str, Mapping[str, Any]],
+) -> None:
+    layout = layouts["handwritten"]
+
+    assert _registry.consumed_paths(layout) == _registry.consumed_paths(
+        layout, _registry.STYLE
+    )
+
+
+def test_an_unknown_reader_is_refused_by_name(
+    layouts: Mapping[str, Mapping[str, Any]],
+) -> None:
+    with pytest.raises(door().LayoutError, match="reader 'printer'"):
+        _registry.consumed_paths(layouts["corporate"], "printer")
+
+
+def test_a_deferred_key_names_its_stage_and_why() -> None:
+    import json
+
+    data = json.loads(
+        (_registry.SETTINGS / "style_registry.epyson").read_text("utf-8")
+    )
+
+    for item in data["deferred"]:
+        assert item["stage"].startswith("X"), item["path"]
+        assert item["req"].startswith("REQ-X"), item["path"]
+        assert len(item["reason"]) > 20, item["path"]
+    entries = _registry.registry().group("deferred")
+    assert all(e.note for e in entries)

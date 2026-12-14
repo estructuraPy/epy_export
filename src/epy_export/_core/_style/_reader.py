@@ -99,6 +99,16 @@ class StyleReader:
             )
         return allowed[value]
 
+    def boolean(self, path: str) -> bool:
+        """Return the boolean at ``path``, or raise naming the path."""
+        value = self.get(path)
+        if not isinstance(value, bool):
+            raise layout_error(
+                f"layout {self.layout_id!r}: {path}: expected true or "
+                f"false, got {value!r}"
+            )
+        return value
+
     def number(self, path: str) -> float:
         """Return the number at ``path``, or raise naming the path."""
         value = self.get(path)

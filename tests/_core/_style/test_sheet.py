@@ -182,10 +182,15 @@ def test_the_handwritten_companion_has_its_own_family_variable(
     assert declared(css, ".epy-companion") == {
         "font-family": "var(--epy-font-companion)"
     }
+    # The handwriting and its companion each publish a regular file only:
+    # every other style is declared with it, never synthesised.
     assert sheets["handwritten"].reused == (
         ("font_anm_handwriting", "bold"),
         ("font_anm_handwriting", "italic"),
         ("font_anm_handwriting", "bold_italic"),
+        ("font_mansalva", "bold"),
+        ("font_mansalva", "italic"),
+        ("font_mansalva", "bold_italic"),
     )
 
 
@@ -379,6 +384,7 @@ SWAP = {
     },
     "headings.*.color": {"ink": "ink_muted"},
     "headings.*.rule_color": {"accent": "rule", "rule": "accent"},
+    "decorations.chapter_opener.title_color": {"none": "accent"},
     "headings.number_color": {
         "h1": "h2",
         "h2": "h1",
@@ -388,7 +394,11 @@ SWAP = {
         "ink": "ink_muted",
     },
 }
-REFUSED = ("fonts.*.asset_id", "fonts.*.policy")
+REFUSED = (
+    "fonts.*.asset_id",
+    "fonts.*.policy",
+    "code.block.use_type_scale",
+)
 
 
 def _pattern(path: str) -> str | None:
@@ -463,12 +473,13 @@ def test_changing_a_consumed_key_changes_the_output(
         ("corporate", "fonts.body.asset_id", "font_roboto"),
         ("handwritten", "fonts.missing_glyphs.asset_id", "font_roboto"),
         ("handwritten", "fonts.missing_glyphs.policy", "drop"),
+        ("handwritten", "code.block.use_type_scale", False),
     ],
 )
 def test_changing_a_font_asset_or_policy_is_refused_not_ignored(
     layout_id: str,
     path: str,
-    value: str,
+    value: str | bool,
     layouts: Mapping[str, Mapping[str, Any]],
     fonts: Mapping[str, Any],
 ) -> None:
@@ -488,3 +499,89 @@ def test_resolving_the_fonts_of_the_changed_asset_changes_the_faces(
 
     assert "Roboto" in {f.family for f in sheet.faces}
     assert sheet.css != _compile(layouts["minimal"], fonts["minimal"]).css
+
+
+# --- block code and the chapter opener -----------------------------------
+
+BLOCK_LAYOUTS = ("classic", "handwritten")
+
+
+@pytest.mark.parametrize("layout_id", LAYOUT_IDS)
+def test_block_code_follows_the_layout_that_declares_it(
+    layout_id: str,
+    layouts: Mapping[str, Mapping[str, Any]],
+    sheets: Mapping[str, StyleSheet],
+) -> None:
+    block = layouts[layout_id].get("code", {}).get("block")
+
+    got = declared(sheets[layout_id].css, "pre, pre code")
+
+    if block is None:
+        assert got == {}
+        assert layout_id not in BLOCK_LAYOUTS
+        return
+    assert layout_id in BLOCK_LAYOUTS
+    assert got == {
+        "font-size": "var(--epy-size-code)",
+        "line-height": "var(--epy-leading-code)",
+        "font-style": "italic" if block["italic"] else "normal",
+    }
+
+
+def test_block_code_slant_follows_the_flag(
+    layouts: Mapping[str, Mapping[str, Any]], fonts: Mapping[str, Any]
+) -> None:
+    upright = edited(layouts["handwritten"], {"code.block.italic": False})
+
+    sheet = _compile(upright, fonts["handwritten"])
+    got = declared(sheet.css, "pre, pre code")
+
+    assert got["font-style"] == "normal"
+
+
+def test_a_block_missing_its_slant_is_refused_by_its_path(
+    layouts: Mapping[str, Mapping[str, Any]], fonts: Mapping[str, Any]
+) -> None:
+    layout = edited(layouts["classic"], {"code.block.italic": "yes"})
+
+    with pytest.raises(door().LayoutError, match=r"code\.block\.italic"):
+        _compile(layout, fonts["classic"])
+
+
+@pytest.mark.parametrize("layout_id", LAYOUT_IDS)
+def test_the_chapter_opener_title_takes_the_declared_colour(
+    layout_id: str,
+    layouts: Mapping[str, Mapping[str, Any]],
+    sheets: Mapping[str, StyleSheet],
+) -> None:
+    colour = layouts[layout_id]["decorations"]["chapter_opener"]["title_color"]
+
+    got = declared(sheets[layout_id].css, ".epy-chapter-opener h1")
+
+    if colour == "none":
+        assert got == {}
+    else:
+        assert got == {"color": f"var(--epy-{colour.replace('_', '-')})"}
+
+
+def test_both_kinds_of_opener_colour_occur_in_the_nine_layouts(
+    layouts: Mapping[str, Mapping[str, Any]],
+) -> None:
+    colours = {
+        layout["decorations"]["chapter_opener"]["title_color"] == "none"
+        for layout in layouts.values()
+    }
+
+    assert colours == {True, False}
+
+
+def test_an_opener_colour_that_is_no_palette_role_is_refused(
+    layouts: Mapping[str, Mapping[str, Any]], fonts: Mapping[str, Any]
+) -> None:
+    layout = edited(
+        layouts["corporate"],
+        {"decorations.chapter_opener.title_color": "no_such_role"},
+    )
+
+    with pytest.raises(door().LayoutError, match="palette.no_such_role"):
+        _compile(layout, fonts["corporate"])

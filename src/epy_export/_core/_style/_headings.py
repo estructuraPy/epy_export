@@ -86,6 +86,7 @@ def _level_rules(
     after = reader.number(f"{scale}.space_after_pt") * factor
     declarations: list[tuple[str, str]] = [
         ("font-size", f"var(--epy-size-{level})"),
+        ("line-height", f"var(--epy-leading-{level})"),
         ("color", reader.role_at(f"{head}.color")),
         ("font-weight", str(weight)),
         ("font-style", slant),
@@ -168,7 +169,6 @@ def heading_rules(
                 ("font-family", "var(--epy-font-heading)"),
                 ("font-weight", "var(--epy-weight-heading)"),
                 ("font-variant-numeric", "var(--epy-numeric-heading, normal)"),
-                ("line-height", "var(--epy-leading-body)"),
                 ("break-after", "avoid"),
                 ("break-inside", "avoid"),
             ],

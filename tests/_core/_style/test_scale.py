@@ -35,7 +35,10 @@ def test_every_role_gets_its_size_scaled_and_its_leading_untouched(
     assert got == expected
 
 
-@pytest.mark.parametrize("layout_id", LAYOUT_IDS)
+SPACED = tuple(i for i in LAYOUT_IDS if i != "classic")
+
+
+@pytest.mark.parametrize("layout_id", SPACED)
 def test_space_separates_paragraphs_by_half_a_rhythm_unit(
     layout_id: str, layouts: Mapping[str, Mapping[str, Any]]
 ) -> None:
@@ -52,6 +55,17 @@ def test_space_separates_paragraphs_by_half_a_rhythm_unit(
         "margin": f"0 0 {num(0.5 * unit)}pt",
         "text-indent": "0",
     }
+
+
+def test_the_classic_layout_indents_its_paragraphs_as_declared(
+    layouts: Mapping[str, Mapping[str, Any]],
+) -> None:
+    # classic carries the retro letterpress identity: first-line indent.
+    assert layouts["classic"]["type_scale"]["body"]["paragraph"] == "indent"
+
+    rules = dict(paragraph_rules(StyleReader(layouts["classic"]), 1.0))
+
+    assert dict(rules["p"]) == {"margin": "0", "text-indent": "1em"}
 
 
 def test_the_rhythm_unit_scales_with_the_profile_factor(

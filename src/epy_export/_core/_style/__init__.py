@@ -7,6 +7,11 @@ files or carries a copy of a layout, a font or a bibliography style.
 
 from __future__ import annotations
 
+from epy_export._core._style._decorations import (
+    draw_decoration,
+    fitted_canvas,
+    section_break_canvas,
+)
 from epy_export._core._style._fonts import (
     FontFace,
     font_face_css,
@@ -36,12 +41,15 @@ __all__ = [
     "StyleSheet",
     "compile_style",
     "consumed_paths",
+    "draw_decoration",
+    "fitted_canvas",
     "font_face_css",
     "font_faces",
     "leaf_paths",
     "registry",
     "resolve_style_fonts",
     "rhythm",
+    "section_break_canvas",
     "wrap_companion_html",
     "wrap_companion_text",
 ]

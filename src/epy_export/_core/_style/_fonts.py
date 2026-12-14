@@ -25,6 +25,7 @@ __all__ = [
     "font_faces",
     "font_has_feature",
     "resolve_style_fonts",
+    "space_advance_em",
 ]
 
 FACE_STYLES: Mapping[str, tuple[int, str]] = {
@@ -119,5 +120,30 @@ def font_has_feature(font_file: Path, tag: str) -> bool:
             return False
         records = font["GSUB"].table.FeatureList.FeatureRecord
         return any(record.FeatureTag == tag for record in records)
+    finally:
+        font.close()
+
+
+@lru_cache(maxsize=64)
+def space_advance_em(font_file: Path) -> float:
+    """Return the advance of the space glyph of ``font_file`` in em.
+
+    A layout asks for a word space as an absolute width; CSS only adds to
+    the font's own, so the engine needs to know what the font starts from.
+
+    Raises:
+        AssetError: When the font has no space glyph.
+    """
+    ttlib = load_backend(
+        "fontTools.ttLib", why="read the space advance of a font"
+    )
+    font = ttlib.TTFont(font_file, lazy=True)
+    try:
+        name = font.getBestCmap().get(0x20)
+        if name is None:
+            raise asset_error(
+                f"font file {font_file.name!r} has no space glyph"
+            )
+        return float(font["hmtx"][name][0]) / float(font["head"].unitsPerEm)
     finally:
         font.close()

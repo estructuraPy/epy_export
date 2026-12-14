@@ -80,6 +80,18 @@ def test_number_accepts_numbers_and_names_anything_else() -> None:
             reader.number(path)
 
 
+def test_boolean_accepts_booleans_and_names_anything_else() -> None:
+    reader = StyleReader(STYLE)
+
+    assert reader.boolean("flag") is True
+    for path in ("a.b.c", "a.b.kind"):
+        with pytest.raises(
+            door().LayoutError, match=f"{path}: expected true or false"
+        ):
+            reader.boolean(path)
+    assert "flag" in reader.paths
+
+
 @pytest.mark.parametrize("style", [{}, {"layout_id": ""}, {"layout_id": 4}])
 def test_a_style_without_an_id_is_refused(style: dict) -> None:
     with pytest.raises(door().LayoutError, match="layout_id: required"):
