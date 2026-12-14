@@ -21,11 +21,11 @@ from pathlib import Path
 
 from ..._core._backends import backend_route
 from .._contract._engine import (
-    APPEARANCES,
     DOCUMENT_TYPES,
     Engine,
     EngineUnavailableError,
     RenderOptions,
+    appearances,
 )
 from .._data._catalog import ENGINES, engine
 from . import _docs, _from_file, _papers
@@ -219,10 +219,13 @@ def _refuse_unknown_appearance(spec: Engine, appearance: str) -> None:
         ValueError: Naming what is offered. A misspelled layout
             otherwise reaches the engine, which falls back to its own
             default, and the document arrives looking almost right.
+        BackendUnavailableError: When the layouts cannot be asked of
+            their owner; an unverifiable name is not let through.
     """
-    if appearance in APPEARANCES:
+    offered = appearances()
+    if appearance in offered:
         return
     raise ValueError(
         f"{spec.label} has no appearance {appearance!r}; the family "
-        f"offers: {', '.join(APPEARANCES)}."
+        f"offers: {', '.join(offered)}."
     )

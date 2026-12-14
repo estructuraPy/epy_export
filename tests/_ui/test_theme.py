@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from epy_export._core._style._door import list_layout_ids
 from epy_export._ui import _theme
 
 
@@ -37,7 +38,6 @@ def test_names_are_the_standard_layouts() -> None:
         "creative",
         "professional",
         "scientific",
-        "quotation",
         "craft_dark",
     ]
 
@@ -204,10 +204,66 @@ def test_document_layout_follows_a_theme_and_its_custom_layout(
             document_layout="academic",
         )
         assert _theme.document_layout(theme_id) == "academic"
-        assert _theme.document_layout("unknown") == "corporate"
     finally:
         _theme.use_namespace("")
         _theme.reload_user_themes()
+
+
+CHROME_ONLY = ("craft", "craft_dark")
+
+
+def test_an_unknown_name_is_refused_by_name_and_never_becomes_corporate() -> (
+    None
+):
+    with pytest.raises(ValueError) as raised:
+        _theme.document_layout("unknown")
+
+    message = str(raised.value)
+    assert "'unknown' is neither a theme nor a layout" in message
+    assert "corporate" in message
+    assert "quotation" not in message
+
+
+def test_a_retired_layout_is_refused_naming_the_theme_that_carries_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("EPY_SUITE_THEMES_DIR", str(tmp_path))
+    try:
+        _theme.use_namespace("")
+        theme_id = _theme.save_user_theme(
+            "Old quotation",
+            dict(_theme.palette("craft")),
+            document_layout="quotation",
+        )
+
+        with pytest.raises(ValueError) as raised:
+            _theme.document_layout(theme_id)
+
+        message = str(raised.value)
+        assert f"theme {theme_id!r}" in message
+        assert "'quotation'" in message
+        assert "does not publish" in message
+    finally:
+        _theme.use_namespace("")
+        _theme.reload_user_themes()
+
+
+@pytest.mark.parametrize("name", CHROME_ONLY)
+def test_a_chrome_only_palette_carries_no_layout(name: str) -> None:
+    assert name in _theme.PALETTES
+    assert name not in list_layout_ids()
+    assert _theme.document_layout(name) == ""
+
+
+def test_every_other_bundled_palette_is_named_after_a_published_layout() -> (
+    None
+):
+    others = [n for n in _theme.bundled_names() if n not in CHROME_ONLY]
+
+    assert others
+    assert sorted(others) == sorted(list_layout_ids())
+    for name in others:
+        assert _theme.document_layout(name) == name
 
 
 def test_a_custom_theme_is_identified_and_listed(
@@ -250,7 +306,8 @@ def test_every_bundled_theme_paints_its_whole_palette(name: str) -> None:
     for colour in _theme.PALETTES[name].values():
         assert colour in sheet
     assert "{primary}" not in sheet
-    assert _theme.document_layout(name)
+    expected = "" if name in CHROME_ONLY else name
+    assert _theme.document_layout(name) == expected
 
 
 @pytest.mark.parametrize("name", _theme.bundled_names())

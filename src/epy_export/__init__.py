@@ -83,11 +83,11 @@ from .epy_suite_connect._adapters._adapter import (
     understood_by,
 )
 from .epy_suite_connect._contract._engine import (
-    APPEARANCES,
     DOCUMENT_TYPES,
     Engine,
     EngineUnavailableError,
     RenderOptions,
+    appearances,
 )
 from .epy_suite_connect._data._catalog import ENGINES, engine, engine_ids
 
@@ -103,7 +103,6 @@ if TYPE_CHECKING:
 
 
 __all__ = [
-    "APPEARANCES",
     "DOCUMENT_TYPES",
     "DEFAULT_THEME",
     "DocsExportDialog",
@@ -125,6 +124,7 @@ __all__ = [
     "add_watermark",
     "append_pdf",
     "apply_chrome",
+    "appearances",
     "apply_theme",
     "available",
     "backend_present",

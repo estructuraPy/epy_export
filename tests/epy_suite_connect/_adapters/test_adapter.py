@@ -7,10 +7,11 @@ from pathlib import Path
 import pytest
 
 from epy_export import (
-    APPEARANCES,
     DOCUMENT_TYPES,
     ENGINES,
+    BackendUnavailableError,
     RenderOptions,
+    appearances,
     engine,
     render,
 )
@@ -96,6 +97,42 @@ def test_a_misspelled_appearance_is_refused(
             engine_id="reports",
             formats=("pdf",),
             options=RenderOptions(appearance="corporat"),
+        )
+
+
+def test_the_retired_quotation_appearance_is_refused(
+    source: Path, tmp_path: Path
+) -> None:
+    # Retired 2026-12-14 with no alias: refused exactly like any unknown id.
+    with pytest.raises(
+        ValueError, match="no appearance 'quotation'"
+    ) as raised:
+        render(
+            source,
+            tmp_path,
+            engine_id="reports",
+            formats=("pdf",),
+            options=RenderOptions(appearance="quotation"),
+        )
+    assert "quotation" not in str(raised.value).split("offers: ")[1]
+
+
+def test_an_appearance_is_not_let_through_when_its_owner_cannot_be_asked(
+    source: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A name that cannot be verified is not a name that is accepted.
+    def unreachable() -> tuple[str, ...]:
+        raise BackendUnavailableError("epy_docs is not installed")
+
+    monkeypatch.setattr(_adapter, "appearances", unreachable)
+
+    with pytest.raises(BackendUnavailableError, match="epy_docs"):
+        render(
+            source,
+            tmp_path,
+            engine_id="reports",
+            formats=("pdf",),
+            options=RenderOptions(appearance="corporate"),
         )
 
 
@@ -231,7 +268,7 @@ def test_a_format_outside_each_engines_set_is_refused_by_name(
         assert offered in str(raised.value)
 
 
-@pytest.mark.parametrize("appearance", APPEARANCES)
+@pytest.mark.parametrize("appearance", appearances())
 @pytest.mark.parametrize("engine_id", ["reports", "slides", "docs"])
 def test_every_layout_id_is_accepted_by_every_themed_engine(
     engine_id: str,

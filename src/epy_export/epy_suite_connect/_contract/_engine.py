@@ -1,9 +1,10 @@
 """What an engine is, and what a caller may ask one for.
 
-Types only. No engine is named here and nothing is imported from a
-sibling: the catalog names them and the adapters reach them, so a
-machine with none of the family installed still loads this module and
-can still say what it would need.
+Types, and the one question about the layouts. No engine is named here
+and nothing is imported from a sibling: the catalog names them, the
+adapters reach them and the identity door is reached by name at call
+time, so a machine with none of the family installed still loads this
+module and can still say what it would need.
 """
 
 from __future__ import annotations
@@ -12,34 +13,32 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 
 from ..._core._backends import BackendUnavailableError
+from ..._core._style._door import list_layout_ids
 
 __all__ = [
-    "APPEARANCES",
     "DOCUMENT_TYPES",
     "Engine",
     "EngineUnavailableError",
     "RenderOptions",
+    "appearances",
 ]
 
-APPEARANCES: tuple[str, ...] = (
-    "academic",
-    "classic",
-    "corporate",
-    "creative",
-    "handwritten",
-    "minimal",
-    "professional",
-    "quotation",
-    "scientific",
-    "technical",
-)
-"""The layout vocabulary shared across the family.
+def appearances() -> tuple[str, ...]:
+    """Return the layout vocabulary shared across the family.
 
-Ten names a user learns once and knows everywhere. This tuple is the
-answer for a machine with no engine installed to publish its own; where
-an engine does publish one, the adapter asks it rather than trusting
-this copy.
-"""
+    The names are not kept here. ePy Docs owns the layouts and publishes
+    their ids through its identity door, so this asks it every time and
+    there is no second list to drift from the first.
+
+    Returns:
+        The layout ids, in the order the owner publishes them.
+
+    Raises:
+        BackendUnavailableError: Naming what is missing, when ePy Docs
+            cannot be reached.
+    """
+    return tuple(list_layout_ids())
+
 
 DOCUMENT_TYPES: tuple[str, ...] = (
     "report",

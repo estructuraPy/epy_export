@@ -4,12 +4,12 @@ One window for the three editors. What differs between them is passed
 in: the registry scope to remember choices under, and the two
 translation callables the owning application already has.
 
-It is built WITHOUT the engine. That is not an optimisation: inside a
-frozen bundle ePy Docs can never be imported, so a constructor that
-asked the engine for its layouts could not run at all, and the export
-entry stayed unreachable even once availability was answered correctly.
-The vocabularies come from :data:`epy_export.APPEARANCES` and
-:data:`epy_export.DOCUMENT_TYPES`, which every application carries.
+The layouts are asked of the identity owner, ePy Docs, through
+:func:`epy_export.appearances`: there is no copy of the list here. When
+ePy Docs cannot be reached the window still opens, so the export entry
+stays reachable, but it offers no layout, says what is missing and keeps
+the OK button disabled; it never offers a guessed list. The document
+kinds come from :data:`epy_export.DOCUMENT_TYPES`.
 
 This module imports Qt at module level, so whatever imports it must
 have called :func:`epy_export.pin_system_icu` first. Every application
@@ -39,8 +39,12 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .._core._backends import BackendUnavailableError
 from .._core._identity import ORGANIZATION
-from ..epy_suite_connect._contract._engine import APPEARANCES, DOCUMENT_TYPES
+from ..epy_suite_connect._contract._engine import (
+    DOCUMENT_TYPES,
+    appearances,
+)
 
 __all__ = ["DocsExportDialog", "RenderWorker"]
 
@@ -162,7 +166,12 @@ class DocsExportDialog(QDialog):
         self._source_path = source_path
         self._settings = QSettings(ORGANIZATION, app_name)
 
-        layouts = list(APPEARANCES)
+        try:
+            layouts = list(appearances())
+            missing = ""
+        except BackendUnavailableError as unavailable:
+            layouts = []
+            missing = str(unavailable)
         doc_types = list(DOCUMENT_TYPES)
 
         self._combo_layout = QComboBox()
@@ -211,8 +220,13 @@ class DocsExportDialog(QDialog):
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
 
-        self._lbl_status = QLabel("")
-        self._lbl_status.setVisible(False)
+        self._lbl_status = QLabel(missing)
+        self._lbl_status.setWordWrap(True)
+        self._lbl_status.setVisible(bool(missing))
+        if missing:
+            buttons.button(
+                QDialogButtonBox.StandardButton.Ok
+            ).setEnabled(False)
 
         root = QVBoxLayout(self)
         root.addLayout(form)
