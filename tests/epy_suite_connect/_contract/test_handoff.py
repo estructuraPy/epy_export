@@ -1,4 +1,4 @@
-"""The Studio contract resolves siblings and carries versioned hand-offs."""
+"""The hand-off contract resolves siblings and carries versioned hand-offs."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from epy_export._core import _studio_connect as studio
+from epy_export.epy_suite_connect._contract import _handoff as studio
 
 
 def test_frozen_command_uses_the_neighbouring_exe(
@@ -26,7 +26,7 @@ def test_frozen_command_names_the_missing_sibling(
 ) -> None:
     monkeypatch.setattr(sys, "frozen", True, raising=False)
     monkeypatch.setattr(sys, "executable", str(tmp_path / "epy_outreach.exe"))
-    with pytest.raises(studio.StudioConnectError, match="not beside"):
+    with pytest.raises(studio.HandoffError, match="not beside"):
         studio.command("epy_project")
 
 
@@ -105,7 +105,7 @@ def test_open_app_wraps_an_os_error(monkeypatch: pytest.MonkeyPatch) -> None:
         raise OSError("no")
 
     monkeypatch.setattr(studio.subprocess, "Popen", boom)
-    with pytest.raises(studio.StudioConnectError, match="could not"):
+    with pytest.raises(studio.HandoffError, match="could not"):
         studio.open_app("epy_project")
 
 

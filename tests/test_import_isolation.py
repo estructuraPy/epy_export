@@ -53,12 +53,19 @@ assert epy_export.engine("slides").formats == ("pdf", "pptx", "html")
 header = epy_export.parse_front_matter("---\\ntitle: x\\n---\\n")
 assert header == {{"title": "x"}}
 assert "docs" in epy_export.engine_ids()
+
+from epy_export.epy_suite_connect import Handoff, HandoffError, command
+
+assert Handoff("a", "b", "c").as_dict()["version"] == 1
+assert issubclass(HandoffError, RuntimeError)
+assert command("epy_project")
 print("OK")
 """
 
 _RESIDENT_PROBE = """
 import sys
 import epy_export
+from epy_export.epy_suite_connect import available, handoff, open_app
 BLOCKED = {blocked!r}
 resident = sorted(n for n in BLOCKED if n in sys.modules)
 print("RESIDENT:" + ",".join(resident))
@@ -68,7 +75,9 @@ print("RESIDENT:" + ",".join(resident))
 _PRESENCE_PROBE = """
 import sys
 import epy_export
+from epy_export.epy_suite_connect import available, handoff, open_app
 epy_export.installed()
+available("epy_project")
 BLOCKED = {blocked!r}
 print("RESIDENT:" + ",".join(sorted(n for n in BLOCKED if n in sys.modules)))
 """

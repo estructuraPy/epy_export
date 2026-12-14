@@ -25,18 +25,70 @@ module only guarantees that failing it raises instead of printing.
 
 from __future__ import annotations
 
+import atexit
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
+
+if TYPE_CHECKING:
+    from PySide6.QtCore import QObject
+    from PySide6.QtWidgets import QApplication
 
 __all__ = [
+    "application",
     "eval_js",
     "print_to_pdf",
     "pump",
     "readiness_report",
+    "release_view",
     "remove_temp",
     "wait_until",
 ]
+
+# The ``QApplication`` this module had to create (none existed). It is
+# owned here for the whole process and destroyed by ``_release_application``
+# at exit, while the interpreter is still healthy: a local variable would
+# drop it when the caller returns, and Qt objects that outlive it would
+# then die against a destroyed application.
+_owned_app: QApplication | None = None
+
+
+def application() -> QApplication:
+    """Return the running ``QApplication``; create and own one if absent."""
+    global _owned_app
+    from PySide6.QtWidgets import QApplication  # noqa: PLC0415
+
+    existing = QApplication.instance()
+    if existing is not None:
+        return cast("QApplication", existing)
+    _owned_app = QApplication([])
+    atexit.register(_release_application)
+    return _owned_app
+
+
+def _release_application() -> None:
+    """Destroy the application this module created, before interpreter exit."""
+    global _owned_app
+    import shiboken6  # noqa: PLC0415
+
+    app, _owned_app = _owned_app, None
+    if app is not None and shiboken6.isValid(app):
+        app.processEvents()
+        shiboken6.delete(app)
+
+
+def release_view(view: QObject) -> None:
+    """Destroy ``view`` (and its page) now, not at some later loop turn.
+
+    ``deleteLater`` posts a ``DeferredDelete`` event, and outside a running
+    event loop ``processEvents`` never delivers it, so the web view would
+    outlive the application and crash the process at teardown. The event is
+    delivered explicitly instead.
+    """
+    from PySide6.QtCore import QCoreApplication, QEvent  # noqa: PLC0415
+
+    view.deleteLater()
+    QCoreApplication.sendPostedEvents(view, QEvent.Type.DeferredDelete)
 
 
 def pump(app: Any, ms: int) -> None:
