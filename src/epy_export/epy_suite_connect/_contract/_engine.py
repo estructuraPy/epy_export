@@ -45,6 +45,11 @@ DOCUMENT_TYPES: tuple[str, ...] = (
     "paper",
     "book",
     "notebook",
+    "comic",
+    "letter",
+    "magazine",
+    "memo",
+    "quotation",
 )
 """The kinds of document the generic writer can build.
 
@@ -110,7 +115,9 @@ class RenderOptions:
     answer.
 
     Attributes:
-        appearance: Layout name, for the engines that take one.
+        appearance: Layout name, for the engines that take one. Empty
+            means undeclared, and ePy Docs refuses it by name: its
+            layout is a required declaration with no default.
         journal_id: Journal profile, for ePy Papers only.
         author: Cover metadata, for the engines whose entry point
             accepts it. Reports and Slides are opened from a file and
@@ -131,7 +138,7 @@ class RenderOptions:
             the wrong reader.
     """
 
-    appearance: str = "corporate"
+    appearance: str = ""
     journal_id: str = ""
     author: Mapping[str, str] | None = None
     language: str = "es"

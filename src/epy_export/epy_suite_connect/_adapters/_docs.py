@@ -286,8 +286,14 @@ def _job(
         "generate": {...}}``, all values JSON-serialisable.
 
     Raises:
-        ValueError: When a named bibliography or CSL file is absent.
+        ValueError: When no layout was declared, or a named bibliography
+            or CSL file is absent.
     """
+    if not opts.appearance:
+        raise ValueError(
+            "the render declares no layout: set RenderOptions.appearance "
+            "to one of epy_export.appearances(); epy_docs has no default"
+        )
     steps: list[Step] = []
     if opts.author:
         steps.append(("set_author", dict(opts.author)))
