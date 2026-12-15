@@ -21,13 +21,24 @@ IDENTITIES = (
     "scientific",
     "technical",
 )
-FORMATS = ("comic", "letter", "magazine", "memo", "quotation", "report")
+FORMATS = (
+    "book",
+    "comic",
+    "letter",
+    "magazine",
+    "memo",
+    "notebook",
+    "paper",
+    "quotation",
+    "report",
+)
 
 
 def test_the_ids_are_the_ones_the_owner_publishes() -> None:
     assert ap.identity_ids() == tuple(_door.list_layout_ids())
     assert set(IDENTITIES) <= set(ap.identity_ids())
     assert set(FORMATS) == set(ap.format_ids())
+    assert ap.format_ids() == _door.document_types()
 
 
 def test_every_published_id_has_a_label_in_both_languages() -> None:
@@ -100,6 +111,9 @@ def test_unknown_identity_and_format_are_refused_by_name() -> None:
 def test_the_formats_declare_their_composition() -> None:
     modes = {f: ap.format_look(f).mode for f in FORMATS}
     assert modes == {
+        "book": "columns",
+        "notebook": "columns",
+        "paper": "columns",
         "comic": "panels",
         "letter": "form",
         "magazine": "flow",
@@ -155,12 +169,40 @@ def _with_style(monkeypatch: pytest.MonkeyPatch, **changes: object) -> None:
     monkeypatch.setattr(_door, "compose_style", compose)
 
 
-def test_plain_columns_without_a_gutter_are_refused(monkeypatch) -> None:
+def test_a_paper_sets_two_plain_columns_apart_by_the_declared_gutter() -> None:
+    paper = ap.format_look("paper")
+    gutter = ap._read("thumbnail_columns")["plain_gutter_mm"]
+
+    (first, second) = paper.columns[0]
+    assert first[0] == 0.0
+    assert second[0] == pytest.approx(first[1] + gutter)
+    assert second[0] + second[1] == pytest.approx(
+        paper.page_mm[0] - paper.margins_mm[2] - paper.margins_mm[3]
+    )
+
+
+def test_the_profile_tells_the_plain_formats_apart() -> None:
+    seen = {
+        f: (look.cover_variant, look.contents, look.two_sided)
+        for f in ("report", "paper", "book", "notebook")
+        for look in (ap.format_look(f),)
+    }
+
+    assert seen == {
+        "report": ("page", True, False),
+        "paper": ("title_block", False, False),
+        "book": ("page", True, True),
+        "notebook": ("page", False, False),
+    }
+
+
+def test_more_than_two_plain_columns_are_refused(monkeypatch) -> None:
     _with_style(
         monkeypatch,
         page=MappingProxyType(
             {
-                "columns": 2,
+                "columns": 3,
+                "two_sided": False,
                 "paper": "letter",
                 "margins_mm": MappingProxyType(
                     {"top": 1, "bottom": 1, "inner": 1, "outer": 1}
@@ -169,7 +211,7 @@ def test_plain_columns_without_a_gutter_are_refused(monkeypatch) -> None:
         ),
     )
     try:
-        with pytest.raises(ap.AppearanceError, match="2 plain columns"):
+        with pytest.raises(ap.AppearanceError, match="3 plain columns"):
             ap.format_look("report")
     finally:
         ap.format_look.cache_clear()

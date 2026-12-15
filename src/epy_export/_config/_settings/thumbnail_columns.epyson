@@ -1,0 +1,9 @@
+{
+  "config_id": "thumbnail_columns",
+  "version": "1.0.0",
+  "description": "Gap, in millimetres on the sheet, between the two plain columns of a page format miniature.",
+  "audit_status": "n_a",
+  "audit_notes": "A drawing choice of the miniature only: epy_docs declares two plain columns for the paper profile but no gutter, so the thumbnail cannot read one. It never reaches a document.",
+  "references": {"entries": []},
+  "plain_gutter_mm": 8
+}

@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import cache
 from pathlib import Path
 from typing import Any
@@ -55,8 +55,6 @@ IDENTITY = "identity"
 FORMAT = "format"
 AXES = (IDENTITY, FORMAT)
 LANGUAGES = ("es", "en")
-REPORT_BASE = "report"
-"""The ``base`` of a profile that is a page format of the report family."""
 NEUTRAL_LANGUAGE = "en"
 """Language asked of the decorations; their text is drawn as bars."""
 HEADING_LEVELS = ("h1", "h2", "h3")
@@ -197,6 +195,9 @@ class FormatLook:
     border_pt: float
     shadow_mm: float
     blocks: tuple[FormBlock, ...]
+    cover_variant: str = ""
+    contents: bool = False
+    two_sided: bool = False
 
 
 def _read(stem: str) -> dict[str, Any]:
@@ -211,12 +212,8 @@ def identity_ids() -> tuple[str, ...]:
 
 
 def format_ids() -> tuple[str, ...]:
-    """Return the page formats: the profiles on the report base."""
-    return tuple(
-        profile_id
-        for profile_id in _door.list_document_profile_ids()
-        if _door.load_document_profile(profile_id)["base"] == REPORT_BASE
-    )
+    """Return the page formats: every document type the writer publishes."""
+    return _door.document_types()
 
 
 def _known(axis: str, item_id: str) -> None:
@@ -535,13 +532,17 @@ def _form(format_id: str, style: Mapping[str, Any]) -> FormatLook:
 
 def _columns(format_id: str, style: Mapping[str, Any]) -> FormatLook:
     count = int(style["page"]["columns"])
-    if count != 1:
+    if count not in (1, 2):
         raise AppearanceError(
-            f"page format {format_id!r} declares {count} plain columns but "
-            "no gutter; only a composed format sets columns apart"
+            f"page format {format_id!r} declares {count} plain columns; "
+            "a plain format has one or two"
         )
+    gutter = float(_read("thumbnail_columns")["plain_gutter_mm"])
+    width = (_text_size(style)[0] - gutter * (count - 1)) / count
     fields = _empty(format_id, "columns", style)
-    fields["columns"] = (((0.0, _text_size(style)[0]),),)
+    fields["columns"] = (
+        tuple((i * (width + gutter), width) for i in range(count)),
+    )
     return FormatLook(**fields)
 
 
@@ -561,13 +562,22 @@ def format_look(format_id: str) -> FormatLook:
     """
     _known(FORMAT, format_id)
     layout = _door.load_layout(identity_ids()[0])
-    style = _door.compose_style(layout, _door.load_document_profile(format_id))
+    profile = _door.load_document_profile(format_id)
+    style = _door.compose_style(layout, profile)
+    traits = {
+        "cover_variant": str(profile["cover"]["variant"]),
+        "contents": bool(profile["components"]["toc"]),
+        # Only a profile that asks for binding draws it; the layout's own
+        # two_sided belongs to the identity and is no part of the format.
+        "two_sided": "two_sided" in profile["page"]
+        and bool(profile["page"]["two_sided"]),
+    }
     if "composition" not in style:
-        return _columns(format_id, style)
+        return replace(_columns(format_id, style), **traits)
     mode = style["composition"]["mode"]
     if mode not in _COMPOSED:
         raise AppearanceError(
             f"page format {format_id!r} has composition mode {mode!r}; "
             f"drawable modes are {sorted(_COMPOSED)}"
         )
-    return _COMPOSED[mode](format_id, style)
+    return replace(_COMPOSED[mode](format_id, style), **traits)

@@ -32,6 +32,7 @@ __all__ = [
     "resolve_fonts",
     "role_rgb",
     "compose_style",
+    "document_types",
     "column_rects",
 ]
 
@@ -104,6 +105,18 @@ def plan_glyphs(text: str, fonts: Any, role: str) -> Any:
 def role_rgb(layout: Mapping[str, Any], role: str) -> tuple[int, int, int]:
     """Return the RGB triple of one palette colour role of ``layout``."""
     return door().role_rgb(layout, role)
+
+
+def document_types() -> tuple[str, ...]:
+    """Return the document types the writer publishes, in its order.
+
+    epy_docs lists them on its package (``available_document_types``), not
+    on ``epy_suite_connect``; the call is deferred like the door itself.
+    """
+    writer = load_backend(
+        "epy_docs", why="list the document types the writer publishes"
+    )
+    return tuple(writer.available_document_types())
 
 
 def list_document_profile_ids() -> list[str]:
