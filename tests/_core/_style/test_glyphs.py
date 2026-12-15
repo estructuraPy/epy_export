@@ -51,12 +51,13 @@ def test_handwritten_sets_a_missing_glyph_in_the_companion(
 def test_a_glyph_in_no_font_is_refused_naming_it_and_the_role(
     layout_id: str, fonts: Mapping[str, Any]
 ) -> None:
-    # U+2713 (check mark) is in neither the handwriting nor its companion.
+    # U+4E2D (a CJK ideograph) is in no font of either layout: not in the
+    # role font, not in the companion and not in the last resort.
     with pytest.raises(door().MissingGlyphError) as caught:
-        _glyphs.wrap_companion_text("ok \u2713", fonts[layout_id], "body")
+        _glyphs.wrap_companion_text("ok \u4e2d", fonts[layout_id], "body")
 
     message = str(caught.value)
-    assert "'\u2713' (U+2713)" in message
+    assert "'\u4e2d' (U+4E2D)" in message
     assert "'body' font" in message
     assert f"layout {layout_id!r}" in message
 

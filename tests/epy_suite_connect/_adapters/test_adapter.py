@@ -328,3 +328,16 @@ def test_every_document_type_reaches_the_docs_adapter(
     )
 
     assert seen == [document_type]
+
+
+def test_installed_lists_exactly_the_engines_that_are_reachable(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    reachable = {"reports", "docs"}
+    monkeypatch.setattr(_adapter, "available", lambda i: i in reachable)
+
+    found = _adapter.installed()
+
+    assert set(found) == reachable
+    offered = tuple(e.engine_id for e in ENGINES if e.engine_id in reachable)
+    assert found == offered
