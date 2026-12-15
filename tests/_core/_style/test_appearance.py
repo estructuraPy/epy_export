@@ -54,29 +54,31 @@ def test_every_published_id_has_a_label_in_both_languages() -> None:
     assert ap.label(ap.FORMAT, "memo", "en") == "Memo"
 
 
-def test_label_refuses_unknowns_by_name(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_label_refuses_unknowns_by_name() -> None:
     with pytest.raises(ap.AppearanceError, match="unknown axis 'x'"):
         ap.label("x", "a", "es")
     with pytest.raises(ap.AppearanceError, match="unknown identity 'nope'"):
         ap.label(ap.IDENTITY, "nope", "es")
     with pytest.raises(ap.AppearanceError, match="unknown language 'fr'"):
         ap.label(ap.IDENTITY, "academic", "fr")
-    monkeypatch.setattr(ap, "_read", lambda stem: {ap.IDENTITY: {}})
-    with pytest.raises(
-        ap.AppearanceError, match="no entry in appearance_labels"
-    ):
-        ap.label(ap.IDENTITY, "academic", "es")
 
 
-def test_page_size_comes_from_the_style_or_the_paper_table() -> None:
+def test_the_names_are_the_owners_not_a_copy() -> None:
+    assert ap.label(ap.IDENTITY, "corporate", "en") == (
+        _door.layout_display_name("corporate", "en")
+    )
+    assert ap.label(ap.FORMAT, "book", "es") == (
+        _door.document_profile_display_name("book", "es")
+    )
+
+
+def test_page_size_comes_from_the_owner() -> None:
     sized = {"page": {"size_mm": {"width_mm": 100, "height_mm": 150}}}
-    assert ap.page_size_mm(sized) == (100.0, 150.0)
-    assert ap.page_size_mm({"page": {"paper": "letter"}}) == (215.9, 279.4)
-    assert ap.page_size_mm({"page": {"paper": "a4"}}) == (210.0, 297.0)
-    with pytest.raises(ap.AppearanceError, match="paper 'tabloid'"):
-        ap.page_size_mm({"page": {"paper": "tabloid"}})
+    assert _door.page_size_mm(sized) == (100.0, 150.0)
+    assert _door.page_size_mm({"page": {"paper": "letter"}}) == (
+        215.9,
+        279.4,
+    )
 
 
 @pytest.mark.parametrize("identity", IDENTITIES)
@@ -122,7 +124,9 @@ def test_the_formats_declare_their_composition() -> None:
         "report": "columns",
     }
     comic = ap.format_look("comic")
-    assert len(comic.panels) == 12 and comic.panel_rows == 6
+    rows = _door.load_document_profile("comic")["composition"]["rows"]
+    assert len(comic.panels) == sum(len(row) for row in rows)
+    assert comic.panel_rows == len(rows)
     assert comic.border_pt > 0 and comic.shadow_mm > 0
     magazine = ap.format_look("magazine")
     assert [len(c) for c in magazine.columns] == [2, 3, 2]

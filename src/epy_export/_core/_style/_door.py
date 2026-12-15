@@ -32,7 +32,10 @@ __all__ = [
     "resolve_fonts",
     "role_rgb",
     "compose_style",
+    "document_profile_display_name",
     "document_types",
+    "layout_display_name",
+    "page_size_mm",
     "column_rects",
 ]
 
@@ -148,3 +151,19 @@ def column_rects(
 ) -> tuple[tuple[float, float, float, float], ...]:
     """Return the ``(x, y, w, h)`` of each column of flow section ``index``."""
     return door().column_rects(style, index, text_size_mm)
+
+
+def layout_display_name(layout_id: str, language: str) -> str:
+    """Return the name of an identity in ``language`` (``es`` or ``en``)."""
+    return str(door().layout_display_name(layout_id, language))
+
+
+def document_profile_display_name(profile_id: str, language: str) -> str:
+    """Return the name of a page format in ``language`` (``es`` or ``en``)."""
+    return str(door().document_profile_display_name(profile_id, language))
+
+
+def page_size_mm(style: Mapping[str, Any]) -> tuple[float, float]:
+    """Return the sheet ``(width, height)`` in millimetres of a style."""
+    width, height = door().page_size_mm(style)
+    return (float(width), float(height))

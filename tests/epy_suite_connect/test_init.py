@@ -82,3 +82,18 @@ def test_the_stylesheet_compiler_is_public() -> None:
     assert door.identity_css is _identity_css.identity_css
     assert door.StyleError is _identity_css.StyleError
     assert issubclass(door.StyleError, ValueError)
+
+
+def test_the_label_the_custom_tiles_and_the_editor_are_public() -> None:
+    from epy_export import epy_suite_connect as door
+    from epy_export._core._style import _appearance
+    from epy_export._ui import _theme, _thumbnails, theme_manager
+
+    assert door.appearance_label is _appearance.label
+    label = door.appearance_label
+    assert label("identity", "corporate", "es") == "Corporativo"
+    assert label("format", "book", "en") == "Book"
+    assert door.CustomTile is _appearance.CustomTile
+    assert door.user_theme_tiles is _theme.user_theme_tiles
+    assert door.custom_thumbnail is _thumbnails.custom_thumbnail
+    assert door.ThemeEditorDialog is theme_manager.ThemeEditorDialog

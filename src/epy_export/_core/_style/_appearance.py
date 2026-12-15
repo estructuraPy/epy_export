@@ -10,10 +10,10 @@ draw. It holds no list of identities, no list of formats and no palette:
 a thumbnail that disagreed with the document it stands for could only
 come from a copy, so there is none.
 
-Two small tables are the exception, declared in ``_config/_settings``
-and named as interim in their own audit notes: the localized display
-names (``appearance_labels``) and the sheet sizes (``paper_sizes``),
-because the door publishes neither yet.
+The display names and the sheet sizes are the owner's too: they are read
+from its door (``layout_display_name``, ``document_profile_display_name``,
+``page_size_mm``), never copied. The one table kept here
+(``thumbnail_columns``) is a drawing choice of the miniature.
 
 Standard library only: this module never imports Qt. The drawing lives
 in ``epy_export._ui._thumbnails``.
@@ -32,6 +32,7 @@ from epy_export._core._style import _door
 
 __all__ = [
     "AXES",
+    "CustomTile",
     "FORMAT",
     "IDENTITY",
     "AppearanceError",
@@ -47,7 +48,6 @@ __all__ = [
     "identity_ids",
     "identity_look",
     "label",
-    "page_size_mm",
 ]
 
 SETTINGS = Path(__file__).resolve().parents[2] / "_config" / "_settings"
@@ -67,6 +67,27 @@ Point = tuple[float, float]
 
 class AppearanceError(ValueError):
     """An identity, a page format, a language or a declaration is unknown."""
+
+
+@dataclass(frozen=True)
+class CustomTile:
+    """A user-made identity shown beside the published ones.
+
+    A custom theme is chrome colours plus the epy_docs identity it carries
+    (see ``document_layout`` in the theme module), so its tile is that
+    identity's miniature with the theme's own colours as chips.
+
+    Attributes:
+        tile_id: The id the gallery emits; never one epy_docs publishes.
+        label: The text under the miniature.
+        identity_id: The published identity the miniature is drawn from.
+        chips: ``#RRGGBB`` colours of the theme, drawn along the foot.
+    """
+
+    tile_id: str
+    label: str
+    identity_id: str
+    chips: tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -230,40 +251,19 @@ def _known(axis: str, item_id: str) -> None:
 def label(axis: str, item_id: str, language: str) -> str:
     """Return the localized display name of an identity or a page format.
 
+    The names are the owner's: epy_docs publishes them on its door.
+
     Raises:
-        AppearanceError: Naming the axis, id or language that is unknown,
-            or the id that has no label.
+        AppearanceError: Naming the axis, id or language that is unknown.
     """
     _known(axis, item_id)
     if language not in LANGUAGES:
         raise AppearanceError(
             f"unknown language {language!r}; languages are {list(LANGUAGES)}"
         )
-    names = _read("appearance_labels")[axis]
-    if item_id not in names:
-        raise AppearanceError(
-            f"{axis} {item_id!r} has no entry in appearance_labels.epyson"
-        )
-    return str(names[item_id][language])
-
-
-def page_size_mm(style: Mapping[str, Any]) -> Point:
-    """Return the sheet ``(width, height)`` in millimetres of a style.
-
-    Raises:
-        AppearanceError: Naming the paper the sizes file does not know.
-    """
-    page = style["page"]
-    if "size_mm" in page:
-        size = page["size_mm"]
-        return (float(size["width_mm"]), float(size["height_mm"]))
-    sizes = _read("paper_sizes")
-    paper = page["paper"]
-    if paper not in sizes:
-        raise AppearanceError(
-            f"paper {paper!r} has no size in paper_sizes.epyson"
-        )
-    return (float(sizes[paper]["width_mm"]), float(sizes[paper]["height_mm"]))
+    if axis == IDENTITY:
+        return _door.layout_display_name(item_id, language)
+    return _door.document_profile_display_name(item_id, language)
 
 
 def _margins(style: Mapping[str, Any]) -> tuple[float, float, float, float]:
@@ -380,7 +380,7 @@ def identity_look(identity_id: str) -> IdentityLook:
         for role in FONT_ROLES
     }
     role = _door.role_rgb
-    page_mm = page_size_mm(layout)
+    page_mm = _door.page_size_mm(layout)
     return IdentityLook(
         identity_id,
         page_mm,
@@ -458,7 +458,7 @@ def _empty(
     return {
         "format_id": format_id,
         "mode": mode,
-        "page_mm": page_size_mm(style),
+        "page_mm": _door.page_size_mm(style),
         "margins_mm": _margins(style),
         "columns": (),
         "column_rule_pt": (),
@@ -474,7 +474,7 @@ def _empty(
 
 
 def _text_size(style: Mapping[str, Any]) -> Point:
-    width, height = page_size_mm(style)
+    width, height = _door.page_size_mm(style)
     top, bottom, left, right = _margins(style)
     return (width - left - right, height - top - bottom)
 

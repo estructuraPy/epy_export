@@ -177,3 +177,18 @@ def test_a_flow_without_side_captions_or_rules_draws() -> None:
         th.draw_format(plain, SIZE).toImage()
         != th.draw_format(base, SIZE).toImage()
     )
+
+
+def test_a_custom_thumbnail_is_its_identity_plus_the_theme_chips() -> None:
+    tile = ap.CustomTile("mine", "Mine", "corporate", ("#FF0000", "#00FF00"))
+    base = th.identity_thumbnail("corporate", SIZE)
+    custom = th.custom_thumbnail(tile, SIZE)
+
+    assert custom.size() == SIZE
+    assert custom.toImage() != base.toImage()
+    assert custom.toImage().pixelColor(5, SIZE.height() - 5).red() == 255
+    bare = th.custom_thumbnail(
+        ap.CustomTile("bare", "Bare", "corporate", ()), SIZE
+    )
+    assert bare.toImage() == base.toImage()
+    assert th.custom_thumbnail(tile).size() == th.IDENTITY_THUMBNAIL

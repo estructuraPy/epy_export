@@ -99,3 +99,61 @@ def test_refusals_name_the_axis_the_id_or_the_language() -> None:
     gallery = AppearanceGallery("identity")
     with pytest.raises(ap.AppearanceError, match="unknown identity 'nope'"):
         gallery.set_current_id("nope")
+
+
+def test_a_caller_declared_label_replaces_the_published_name() -> None:
+    gallery = AppearanceGallery(
+        "format", language="es", labels={"report": "Página estándar"}
+    )
+
+    role = Qt.ItemDataRole.UserRole
+    texts = {
+        gallery.item(r).data(role): gallery.item(r).text()
+        for r in range(gallery.count())
+    }
+    assert texts["report"] == "Página estándar"
+    assert texts["book"] == ap.label("format", "book", "es")
+    assert gallery.ids() == ap.format_ids()
+
+
+def test_a_label_for_an_id_the_gallery_does_not_show_is_refused() -> None:
+    with pytest.raises(ap.AppearanceError, match="label for 'zzz'"):
+        AppearanceGallery("format", labels={"zzz": "x"})
+
+
+def _tile(tile_id: str = "my_theme") -> ap.CustomTile:
+    return ap.CustomTile(
+        tile_id, "Mi tema", "corporate", ("#112233", "#445566", "#FFFFFF")
+    )
+
+
+def test_a_custom_theme_stands_in_the_identity_gallery() -> None:
+    gallery = AppearanceGallery(
+        "identity",
+        language="es",
+        custom=[_tile()],
+        labels={"my_theme": "Mi tema azul"},
+        current_id="my_theme",
+    )
+    seen: list[str] = []
+    gallery.chosen.connect(seen.append)
+
+    assert gallery.ids() == (*ap.identity_ids(), "my_theme")
+    assert gallery.current_id() == "my_theme"
+    assert gallery.item(gallery.count() - 1).text() == "Mi tema azul"
+    assert not gallery.item(gallery.count() - 1).icon().isNull()
+    gallery.set_current_id("academic")
+    assert seen == ["academic"]
+
+
+def test_a_custom_tile_without_a_label_override_shows_its_own_label() -> None:
+    gallery = AppearanceGallery("identity", custom=[_tile()])
+
+    assert gallery.item(gallery.count() - 1).text() == "Mi tema"
+
+
+def test_a_custom_tile_needs_the_identity_axis_and_a_free_id() -> None:
+    with pytest.raises(ap.AppearanceError, match="identity axis"):
+        AppearanceGallery("format", custom=[_tile()])
+    with pytest.raises(ap.AppearanceError, match="published identity"):
+        AppearanceGallery("identity", custom=[_tile("academic")])

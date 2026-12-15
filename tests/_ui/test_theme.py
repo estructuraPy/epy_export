@@ -317,3 +317,21 @@ def test_applying_each_theme_sets_its_own_sheet(name: str) -> None:
     _theme.apply(app, name)
 
     assert app.sheet == _theme.qss(name)
+
+
+def test_a_custom_theme_becomes_a_gallery_tile(tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("EPY_SUITE_THEMES_DIR", str(tmp_path))
+    _theme.reload_user_themes()
+    assert _theme.user_theme_tiles() == ()
+    colors = dict(_theme.palette("craft"))
+    theme_id = _theme.save_user_theme(
+        "Azul propio", colors, document_layout="academic"
+    )
+
+    (tile,) = _theme.user_theme_tiles()
+
+    assert tile.tile_id == theme_id
+    assert tile.label == "Azul propio"
+    assert tile.identity_id == "academic"
+    assert tile.chips == tuple(colors[k] for k in _theme.TILE_CHIPS)
+    _theme.delete_user_theme(theme_id)

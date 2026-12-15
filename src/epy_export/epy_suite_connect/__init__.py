@@ -27,9 +27,11 @@ from epy_export._core import _provider_prefs as provider_prefs
 from epy_export._core._qt_print import application, release_view
 from epy_export._core._style._appearance import (
     AppearanceError,
+    CustomTile,
     format_ids,
     identity_ids,
 )
+from epy_export._core._style._appearance import label as appearance_label
 from epy_export._core._style._identity_css import StyleError, identity_css
 from epy_export._core._workspace import (
     WorkspaceError,
@@ -38,7 +40,11 @@ from epy_export._core._workspace import (
     set_root,
     write_markdown,
 )
-from epy_export._ui._theme import document_layout, use_namespace
+from epy_export._ui._theme import (
+    document_layout,
+    use_namespace,
+    user_theme_tiles,
+)
 from epy_export.epy_suite_connect._contract._handoff import (
     CONTRACT_VERSION,
     Handoff,
@@ -50,10 +56,18 @@ from epy_export.epy_suite_connect._contract._handoff import (
 )
 
 if TYPE_CHECKING:
-    from epy_export._ui._thumbnails import format_thumbnail, identity_thumbnail
+    from epy_export._ui._thumbnails import (
+        custom_thumbnail,
+        format_thumbnail,
+        identity_thumbnail,
+    )
     from epy_export._ui.app_header import AppHeader, install_header
     from epy_export._ui.appearance_gallery import AppearanceGallery
-    from epy_export._ui.theme_manager import ThemeController, initial_theme
+    from epy_export._ui.theme_manager import (
+        ThemeController,
+        ThemeEditorDialog,
+        initial_theme,
+    )
     from epy_export._ui.workflow_guide import WorkflowGuide
 
 __all__ = [
@@ -61,16 +75,20 @@ __all__ = [
     "AppHeader",
     "AppearanceError",
     "AppearanceGallery",
+    "CustomTile",
     "Handoff",
     "HandoffError",
     "StyleError",
     "ThemeController",
+    "ThemeEditorDialog",
     "WorkflowGuide",
     "WorkspaceError",
     "allocate_folder",
+    "appearance_label",
     "application",
     "available",
     "command",
+    "custom_thumbnail",
     "document_layout",
     "format_ids",
     "format_thumbnail",
@@ -87,6 +105,7 @@ __all__ = [
     "root_for",
     "set_root",
     "use_namespace",
+    "user_theme_tiles",
     "write_markdown",
 ]
 
@@ -95,9 +114,11 @@ __all__ = [
 _QT_EXPORTS = {
     "AppHeader": "app_header",
     "AppearanceGallery": "appearance_gallery",
+    "custom_thumbnail": "_thumbnails",
     "format_thumbnail": "_thumbnails",
     "identity_thumbnail": "_thumbnails",
     "ThemeController": "theme_manager",
+    "ThemeEditorDialog": "theme_manager",
     "WorkflowGuide": "workflow_guide",
     "initial_theme": "theme_manager",
     "install_header": "app_header",
