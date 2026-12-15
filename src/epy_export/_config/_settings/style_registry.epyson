@@ -44,6 +44,7 @@
     {"path": "decorations.fitted.*.primitives", "reader": "decorations", "css": "primitives of a fitted shape", "req": "REQ-X15"}
   ],
   "deferred": [
+    {"path": "fonts.*.last_resort", "stage": "X3", "req": "REQ-X7", "reason": "the door plans a glyph onto the last-resort face when the companion lacks it; the stylesheet wraps companion runs only and does not yet load this third face"},
     {"path": "page.**", "stage": "X3", "req": "REQ-X10", "reason": "@page geometry belongs to the paged presenter"},
     {"path": "headings.keep_mm", "stage": "X3", "req": "REQ-X9", "reason": "CSS cannot ask for N mm of following content; the paged presenter has to fragment the page itself"},
     {"path": "header_footer.first_page", "stage": "X3", "req": "REQ-X11", "reason": "page margin boxes belong to the paged presenter"},

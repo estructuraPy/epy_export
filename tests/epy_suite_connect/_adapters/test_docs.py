@@ -49,6 +49,24 @@ def _job(source: Path, output_dir: Path) -> dict[str, Any]:
     )
 
 
+def test_a_render_that_declares_no_layout_is_refused_by_name(
+    tmp_path: Path,
+) -> None:
+    with pytest.raises(ValueError, match="declares no layout"):
+        _docs._job(
+            tmp_path / "a.md",
+            tmp_path,
+            ("html",),
+            RenderOptions(),
+            document_type="report",
+            title=None,
+            client=None,
+            footer="",
+            bibliography=None,
+            csl=None,
+        )
+
+
 def test_an_unsafe_glyph_is_refused_and_named(tmp_path: Path) -> None:
     source = tmp_path / "doc.md"
     source.write_text("# Title\n\n✓ done\n", encoding="utf-8")
@@ -507,7 +525,9 @@ def test_the_chosen_document_kind_reaches_the_writer(
         source, tmp_path / "out",
         engine_id="docs",
         formats=["html"],
-        options=RenderOptions(document_type="notebook"),
+        options=RenderOptions(
+            appearance="corporate", document_type="notebook"
+        ),
     )
     constructor = dict(_read(calls))["__init__"]
     assert constructor["document_type"] == "notebook"
@@ -526,7 +546,9 @@ def test_asking_another_engine_for_a_document_kind_is_refused(
             source, tmp_path / "out",
             engine_id="reports",
             formats=["html"],
-            options=RenderOptions(document_type="notebook"),
+            options=RenderOptions(
+            appearance="corporate", document_type="notebook"
+        ),
         )
 
 

@@ -129,7 +129,10 @@ def test_the_contract_types_are_frozen(built: object, field: str) -> None:
 def test_the_document_types_are_pinned() -> None:
     # Pinned here as well as against the engine below: a list that is
     # only checked against something else is not pinned at all.
-    assert DOCUMENT_TYPES == ("report", "paper", "book", "notebook")
+    assert DOCUMENT_TYPES == (
+        "report", "paper", "book", "notebook",
+        "comic", "letter", "magazine", "memo", "quotation",
+    )
 
 
 def test_the_nine_layouts_come_from_the_identity_owner() -> None:
