@@ -41,6 +41,7 @@ from PySide6.QtGui import (
 from epy_export._core._style import _appearance as _look
 from epy_export._core._style._appearance import (
     AppearanceError,
+    CustomTile,
     FormatLook,
     FormBlock,
     IdentityLook,
@@ -50,6 +51,7 @@ from epy_export._core._style._appearance import (
 __all__ = [
     "FORMAT_THUMBNAIL",
     "IDENTITY_THUMBNAIL",
+    "custom_thumbnail",
     "draw_format",
     "draw_identity",
     "format_thumbnail",
@@ -81,6 +83,7 @@ MIN_PITCH = 2.6
 MIN_BAR = 1.2
 MIN_PEN = 0.6
 CONTENTS_ROWS = 4
+CHIP_DIVISOR = 9
 
 # Neutral palette of the format thumbnails: the format is drawn without
 # an identity so that composition, not colour, is what is compared.
@@ -491,6 +494,35 @@ def identity_thumbnail(
         AppearanceError: If epy_docs does not publish the identity.
     """
     return draw_identity(_look.identity_look(identity), size)
+
+
+def custom_thumbnail(
+    tile: CustomTile, size: QSize = IDENTITY_THUMBNAIL
+) -> QPixmap:
+    """Return the miniature of a custom theme: its identity and its chips.
+
+    Raises:
+        AppearanceError: If epy_docs does not publish the carried identity.
+    """
+    pixmap = identity_thumbnail(tile.identity_id, size)
+    painter = _painter(pixmap)
+    try:
+        edge = max(4, size.width() // CHIP_DIVISOR)
+        gap = max(1, edge // 4)
+        for index, colour in enumerate(tile.chips):
+            painter.setPen(QPen(PAGE_EDGE, 1.0))
+            painter.setBrush(QColor(colour))
+            painter.drawRect(
+                QRectF(
+                    gap + index * (edge + gap),
+                    size.height() - edge - gap,
+                    edge,
+                    edge,
+                )
+            )
+    finally:
+        painter.end()
+    return pixmap
 
 
 # --------------------------------------------------------------------------- #

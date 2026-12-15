@@ -13,17 +13,22 @@ Qt loads here, so whatever imports this module must have called
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping, Sequence
 
 from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtGui import QIcon, QPixmap
 from PySide6.QtWidgets import QListWidget, QListWidgetItem, QWidget
 
 from epy_export._core._style import _appearance as _look
-from epy_export._core._style._appearance import AXES, AppearanceError
+from epy_export._core._style._appearance import (
+    AXES,
+    AppearanceError,
+    CustomTile,
+)
 from epy_export._ui._thumbnails import (
     FORMAT_THUMBNAIL,
     IDENTITY_THUMBNAIL,
+    custom_thumbnail,
     format_thumbnail,
     identity_thumbnail,
 )
@@ -62,6 +67,8 @@ class AppearanceGallery(QListWidget):
         language: str = "es",
         size: QSize | None = None,
         current_id: str | None = None,
+        labels: Mapping[str, str] | None = None,
+        custom: Sequence[CustomTile] = (),
         parent: QWidget | None = None,
     ) -> None:
         """Build the grid for ``axis`` and select ``current_id`` if given.
@@ -71,10 +78,17 @@ class AppearanceGallery(QListWidget):
             language: ``"es"`` or ``"en"``, for the names under the pages.
             size: Thumbnail size; the axis's default when omitted.
             current_id: The id to select first; the first item otherwise.
+            labels: Text to show under a tile INSTEAD of its published
+                name, by id. The caller declares it: an application whose
+                ``report`` page means its own standard page says so here.
+            custom: User-made identities (``axis="identity"`` only), shown
+                after the published ones; their ids are emitted as is.
             parent: Optional Qt parent.
 
         Raises:
-            AppearanceError: On an unknown axis, language or id.
+            AppearanceError: On an unknown axis, language or id, a label
+                for an id the gallery does not show, or a custom tile on
+                the format axis or under a published id.
         """
         super().__init__(parent)
         if axis not in AXES:
@@ -91,17 +105,48 @@ class AppearanceGallery(QListWidget):
         self.setWordWrap(True)
         self.setUniformItemSizes(True)
         self.setSelectionMode(QListWidget.SelectionMode.SingleSelection)
-        for item_id in _IDS[axis]():
-            item = QListWidgetItem(_look.label(axis, item_id, language))
-            item.setIcon(QIcon(_THUMBNAILS[axis](item_id, thumb)))
-            item.setData(ID_ROLE, item_id)
-            item.setTextAlignment(Qt.AlignmentFlag.AlignHCenter)
-            self.addItem(item)
+        published = _IDS[axis]()
+        tiles = {tile.tile_id: tile for tile in custom}
+        if custom and axis != "identity":
+            raise AppearanceError(
+                "custom tiles belong to the identity axis, not "
+                f"{axis!r}"
+            )
+        clash = sorted(set(tiles) & set(published))
+        if clash:
+            raise AppearanceError(
+                f"custom tile {clash[0]!r} has the id of a published {axis}"
+            )
+        renamed = dict(labels or {})
+        stray = sorted(set(renamed) - set(published) - set(tiles))
+        if stray:
+            raise AppearanceError(
+                f"label for {stray[0]!r}, which the gallery does not show"
+            )
+        for item_id in published:
+            self._add(
+                item_id,
+                renamed.get(item_id, _look.label(axis, item_id, language)),
+                QIcon(_THUMBNAILS[axis](item_id, thumb)),
+            )
+        for tile in custom:
+            self._add(
+                tile.tile_id,
+                renamed.get(tile.tile_id, tile.label),
+                QIcon(custom_thumbnail(tile, thumb)),
+            )
         self.setCurrentRow(0)
         if current_id is not None:
             self.set_current_id(current_id)
         self.currentItemChanged.connect(self._emit_chosen)
         self.itemActivated.connect(self._emit_activated)
+
+    def _add(self, item_id: str, text: str, icon: QIcon) -> None:
+        item = QListWidgetItem(text)
+        item.setIcon(icon)
+        item.setData(ID_ROLE, item_id)
+        item.setTextAlignment(Qt.AlignmentFlag.AlignHCenter)
+        self.addItem(item)
 
     @property
     def axis(self) -> str:

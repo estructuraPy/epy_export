@@ -24,6 +24,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from epy_export._core._style._appearance import CustomTile
 from epy_export._core._style._door import list_layout_ids
 
 __all__ = [
@@ -41,6 +42,7 @@ __all__ = [
     "reload_user_themes",
     "save_user_theme",
     "user_theme_ids",
+    "user_theme_tiles",
     "user_themes_dir",
     "namespace",
     "use_namespace",
@@ -49,6 +51,9 @@ __all__ = [
 ]
 
 Theme = dict[str, str]
+
+TILE_CHIPS = ("primary", "accent", "surface")
+"""The palette keys a custom theme's tile shows as colour chips."""
 
 PALETTES: dict[str, Theme] = {
     "corporate": {
@@ -339,6 +344,25 @@ def is_user_theme(name: str) -> bool:
 def user_theme_ids() -> set[str]:
     """Return the ids of the custom themes."""
     return set(USER_THEMES)
+
+
+def user_theme_tiles() -> tuple[CustomTile, ...]:
+    """Return one gallery tile per custom theme, in catalogue order.
+
+    A tile is the epy_docs identity the theme carries, with the theme's
+    primary, accent and surface colours as chips, so a user-made theme
+    sits in the same gallery as the published identities.
+    """
+    return tuple(
+        CustomTile(
+            name,
+            display_name(name),
+            document_layout(name),
+            tuple(USER_THEMES[name][key] for key in TILE_CHIPS),
+        )
+        for name in USER_THEMES
+        if name not in PALETTES
+    )
 
 
 def save_user_theme(
