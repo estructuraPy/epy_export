@@ -290,12 +290,12 @@ def test_saving_a_theme_needs_a_name_and_avoids_bundled_ids(
     colors = dict(_theme.palette("craft"))
     with pytest.raises(ValueError, match="display name"):
         _theme.save_user_theme("   ", colors)
-    with pytest.raises(ValueError, match="bundled"):
+    with pytest.raises(ValueError, match="built-in"):
         _theme.save_user_theme("Corporate", colors)
 
 
 def test_a_bundled_theme_cannot_be_deleted() -> None:
-    with pytest.raises(ValueError, match="bundled"):
+    with pytest.raises(ValueError, match="built-in"):
         _theme.delete_user_theme("craft")
 
 

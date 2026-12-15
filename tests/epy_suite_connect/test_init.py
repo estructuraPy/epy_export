@@ -159,3 +159,21 @@ def test_the_diagram_names_resolve_to_their_modules() -> None:
     assert door.expand_diagram_blocks is _diagrams.expand_blocks
     assert door.diagram_fence is _diagrams.fence
     assert door.find_diagram_blocks is _diagrams.find_blocks
+
+
+def test_the_theme_api_is_on_the_door() -> None:
+    from epy_export import epy_suite_connect as door
+    from epy_export._ui import _theme
+
+    for name in (
+        "ThemeError",
+        "UserTheme",
+        "delete_user_theme",
+        "read_theme_file",
+        "read_user_theme",
+        "save_user_theme",
+        "theme_css",
+        "theme_palette",
+    ):
+        assert getattr(door, name) is getattr(_theme, name)
+        assert name in door.__all__
