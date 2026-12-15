@@ -195,3 +195,18 @@ def test_the_space_advance_of_a_catalog_font_is_a_fraction_of_the_em(
     regular = fonts["creative"].roles["heading"].faces["regular"]
 
     assert 0.1 < _fonts.space_advance_em(regular) < 0.6
+
+
+def test_corporate_resolves_its_missing_glyph_font_as_the_companion(
+    layouts: Mapping[str, Mapping[str, Any]], fonts: Mapping[str, Any]
+) -> None:
+    # ``fonts.missing_glyphs`` is not a role: it resolves as ``.companion``.
+    resolved = fonts["corporate"]
+    declared = layouts["corporate"]["fonts"]["missing_glyphs"]["asset_id"]
+
+    assert resolved.companion is not None
+    assert resolved.companion.asset_id == declared
+    assert "missing_glyphs" not in resolved.roles
+    assert resolved.companion.asset_id in {
+        face.asset_id for face in _fonts.font_faces(resolved)
+    }

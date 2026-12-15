@@ -19,7 +19,7 @@ pin_system_icu()
 from PySide6.QtGui import QColor  # noqa: E402
 from PySide6.QtWidgets import QDialog, QMenu, QMessageBox  # noqa: E402
 
-from epy_export._ui import _theme, theme_manager  # noqa: E402
+from epy_export._ui import _theme, _theme_style, theme_manager  # noqa: E402
 
 
 class _Settings:
@@ -213,7 +213,7 @@ def test_the_editor_refuses_an_empty_name_and_a_bad_colour(
 
 
 def test_a_short_colour_is_unreadable_so_text_stays_black() -> None:
-    assert theme_manager._contrast("#fff") == "#000000"
+    assert _theme_style.contrast("#fff") == "#000000"
 
 
 def test_the_gallery_marks_the_current_theme_and_falls_back(
@@ -370,6 +370,12 @@ class _Editor:
 
     def edit_id(self) -> str | None:
         return _Editor.current_id
+
+    def typography_values(self) -> None:
+        return None
+
+    def callouts_values(self) -> None:
+        return None
 
 
 @pytest.fixture()
@@ -699,3 +705,137 @@ def test_a_theme_thumbnail_exists_for_every_kind_of_theme(
     with pytest.raises(ValueError, match="neither a theme"):
         theme_manager.theme_thumbnail("nope")
     assert not theme_manager.theme_swatch("craft").isNull()
+
+
+def _confirm(monkeypatch: pytest.MonkeyPatch, answer: object) -> list[str]:
+    asked: list[str] = []
+
+    def question(*args: object, **_k: object) -> object:
+        asked.append(str(args[2]))
+        return answer
+
+    monkeypatch.setattr(QMessageBox, "question", question)
+    return asked
+
+
+def test_delete_takes_the_id_of_the_selected_tile(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    keep = _theme.save_user_theme("Keep", dict(_theme.palette("craft")))
+    doomed = _theme.save_user_theme("Doomed", dict(_theme.palette("craft")))
+    asked = _confirm(monkeypatch, QMessageBox.StandardButton.Yes)
+    controller = theme_manager.ThemeController(
+        _App(),
+        _Settings(),  # type: ignore[arg-type]
+        on_apply=lambda _name: None,
+        language="en",
+    )
+
+    controller.delete(doomed)
+
+    assert asked == ["Delete the custom theme Doomed?"]
+    assert doomed not in _theme.names()
+    assert keep in _theme.names()
+
+
+def test_delete_by_id_keeps_the_theme_when_not_confirmed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    kept = _theme.save_user_theme("Kept", dict(_theme.palette("craft")))
+    _confirm(monkeypatch, QMessageBox.StandardButton.No)
+    controller = theme_manager.ThemeController(
+        _App(),
+        _Settings(),  # type: ignore[arg-type]
+        on_apply=lambda _name: None,
+    )
+    controller.delete(kept)
+    assert kept in _theme.names()
+
+
+def test_delete_by_id_refuses_unknown_and_built_in_without_asking(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    asked = _confirm(monkeypatch, QMessageBox.StandardButton.Yes)
+    controller = theme_manager.ThemeController(
+        _App(),
+        _Settings(),  # type: ignore[arg-type]
+        on_apply=lambda _name: None,
+    )
+    with pytest.raises(_theme.ThemeError, match="'nope' is not a theme"):
+        controller.delete("nope")
+    with pytest.raises(_theme.ThemeError, match="built-in theme"):
+        controller.delete("craft")
+    assert asked == []
+
+
+def test_the_editor_stores_the_blocks_its_sections_switch_on(
+    qt_app: object, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    dialog = theme_manager.ThemeEditorDialog(base_theme_id="corporate")
+    try:
+        assert dialog.typography_values() is None
+        assert dialog.callouts_values() is None
+        dialog.typography_group.setChecked(True)
+        dialog.callouts_group.setChecked(True)
+        dialog.layout_gallery.set_current_id("academic")
+        typography = dialog.typography_values()
+        callouts = dialog.callouts_values()
+        assert typography is not None and callouts is not None
+        assert set(typography["scales"]) == set(_theme_style.SCALE_ROLES)
+        assert typography["fonts"]["text"]
+        assert set(callouts) == set(_theme_style.CALLOUT_KINDS)
+        # With the sections on, a change of style no longer re-seeds them.
+        dialog.layout_gallery.set_current_id("minimal")
+        assert dialog.typography_values() == typography
+        theme_id = _theme.save_user_theme(
+            "Blocks",
+            dialog.palette_values(),
+            typography=typography,
+            callouts=callouts,
+        )
+        button = dialog.callouts_group._buttons["note"][0]
+        monkeypatch.setattr(
+            theme_manager.QColorDialog,
+            "getColor",
+            lambda *_a, **_k: QColor("#123456"),
+        )
+        from epy_export._ui import _theme_blocks
+
+        monkeypatch.setattr(
+            _theme_blocks.QColorDialog,
+            "getColor",
+            lambda *_a, **_k: QColor("#123456"),
+        )
+        button.click()
+        assert button.color() == "#123456"
+        monkeypatch.setattr(
+            _theme_blocks.QColorDialog, "getColor", lambda *_a, **_k: QColor()
+        )
+        button.click()
+        assert button.color() == "#123456"
+    finally:
+        dialog.deleteLater()
+    again = theme_manager.ThemeEditorDialog(edit_id=theme_id)
+    try:
+        assert again.typography_group.isChecked()
+        assert again.callouts_group.isChecked()
+        assert again.typography_values() == typography
+    finally:
+        again.deleteLater()
+
+
+def test_a_style_change_reseeds_the_sections_that_are_off(
+    qt_app: object,
+) -> None:
+    dialog = theme_manager.ThemeEditorDialog(base_theme_id="corporate")
+    try:
+        dialog.layout_gallery.set_current_id("minimal")
+        dialog.typography_group.setChecked(True)
+        dialog.callouts_group.setChecked(True)
+        typography = dialog.typography_values()
+        callouts = dialog.callouts_values()
+        assert typography is not None and callouts is not None
+        assert typography["fonts"]["text"] == "TeX Gyre Heros"
+        assert callouts["note"]["border"] == "#111111"
+    finally:
+        dialog.deleteLater()

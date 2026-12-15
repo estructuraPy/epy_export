@@ -25,8 +25,11 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .._core._style._identity_css import identity_css
 from ..epy_suite_connect._contract._engine import appearances
 from . import _theme
+from ._theme_blocks import CalloutsGroup, TypographyGroup
+from ._theme_style import contrast, identity_values
 from .appearance_gallery import AppearanceGallery
 
 _EDITOR_THUMBNAIL = QSize(68, 88)
@@ -243,6 +246,16 @@ class ThemeEditorDialog(QDialog):
             form.addRow(QLabel(_tr(language, key)), button)
             self._paint(key)
         layout.addLayout(form)
+        self._stored = _theme.USER_STYLES.get(edit_id) if edit_id else None
+        self._identity = carried or (
+            base_theme_id if base_theme_id in styles else _NEW_THEME_LAYOUT
+        )
+        self.typography_group = TypographyGroup(language, self)
+        self.callouts_group = CalloutsGroup(language, self)
+        layout.addWidget(self.typography_group)
+        layout.addWidget(self.callouts_group)
+        self._load_blocks()
+        self.layout_gallery.chosen.connect(self._on_identity)
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok
             | QDialogButtonBox.StandardButton.Cancel,
@@ -252,11 +265,47 @@ class ThemeEditorDialog(QDialog):
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
 
+    def _load_blocks(self) -> None:
+        """Start each optional section from the stored theme or the identity.
+
+        A section the edited theme stores starts checked with its values;
+        any other starts unchecked on the values its identity sets.
+        """
+        typography, callouts = identity_values(identity_css(self._identity))
+        stored = self._stored
+        has_typography = stored is not None and stored.typography is not None
+        has_callouts = stored is not None and stored.callouts is not None
+        if stored is not None and stored.typography is not None:
+            typography = stored.typography
+        if stored is not None and stored.callouts is not None:
+            callouts = stored.callouts
+        self.typography_group.set_values(typography)
+        self.typography_group.setChecked(has_typography)
+        self.callouts_group.set_values(callouts)
+        self.callouts_group.setChecked(has_callouts)
+
+    def _on_identity(self, identity_id: str) -> None:
+        """Re-seed the sections that are off when the style changes."""
+        self._identity = identity_id
+        typography, callouts = identity_values(identity_css(identity_id))
+        if not self.typography_group.isChecked():
+            self.typography_group.set_values(typography)
+        if not self.callouts_group.isChecked():
+            self.callouts_group.set_values(callouts)
+
+    def typography_values(self) -> dict[str, Any] | None:
+        """Return the typography block, or ``None`` when its section is off."""
+        return self.typography_group.values()
+
+    def callouts_values(self) -> dict[str, dict[str, str]] | None:
+        """Return the callouts block, or ``None`` when its section is off."""
+        return self.callouts_group.values()
+
     def _paint(self, key: str) -> None:
         self._buttons[key].setText(self._colors[key])
         self._buttons[key].setStyleSheet(
             f"background: {self._colors[key]}; "
-            f"color: {_contrast(self._colors[key])};"
+            f"color: {contrast(self._colors[key])};"
         )
 
     def _pick(self, key: str) -> None:
@@ -303,18 +352,6 @@ class ThemeEditorDialog(QDialog):
     def document_layout(self) -> str:
         """Return the chosen epy_docs layout."""
         return self.layout_gallery.current_id()
-
-
-def _contrast(color: str) -> str:
-    """Return readable text for a background colour."""
-    value = color.lstrip("#")
-    if len(value) != 6:
-        return "#000000"
-    red, green, blue = (
-        int(value[index : index + 2], 16) / 255 for index in (0, 2, 4)
-    )
-    luminance = 0.2126 * red + 0.7152 * green + 0.0722 * blue
-    return "#ffffff" if luminance < 0.45 else "#000000"
 
 
 class ThemeGalleryDialog(QDialog):
@@ -453,7 +490,7 @@ class ThemeController:
         edit.triggered.connect(lambda _checked=False: self.edit())
         self.menu.addAction(edit)
         delete = QAction(_tr(self.language, "delete"), self.menu)
-        delete.triggered.connect(self.delete)
+        delete.triggered.connect(lambda _checked=False: self.delete())
         self.menu.addAction(delete)
         self.menu.addSeparator()
         self.default_action = QAction(
@@ -521,6 +558,8 @@ class ThemeController:
                 dialog.theme_name(),
                 dialog.palette_values(),
                 document_layout=dialog.document_layout(),
+                typography=dialog.typography_values(),
+                callouts=dialog.callouts_values(),
             )
         except (OSError, ValueError) as exc:
             QMessageBox.warning(
@@ -561,6 +600,8 @@ class ThemeController:
                 dialog.palette_values(),
                 theme_id=dialog.edit_id(),
                 document_layout=dialog.document_layout(),
+                typography=dialog.typography_values(),
+                callouts=dialog.callouts_values(),
             )
         except (OSError, ValueError) as exc:
             QMessageBox.warning(
@@ -570,33 +611,30 @@ class ThemeController:
         self.populate()
         self.apply(theme_id)
 
-    def delete(self) -> None:
-        """Delete one custom theme."""
-        custom = sorted(_theme.user_theme_ids())
-        if not custom:
-            QMessageBox.information(
-                self._owner(),
-                _tr(self.language, "menu"),
-                _tr(self.language, "no_custom"),
-            )
-            return
-        labels = [_theme.display_name(name) for name in custom]
-        choice, accepted = QInputDialog.getItem(
-            self._owner(),
-            _tr(self.language, "delete_title"),
-            _tr(self.language, "menu"),
-            labels,
-            0,
-            False,
-        )
-        if not accepted or not choice:
-            return
-        theme_id = custom[labels.index(choice)]
+    def delete(self, theme_id: str | None = None) -> None:
+        """Delete one custom theme after confirming.
+
+        Args:
+            theme_id: The theme to delete; when omitted the user picks one
+                from a list of the custom themes.
+
+        Raises:
+            ThemeError: Naming the id, when ``theme_id`` is unknown or a
+                built-in theme. Nothing is asked or deleted then.
+        """
+        if theme_id is None:
+            chosen = self._pick_custom()
+            if chosen is None:
+                return
+            theme_id = chosen
+        else:
+            _theme.ensure_deletable(theme_id)
+        name = _theme.display_name(theme_id)
         if (
             QMessageBox.question(
                 self._owner(),
                 _tr(self.language, "delete_title"),
-                _tr(self.language, "delete_prompt", name=choice),
+                _tr(self.language, "delete_prompt", name=name),
             )
             != QMessageBox.StandardButton.Yes
         ):
@@ -608,6 +646,29 @@ class ThemeController:
             self.settings.setValue(f"{self.key}_default", "")
         self.populate()
         self.apply(self.current())
+
+    def _pick_custom(self) -> str | None:
+        """Ask which custom theme to delete; ``None`` if none or cancelled."""
+        custom = sorted(_theme.user_theme_ids())
+        if not custom:
+            QMessageBox.information(
+                self._owner(),
+                _tr(self.language, "menu"),
+                _tr(self.language, "no_custom"),
+            )
+            return None
+        labels = [_theme.display_name(name) for name in custom]
+        choice, accepted = QInputDialog.getItem(
+            self._owner(),
+            _tr(self.language, "delete_title"),
+            _tr(self.language, "menu"),
+            labels,
+            0,
+            False,
+        )
+        if not accepted or not choice:
+            return None
+        return custom[labels.index(choice)]
 
     def set_default(self) -> None:
         """Remember the current theme as this app's default."""

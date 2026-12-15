@@ -26,20 +26,31 @@ from typing import Any
 
 from epy_export._core._style._appearance import CustomTile
 from epy_export._core._style._door import layout_display_name, list_layout_ids
+from epy_export._core._style._identity_css import identity_css
+from epy_export._ui import _theme_style
+from epy_export._ui._theme_style import ThemeError, UserTheme
 
 __all__ = [
     "DEFAULT_THEME",
     "PALETTES",
     "apply",
     "apply_chrome",
+    "THEME_SUFFIXES",
+    "ThemeError",
+    "UserTheme",
     "bundled_names",
     "delete_user_theme",
     "display_name",
+    "ensure_deletable",
     "is_user_theme",
     "names",
     "palette",
     "qss",
+    "read_theme_file",
+    "read_user_theme",
     "reload_user_themes",
+    "theme_css",
+    "theme_palette",
     "save_user_theme",
     "user_theme_ids",
     "chrome_theme_tiles",
@@ -238,41 +249,100 @@ def validate_palette(colors: dict[str, str]) -> dict[str, str]:
     return clean
 
 
-def _read_theme(path: Path) -> tuple[str, str, Theme, str] | None:
-    """Read one user theme file, returning ``(id, name, palette, layout)``."""
+THEME_SUFFIXES = (".json", ".epyson")
+"""The suffixes a stored theme may carry (papers writes ``.epyson``)."""
+
+
+def read_theme_file(path: Path) -> UserTheme:
+    """Read one stored theme, in the suite's shape or in papers' shape.
+
+    The file name stem is the theme id. A file with the flat eight-colour
+    ``palette`` is the suite's shape; one whose ``palette`` is nested
+    (``page``, ``code``, ``colors``) is an ``epy_papers`` theme and is
+    translated by :func:`_theme_style.from_papers`. ``typography`` and
+    ``callouts`` are optional blocks of the suite's shape.
+
+    Raises:
+        ThemeError: Naming the file, when it cannot be read, is not a JSON
+            object or holds an invalid value.
+    """
+    where = path.name
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return None
-    colors = raw.get("palette")
-    if not isinstance(colors, dict):
-        return None
-    try:
-        palette = validate_palette(colors)
-    except ValueError:
-        return None
+    except (OSError, ValueError) as error:
+        raise ThemeError(
+            f"{where}: cannot be read as a theme: {error}"
+        ) from error
+    if not isinstance(raw, dict):
+        raise ThemeError(f"{where}: a theme is a JSON object")
+    palette_raw = raw.get("palette")
+    if not isinstance(palette_raw, dict):
+        raise ThemeError(f"{where}: a theme needs a palette object")
+    typography: dict[str, Any] | None
+    callouts: dict[str, dict[str, str]] | None
+    if "page" in palette_raw:
+        colors, typography, callouts = _theme_style.from_papers(raw, where)
+    else:
+        try:
+            colors = validate_palette(palette_raw)
+        except ValueError as error:
+            raise ThemeError(f"{where}: {error}") from error
+        typography = (
+            _theme_style.parse_typography(
+                raw["typography"], f"{where}.typography"
+            )
+            if "typography" in raw
+            else None
+        )
+        callouts = (
+            _theme_style.parse_callouts(raw["callouts"], f"{where}.callouts")
+            if "callouts" in raw
+            else None
+        )
     name = str(raw.get("display_name") or path.stem).strip()
     layout = str(raw.get("document_layout") or "corporate").strip()
-    return path.stem, name or path.stem, palette, layout
+    return UserTheme(
+        path.stem, name or path.stem, colors, layout, typography, callouts
+    )
+
+
+def _theme_files(directory: Path) -> list[Path]:
+    """Return the stored theme files of ``directory``, ``.json`` first."""
+    return [
+        path
+        for suffix in THEME_SUFFIXES
+        for path in sorted(directory.glob(f"*{suffix}"))
+    ]
 
 
 def reload_user_themes() -> dict[str, Theme]:
-    """Reload the shared custom-theme catalogue."""
+    """Reload the shared custom-theme catalogue.
+
+    A file that cannot be read is skipped, and so is a second file of an
+    id already loaded (a ``.json`` wins over an ``.epyson`` of its stem).
+    """
     USER_THEMES.clear()
     USER_NAMES.clear()
     USER_LAYOUTS.clear()
+    USER_STYLES.clear()
     directory = user_themes_dir()
     if directory.is_dir():
-        for path in sorted(directory.glob("*.json")):
-            loaded = _read_theme(path)
-            if loaded is None:
+        for path in _theme_files(directory):
+            if path.stem in USER_STYLES:
                 continue
-            theme_id, name, colors, layout = loaded
-            USER_THEMES[theme_id] = colors
-            USER_NAMES[theme_id] = name
-            USER_LAYOUTS[theme_id] = layout
+            try:
+                loaded = read_theme_file(path)
+            except ThemeError:
+                continue
+            USER_STYLES[loaded.id] = loaded
+            USER_THEMES[loaded.id] = loaded.palette
+            USER_NAMES[loaded.id] = loaded.name
+            USER_LAYOUTS[loaded.id] = loaded.document_layout
     return USER_THEMES
 
+
+USER_STYLES: dict[str, UserTheme] = {}
+"""Custom theme id -> the whole stored theme, optional blocks included."""
 
 USER_NAMES: dict[str, str] = {}
 """Custom theme id -> display name."""
@@ -400,37 +470,135 @@ def save_user_theme(
     *,
     theme_id: str | None = None,
     document_layout: str = "corporate",
+    typography: dict[str, Any] | None = None,
+    callouts: dict[str, dict[str, str]] | None = None,
 ) -> str:
-    """Persist one custom theme and return its id."""
-    palette = validate_palette(colors)
+    """Persist one custom theme and return its id.
+
+    Args:
+        name: The display name.
+        colors: The eight palette colours.
+        theme_id: The id to overwrite; derived from ``name`` when omitted.
+        document_layout: The epy_docs identity the theme carries.
+        typography: The optional typography block (see ``_theme_style``).
+        callouts: The optional callouts block.
+
+    Raises:
+        ThemeError: Naming the theme or the key, when the name is empty,
+            the id is a built-in theme or a colour, size or weight is
+            invalid.
+    """
+    try:
+        palette = validate_palette(colors)
+    except ValueError as error:
+        raise ThemeError(str(error)) from error
     clean_name = name.strip()
     if not clean_name:
-        raise ValueError("a theme needs a display name")
+        raise ThemeError("a theme needs a display name")
     chosen = _safe_stem(theme_id or clean_name)
     if chosen in PALETTES:
-        raise ValueError(f"{chosen!r} is a bundled theme")
-    directory = user_themes_dir()
-    directory.mkdir(parents=True, exist_ok=True)
+        raise ThemeError(f"{chosen!r} is a built-in theme")
     payload: dict[str, Any] = {
         "id": chosen,
         "display_name": clean_name,
         "palette": palette,
         "document_layout": document_layout or "corporate",
     }
+    if typography is not None:
+        payload["typography"] = _theme_style.parse_typography(
+            typography, "typography"
+        )
+    if callouts is not None:
+        payload["callouts"] = _theme_style.parse_callouts(callouts, "callouts")
+    directory = user_themes_dir()
+    directory.mkdir(parents=True, exist_ok=True)
     (directory / f"{chosen}.json").write_text(
-        json.dumps(payload, ensure_ascii=False, indent=2),
-        encoding="utf-8",
+        _theme_style.dump_theme(payload), encoding="utf-8"
     )
     reload_user_themes()
     return chosen
 
 
-def delete_user_theme(theme_id: str) -> None:
-    """Delete one custom theme from the shared catalogue."""
+def _known(theme_id: str) -> None:
+    """Refuse an id that is no theme, listing the themes."""
+    if theme_id not in names():
+        raise ThemeError(
+            f"{theme_id!r} is not a theme; the themes are {', '.join(names())}"
+        )
+
+
+def read_user_theme(theme_id: str) -> UserTheme:
+    """Return one custom theme as stored.
+
+    Raises:
+        ThemeError: Naming the id, when it is unknown or built-in.
+    """
+    _known(theme_id)
+    if theme_id not in USER_STYLES:
+        raise ThemeError(f"{theme_id!r} is a built-in theme, not a stored one")
+    return USER_STYLES[theme_id]
+
+
+def theme_palette(theme_id: str) -> dict[str, str]:
+    """Return the eight colours of any theme, built-in or custom.
+
+    Raises:
+        ThemeError: Naming the id, when it is no theme. (:func:`palette`
+            answers a stale id with the default; this one refuses it.)
+    """
+    _known(theme_id)
+    return palette(theme_id)
+
+
+def ensure_deletable(theme_id: str) -> None:
+    """Refuse an id that is unknown or a built-in theme, by name.
+
+    Raises:
+        ThemeError: Naming the id.
+    """
     if theme_id in PALETTES:
-        raise ValueError("bundled themes cannot be deleted")
-    (user_themes_dir() / f"{theme_id}.json").unlink(missing_ok=True)
+        raise ThemeError(
+            f"{theme_id!r} is a built-in theme and cannot be deleted"
+        )
+    _known(theme_id)
+
+
+def delete_user_theme(theme_id: str) -> None:
+    """Delete one custom theme from the shared catalogue.
+
+    Raises:
+        ThemeError: Naming the id, when it is unknown, or a built-in theme.
+    """
+    ensure_deletable(theme_id)
+    for path in _theme_files(user_themes_dir()):
+        if path.stem == theme_id:
+            path.unlink()
     reload_user_themes()
+
+
+def theme_css(theme_id: str, format_id: str | None = None) -> str:
+    """Return the document stylesheet of a theme.
+
+    The identity the theme carries (:func:`document_layout`), composed with
+    ``format_id`` when given, followed by the overrides of the theme's
+    typography and callouts blocks.
+
+    Raises:
+        ThemeError: Naming the theme, when it is no theme or carries no
+            document identity (a chrome-only palette).
+        AppearanceError: When the identity or the format is not published.
+    """
+    _known(theme_id)
+    layout = document_layout(theme_id)
+    if not layout:
+        raise ThemeError(
+            f"{theme_id!r} paints the application chrome only and has no "
+            "document identity"
+        )
+    css = identity_css(layout, format_id)
+    stored = USER_STYLES.get(theme_id)
+    return css + _theme_style.override_css(stored) if stored else css
+
 
 _TEMPLATE = """
 QWidget {{
