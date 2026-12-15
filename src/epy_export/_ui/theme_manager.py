@@ -6,11 +6,10 @@ import os
 from collections.abc import Callable
 from typing import Any, Protocol
 
-from PySide6.QtCore import QSettings, Qt
+from PySide6.QtCore import QSettings, QSize, Qt
 from PySide6.QtGui import QAction, QActionGroup, QColor, QIcon, QPixmap
 from PySide6.QtWidgets import (
     QColorDialog,
-    QComboBox,
     QDialog,
     QDialogButtonBox,
     QFormLayout,
@@ -28,6 +27,10 @@ from PySide6.QtWidgets import (
 
 from ..epy_suite_connect._contract._engine import appearances
 from . import _theme
+from .appearance_gallery import AppearanceGallery
+
+_EDITOR_THUMBNAIL = QSize(68, 88)
+_EDITOR_GALLERY_HEIGHT = 230
 
 __all__ = [
     "SettingsReader",
@@ -209,20 +212,23 @@ class ThemeEditorDialog(QDialog):
         if edit_id:
             self.name_edit.setText(_theme.display_name(edit_id))
         form.addRow(QLabel(_tr(language, "name")), self.name_edit)
-        self.layout_combo = QComboBox(self)
         styles = appearances()
-        self.layout_combo.addItems(styles)
         carried = _theme.document_layout(edit_id) if edit_id else ""
-        self.layout_combo.setCurrentText(
-            carried
+        self.layout_gallery = AppearanceGallery(
+            "identity",
+            language=language,
+            size=_EDITOR_THUMBNAIL,
+            current_id=carried
             or (
                 base_theme_id
                 if base_theme_id in styles
                 else _NEW_THEME_LAYOUT
-            )
+            ),
+            parent=self,
         )
+        self.layout_gallery.setMinimumHeight(_EDITOR_GALLERY_HEIGHT)
         form.addRow(
-            QLabel(_tr(language, "document_style")), self.layout_combo
+            QLabel(_tr(language, "document_style")), self.layout_gallery
         )
         self._buttons: dict[str, QPushButton] = {}
         for key in _COLOR_KEYS:
@@ -294,7 +300,7 @@ class ThemeEditorDialog(QDialog):
 
     def document_layout(self) -> str:
         """Return the chosen epy_docs layout."""
-        return self.layout_combo.currentText()
+        return self.layout_gallery.current_id()
 
 
 def _contrast(color: str) -> str:

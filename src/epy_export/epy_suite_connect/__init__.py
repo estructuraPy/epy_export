@@ -25,6 +25,11 @@ from typing import TYPE_CHECKING
 
 from epy_export._core import _provider_prefs as provider_prefs
 from epy_export._core._qt_print import application, release_view
+from epy_export._core._style._appearance import (
+    AppearanceError,
+    format_ids,
+    identity_ids,
+)
 from epy_export._core._workspace import (
     WorkspaceError,
     allocate_folder,
@@ -44,13 +49,17 @@ from epy_export.epy_suite_connect._contract._handoff import (
 )
 
 if TYPE_CHECKING:
+    from epy_export._ui._thumbnails import format_thumbnail, identity_thumbnail
     from epy_export._ui.app_header import AppHeader, install_header
+    from epy_export._ui.appearance_gallery import AppearanceGallery
     from epy_export._ui.theme_manager import ThemeController, initial_theme
     from epy_export._ui.workflow_guide import WorkflowGuide
 
 __all__ = [
     "CONTRACT_VERSION",
     "AppHeader",
+    "AppearanceError",
+    "AppearanceGallery",
     "Handoff",
     "HandoffError",
     "ThemeController",
@@ -61,8 +70,12 @@ __all__ = [
     "available",
     "command",
     "document_layout",
+    "format_ids",
+    "format_thumbnail",
     "get_suite_info",
     "handoff",
+    "identity_ids",
+    "identity_thumbnail",
     "initial_theme",
     "install_header",
     "open_app",
@@ -78,6 +91,9 @@ __all__ = [
 #: load Qt, because every library pins the system ICU before Qt loads.
 _QT_EXPORTS = {
     "AppHeader": "app_header",
+    "AppearanceGallery": "appearance_gallery",
+    "format_thumbnail": "_thumbnails",
+    "identity_thumbnail": "_thumbnails",
     "ThemeController": "theme_manager",
     "WorkflowGuide": "workflow_guide",
     "initial_theme": "theme_manager",

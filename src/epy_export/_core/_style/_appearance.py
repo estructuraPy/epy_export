@@ -1,0 +1,573 @@
+"""What an appearance thumbnail draws, read from the identity owner.
+
+Two independent axes decide how a document looks. The IDENTITY (style)
+is a layout: palette, fonts, heading treatment, decorations, table
+style. The PAGE FORMAT (composition) is a document profile layered over
+a layout: columns, panels, form blocks, margins. epy_docs owns both and
+publishes them through its door; this module reads them there, at call
+time, and reduces them to plain millimetre geometry that a painter can
+draw. It holds no list of identities, no list of formats and no palette:
+a thumbnail that disagreed with the document it stands for could only
+come from a copy, so there is none.
+
+Two small tables are the exception, declared in ``_config/_settings``
+and named as interim in their own audit notes: the localized display
+names (``appearance_labels``) and the sheet sizes (``paper_sizes``),
+because the door publishes neither yet.
+
+Standard library only: this module never imports Qt. The drawing lives
+in ``epy_export._ui._thumbnails``.
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Mapping
+from dataclasses import dataclass
+from functools import cache
+from pathlib import Path
+from typing import Any
+
+from epy_export._core._style import _door
+
+__all__ = [
+    "AXES",
+    "FORMAT",
+    "IDENTITY",
+    "AppearanceError",
+    "FormBlock",
+    "FormatLook",
+    "HeadingLook",
+    "IdentityLook",
+    "PanelShape",
+    "Shape",
+    "TableLook",
+    "format_ids",
+    "format_look",
+    "identity_ids",
+    "identity_look",
+    "label",
+    "page_size_mm",
+]
+
+SETTINGS = Path(__file__).resolve().parents[2] / "_config" / "_settings"
+IDENTITY = "identity"
+FORMAT = "format"
+AXES = (IDENTITY, FORMAT)
+LANGUAGES = ("es", "en")
+REPORT_BASE = "report"
+"""The ``base`` of a profile that is a page format of the report family."""
+NEUTRAL_LANGUAGE = "en"
+"""Language asked of the decorations; their text is drawn as bars."""
+HEADING_LEVELS = ("h1", "h2", "h3")
+FONT_ROLES = ("heading", "body", "table", "code")
+PANEL_KIND = "paragraph"
+
+RGB = tuple[int, int, int]
+Point = tuple[float, float]
+
+
+class AppearanceError(ValueError):
+    """An identity, a page format, a language or a declaration is unknown."""
+
+
+@dataclass(frozen=True)
+class Shape:
+    """One decoration shape in millimetres on the page, bottom first.
+
+    ``kind`` is ``line`` (an open stroke), ``poly`` (a closed shape),
+    ``circle`` (``points[0]`` is the centre) or ``text`` (``points[0]`` is
+    the anchor and ``fill`` the ink).
+    """
+
+    kind: str
+    points: tuple[Point, ...]
+    fill: RGB | None
+    stroke: RGB | None
+    stroke_pt: float
+    radius_mm: float
+    size_pt: float
+    width_mm: float
+
+
+@dataclass(frozen=True)
+class HeadingLook:
+    """How one heading level is set."""
+
+    level: str
+    rgb: RGB
+    size_pt: float
+    bold: bool
+    align: str
+    upper: bool
+    rule: str
+    rule_rgb: RGB
+    rule_pt: float
+
+
+@dataclass(frozen=True)
+class TableLook:
+    """How a table is ruled and filled."""
+
+    rules: str
+    head_style: str
+    stripe: bool
+    head_fill: RGB
+    head_ink: RGB
+    stripe_fill: RGB
+    rule_rgb: RGB
+    rule_outer_pt: float
+    rule_head_pt: float
+    rule_inner_pt: float
+
+
+@dataclass(frozen=True)
+class IdentityLook:
+    """Everything a miniature page of one identity shows."""
+
+    identity_id: str
+    page_mm: Point
+    margins_mm: tuple[float, float, float, float]
+    header_sep_mm: float
+    footer_sep_mm: float
+    page_rgb: RGB
+    ink_rgb: RGB
+    muted_rgb: RGB
+    accent_rgb: RGB
+    code_rgb: RGB
+    series: tuple[RGB, ...]
+    font_files: Mapping[str, Path]
+    body_pt: float
+    headings: tuple[HeadingLook, ...]
+    numbering: bool
+    number_rgb: RGB
+    table: TableLook
+    header_rule_pt: float
+    footer_rule_pt: float
+    rule_rgb: RGB
+    shapes: tuple[Shape, ...]
+
+
+@dataclass(frozen=True)
+class PanelShape:
+    """One comic panel: its place on the sheet grid and its tilted outline."""
+
+    row: int
+    x_mm: float
+    width_mm: float
+    outline: tuple[Point, ...]
+
+
+@dataclass(frozen=True)
+class FormBlock:
+    """One block of a form format: what it is and how much room it takes."""
+
+    kind: str
+    size_pt: float
+    align: str
+    space_before_mm: float
+    space_after_mm: float
+    pt: float
+    rows: int
+    label_width_mm: float
+    fractions: tuple[float, ...]
+    height_mm: float
+    width_mm: float
+
+
+@dataclass(frozen=True)
+class FormatLook:
+    """Everything a miniature page of one page format shows.
+
+    ``mode`` is ``columns`` (a plain flow of ``columns`` columns), ``flow``
+    (a magazine grid that changes by section), ``panels`` or ``form``.
+    """
+
+    format_id: str
+    mode: str
+    page_mm: Point
+    margins_mm: tuple[float, float, float, float]
+    columns: tuple[tuple[tuple[float, float], ...], ...]
+    column_rule_pt: tuple[float, ...]
+    opening_mm: float
+    side_caption: bool
+    panels: tuple[PanelShape, ...]
+    panel_rows: int
+    row_gap_mm: float
+    border_pt: float
+    shadow_mm: float
+    blocks: tuple[FormBlock, ...]
+
+
+def _read(stem: str) -> dict[str, Any]:
+    return json.loads(
+        (SETTINGS / f"{stem}.epyson").read_text(encoding="utf-8")
+    )
+
+
+def identity_ids() -> tuple[str, ...]:
+    """Return the identity ids epy_docs publishes, in its order."""
+    return tuple(_door.list_layout_ids())
+
+
+def format_ids() -> tuple[str, ...]:
+    """Return the page formats: the profiles on the report base."""
+    return tuple(
+        profile_id
+        for profile_id in _door.list_document_profile_ids()
+        if _door.load_document_profile(profile_id)["base"] == REPORT_BASE
+    )
+
+
+def _known(axis: str, item_id: str) -> None:
+    """Raise ``AppearanceError`` unless ``item_id`` is published."""
+    if axis not in AXES:
+        raise AppearanceError(f"unknown axis {axis!r}; axes are {list(AXES)}")
+    published = identity_ids() if axis == IDENTITY else format_ids()
+    if item_id not in published:
+        raise AppearanceError(
+            f"unknown {axis} {item_id!r}; epy_docs publishes {list(published)}"
+        )
+
+
+def label(axis: str, item_id: str, language: str) -> str:
+    """Return the localized display name of an identity or a page format.
+
+    Raises:
+        AppearanceError: Naming the axis, id or language that is unknown,
+            or the id that has no label.
+    """
+    _known(axis, item_id)
+    if language not in LANGUAGES:
+        raise AppearanceError(
+            f"unknown language {language!r}; languages are {list(LANGUAGES)}"
+        )
+    names = _read("appearance_labels")[axis]
+    if item_id not in names:
+        raise AppearanceError(
+            f"{axis} {item_id!r} has no entry in appearance_labels.epyson"
+        )
+    return str(names[item_id][language])
+
+
+def page_size_mm(style: Mapping[str, Any]) -> Point:
+    """Return the sheet ``(width, height)`` in millimetres of a style.
+
+    Raises:
+        AppearanceError: Naming the paper the sizes file does not know.
+    """
+    page = style["page"]
+    if "size_mm" in page:
+        size = page["size_mm"]
+        return (float(size["width_mm"]), float(size["height_mm"]))
+    sizes = _read("paper_sizes")
+    paper = page["paper"]
+    if paper not in sizes:
+        raise AppearanceError(
+            f"paper {paper!r} has no size in paper_sizes.epyson"
+        )
+    return (float(sizes[paper]["width_mm"]), float(sizes[paper]["height_mm"]))
+
+
+def _margins(style: Mapping[str, Any]) -> tuple[float, float, float, float]:
+    """Return ``(top, bottom, left, right)``; the inner margin is the left."""
+    m = style["page"]["margins_mm"]
+    return (
+        float(m["top"]),
+        float(m["bottom"]),
+        float(m["inner"]),
+        float(m["outer"]),
+    )
+
+
+def _shape(item: Any) -> Shape:
+    """Reduce one door primitive to a :class:`Shape`."""
+    classes = _door.door()
+    stroke = getattr(item, "stroke", None)
+    pen = None if stroke is None else tuple(stroke.rgb)
+    width = 0.0 if stroke is None else float(stroke.width_pt)
+    if isinstance(item, classes.Polyline):
+        return Shape(
+            "line", tuple(item.points), None, pen, width, 0.0, 0.0, 0.0
+        )
+    if isinstance(item, classes.Polygon):
+        return Shape(
+            "poly", tuple(item.points), item.fill, pen, width, 0.0, 0.0, 0.0
+        )
+    if isinstance(item, classes.Circle):
+        return Shape(
+            "circle",
+            (item.center,),
+            item.fill,
+            pen,
+            width,
+            float(item.radius_mm),
+            0.0,
+            0.0,
+        )
+    if isinstance(item, classes.Text):
+        return Shape(
+            "text",
+            (item.at,),
+            item.rgb,
+            None,
+            0.0,
+            0.0,
+            float(item.size_pt),
+            float(item.width_mm),
+        )
+    raise AppearanceError(
+        f"decoration primitive {type(item).__name__!r} is not drawable"
+    )
+
+
+def _shapes(layout: Mapping[str, Any], page_mm: Point) -> tuple[Shape, ...]:
+    """Resolve the page and chapter-opener decorations on the sheet."""
+    drawn: list[Shape] = []
+    for area in ("page", "chapter_opener"):
+        drawn.extend(
+            _shape(item)
+            for item in _door.resolve_decorations(
+                layout, area, page_mm, NEUTRAL_LANGUAGE, 0, None, {}
+            )
+        )
+    return tuple(drawn)
+
+
+def _heading(layout: Mapping[str, Any], level: str) -> HeadingLook:
+    spec = layout["headings"][level]
+    scale = layout["type_scale"][level]
+    return HeadingLook(
+        level,
+        _door.role_rgb(layout, spec["color"]),
+        float(scale["size_pt"]),
+        spec["weight"] == "bold",
+        str(spec["align"]),
+        scale["case"] == "upper",
+        str(spec["rule"]),
+        _door.role_rgb(layout, spec["rule_color"]),
+        float(spec["rule_pt"]),
+    )
+
+
+def _table(layout: Mapping[str, Any]) -> TableLook:
+    spec = layout["tables"]
+    pens = spec["rule_pt"]
+    role = _door.role_rgb
+    return TableLook(
+        str(spec["rules"]),
+        str(spec["head_style"]),
+        bool(spec["stripe"]),
+        role(layout, "table_head_fill"),
+        role(layout, "table_head_ink"),
+        role(layout, "table_stripe"),
+        role(layout, "table_rule"),
+        float(pens["outer"]),
+        float(pens["head"]),
+        float(pens["inner"]),
+    )
+
+
+@cache
+def identity_look(identity_id: str) -> IdentityLook:
+    """Return what the miniature page of ``identity_id`` draws.
+
+    Raises:
+        AppearanceError: If epy_docs does not publish the identity.
+    """
+    _known(IDENTITY, identity_id)
+    layout = _door.load_layout(identity_id)
+    fonts = _door.resolve_fonts(layout)
+    files = {
+        role: fonts.roles[role].faces[fonts.roles[role].weight]
+        for role in FONT_ROLES
+    }
+    role = _door.role_rgb
+    page_mm = page_size_mm(layout)
+    return IdentityLook(
+        identity_id,
+        page_mm,
+        _margins(layout),
+        float(layout["page"]["header_sep_mm"]),
+        float(layout["page"]["footer_sep_mm"]),
+        role(layout, "page"),
+        role(layout, "ink"),
+        role(layout, "ink_muted"),
+        role(layout, "accent"),
+        role(layout, "code_fill"),
+        tuple(tuple(c) for c in layout["palette"]["series"]),
+        files,
+        float(layout["type_scale"]["body"]["size_pt"]),
+        tuple(_heading(layout, level) for level in HEADING_LEVELS),
+        bool(layout["headings"]["numbering"]),
+        role(layout, layout["headings"]["number_color"]),
+        _table(layout),
+        float(layout["header_footer"]["header_rule_pt"]),
+        float(layout["header_footer"]["footer_rule_pt"]),
+        role(layout, layout["header_footer"]["rule_color"]),
+        _shapes(layout, page_mm),
+    )
+
+
+def _form_block(block: Mapping[str, Any]) -> FormBlock:
+    """Reduce one declared form block to the room it takes."""
+    kind = str(block["kind"])
+    size = after = before = pt = height = width = label_w = 0.0
+    align = "left"
+    rows = 0
+    fractions: tuple[float, ...] = ()
+    if kind == "line":
+        size, align = float(block["size_pt"]), str(block["align"])
+        before = float(block["space_before_mm"])
+        after = float(block["space_after_mm"])
+    elif kind == "rule":
+        pt, after = float(block["pt"]), float(block["space_after_mm"])
+    elif kind == "text":
+        size, after = float(block["size_pt"]), float(block["space_after_mm"])
+    elif kind == "fields":
+        rows, label_w = len(block["rows"]), float(block["label_width_mm"])
+        size, after = float(block["size_pt"]), float(block["space_after_mm"])
+    elif kind == "items":
+        size, after = float(block["size_pt"]), float(block["space_after_mm"])
+        fractions = tuple(float(c["width_fraction"]) for c in block["columns"])
+    elif kind == "totals":
+        size, after = float(block["size_pt"]), float(block["space_after_mm"])
+        rows = len(block["labels"])
+    elif kind == "signature":
+        size, before = float(block["size_pt"]), float(block["space_before_mm"])
+        height, width = float(block["height_mm"]), float(block["width_mm"])
+        rows = len(block["lines"])
+    elif kind != "body":
+        raise AppearanceError(f"form block kind {kind!r} is not drawable")
+    return FormBlock(
+        kind,
+        size,
+        align,
+        before,
+        after,
+        pt,
+        rows,
+        label_w,
+        fractions,
+        height,
+        width,
+    )
+
+
+def _empty(
+    format_id: str, mode: str, style: Mapping[str, Any]
+) -> dict[str, Any]:
+    """Return the fields every mode shares, the others at rest."""
+    return {
+        "format_id": format_id,
+        "mode": mode,
+        "page_mm": page_size_mm(style),
+        "margins_mm": _margins(style),
+        "columns": (),
+        "column_rule_pt": (),
+        "opening_mm": 0.0,
+        "side_caption": False,
+        "panels": (),
+        "panel_rows": 0,
+        "row_gap_mm": 0.0,
+        "border_pt": 0.0,
+        "shadow_mm": 0.0,
+        "blocks": (),
+    }
+
+
+def _text_size(style: Mapping[str, Any]) -> Point:
+    width, height = page_size_mm(style)
+    top, bottom, left, right = _margins(style)
+    return (width - left - right, height - top - bottom)
+
+
+def _flow(format_id: str, style: Mapping[str, Any]) -> FormatLook:
+    comp = style["composition"]
+    sections = comp["grid"]["sections"]
+    size = _text_size(style)
+    columns = tuple(
+        tuple(
+            (rect[0], rect[2]) for rect in _door.column_rects(style, i, size)
+        )
+        for i in range(len(sections))
+    )
+    fields = _empty(format_id, "flow", style)
+    fields.update(
+        columns=columns,
+        column_rule_pt=tuple(float(s["rule_pt"]) for s in sections),
+        opening_mm=float(comp["opening"]["reserve_mm"]),
+        side_caption=comp["caption"] == "side",
+    )
+    return FormatLook(**fields)
+
+
+def _panels(format_id: str, style: Mapping[str, Any]) -> FormatLook:
+    comp = style["composition"]
+    count = sum(len(row) for row in comp["rows"])
+    grid = _door.panel_grid(style, [PANEL_KIND] * count, _text_size(style)[0])
+    fields = _empty(format_id, "panels", style)
+    fields.update(
+        panels=tuple(
+            PanelShape(
+                p.cell.row,
+                float(p.x_mm),
+                float(p.width_mm),
+                tuple(p.look.outline),
+            )
+            for p in grid
+        ),
+        panel_rows=max(p.cell.row for p in grid) + 1,
+        row_gap_mm=float(comp["row_gap_mm"]),
+        border_pt=float(comp["border"]["pt"]),
+        shadow_mm=float(comp["border"]["shadow_mm"]),
+    )
+    return FormatLook(**fields)
+
+
+def _form(format_id: str, style: Mapping[str, Any]) -> FormatLook:
+    fields = _empty(format_id, "form", style)
+    fields["blocks"] = tuple(
+        _form_block(b) for b in style["composition"]["blocks"]
+    )
+    return FormatLook(**fields)
+
+
+def _columns(format_id: str, style: Mapping[str, Any]) -> FormatLook:
+    count = int(style["page"]["columns"])
+    if count != 1:
+        raise AppearanceError(
+            f"page format {format_id!r} declares {count} plain columns but "
+            "no gutter; only a composed format sets columns apart"
+        )
+    fields = _empty(format_id, "columns", style)
+    fields["columns"] = (((0.0, _text_size(style)[0]),),)
+    return FormatLook(**fields)
+
+
+_COMPOSED = {"flow": _flow, "panels": _panels, "form": _form}
+
+
+@cache
+def format_look(format_id: str) -> FormatLook:
+    """Return what the miniature page of ``format_id`` draws.
+
+    The composition is carried by whichever identity epy_docs lists first:
+    the grid, the panels and the form blocks do not depend on it.
+
+    Raises:
+        AppearanceError: If epy_docs does not publish the format, or
+            declares a composition the thumbnails cannot draw.
+    """
+    _known(FORMAT, format_id)
+    layout = _door.load_layout(identity_ids()[0])
+    style = _door.compose_style(layout, _door.load_document_profile(format_id))
+    if "composition" not in style:
+        return _columns(format_id, style)
+    mode = style["composition"]["mode"]
+    if mode not in _COMPOSED:
+        raise AppearanceError(
+            f"page format {format_id!r} has composition mode {mode!r}; "
+            f"drawable modes are {sorted(_COMPOSED)}"
+        )
+    return _COMPOSED[mode](format_id, style)

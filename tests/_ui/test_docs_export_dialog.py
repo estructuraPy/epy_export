@@ -106,7 +106,8 @@ def test_it_opens_with_no_engine_on_the_machine_and_says_what_is_missing(
 
     assert dialog.windowTitle()
     assert dialog.output_dir == tmp_path / "results"
-    assert dialog._combo_layout.count() == 0
+    assert dialog._gallery is None
+    assert dialog.layout_name == ""
     assert not dialog._lbl_status.isHidden()
     assert "layout identity" in dialog._lbl_status.text()
     assert not _ok_button(dialog).isEnabled()
@@ -116,14 +117,23 @@ def test_it_opens_with_no_engine_on_the_machine_and_says_what_is_missing(
     ] == list(DOCUMENT_TYPES)
 
 
-def test_the_layout_combo_carries_what_the_owner_publishes(
+def test_without_a_gallery_nothing_is_remembered_for_the_layout(
+    qt_app, scratch_settings, engine_hidden, tmp_path: Path
+) -> None:
+    from epy_export import ORGANIZATION
+
+    dialog = _dialog(tmp_path)
+    dialog.persist_settings()
+    stored = scratch_settings(ORGANIZATION, "epy_slides")
+    assert stored.contains("docs_layout") is False
+    assert stored.contains("docs_doctype") is True
+
+
+def test_the_layout_gallery_carries_what_the_owner_publishes(
     qt_app, scratch_settings, tmp_path: Path
 ) -> None:
     dialog = _dialog(tmp_path)
-    layouts = [
-        dialog._combo_layout.itemText(index)
-        for index in range(dialog._combo_layout.count())
-    ]
+    layouts = list(dialog._gallery.ids())
     kinds = [
         dialog._combo_doctype.itemText(index)
         for index in range(dialog._combo_doctype.count())
@@ -151,21 +161,21 @@ def test_each_application_remembers_in_its_own_scope(
     # last-used values, which is why the scope is passed in rather than
     # fixed. The window is the same; the memory is not.
     slides = _dialog(tmp_path, "epy_slides")
-    slides._combo_layout.setCurrentText("academic")
+    slides._gallery.set_current_id("technical")
     slides.persist_settings()
 
     papers = _dialog(tmp_path, "epy_papers")
-    assert papers.layout_name == "corporate"
+    assert papers.layout_name == appearances()[0]
 
     again = _dialog(tmp_path, "epy_slides")
-    assert again.layout_name == "academic"
+    assert again.layout_name == "technical"
 
 
 def test_the_choices_survive_the_window(
     qt_app, scratch_settings, tmp_path: Path
 ) -> None:
     dialog = _dialog(tmp_path)
-    dialog._combo_layout.setCurrentText("technical")
+    dialog._gallery.set_current_id("technical")
     dialog._combo_doctype.setCurrentText("notebook")
     dialog.persist_settings()
     assert _dialog(tmp_path).layout_name == "technical"
@@ -289,16 +299,22 @@ def test_the_worker_asks_for_exactly_what_was_chosen(
 
 
 @pytest.mark.parametrize(
-    ("key", "stale", "combo", "default"),
+    ("key", "stale", "current", "default"),
     [
-        ("LAYOUT_KEY", "gothic", "_combo_layout", "academic"),
-        ("DOCTYPE_KEY", "leaflet", "_combo_doctype", "report"),
+        (
+            "LAYOUT_KEY", "gothic",
+            lambda d: d._gallery.current_id(), "academic",
+        ),
+        (
+            "DOCTYPE_KEY", "leaflet",
+            lambda d: d._combo_doctype.currentText(), "report",
+        ),
     ],
 )
 def test_a_remembered_value_the_vocabulary_dropped_is_not_selected(
     key: str,
     stale: str,
-    combo: str,
+    current,
     default: str,
     qt_app,
     scratch_settings,
@@ -312,4 +328,4 @@ def test_a_remembered_value_the_vocabulary_dropped_is_not_selected(
     stored.sync()
     dialog = _dialog(tmp_path)
 
-    assert getattr(dialog, combo).currentText() == default
+    assert current(dialog) == default

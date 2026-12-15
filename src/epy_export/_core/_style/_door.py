@@ -10,7 +10,7 @@ and is told what it lost, by name.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from types import ModuleType
 from typing import Any
 
@@ -22,11 +22,17 @@ __all__ = [
     "decoration_error",
     "door",
     "layout_error",
+    "list_document_profile_ids",
     "list_layout_ids",
+    "load_document_profile",
     "load_layout",
+    "panel_grid",
     "plan_glyphs",
     "resolve_decorations",
     "resolve_fonts",
+    "role_rgb",
+    "compose_style",
+    "column_rects",
 ]
 
 DOOR = "epy_docs.epy_suite_connect"
@@ -93,3 +99,39 @@ def resolve_decorations(
 def plan_glyphs(text: str, fonts: Any, role: str) -> Any:
     """Split ``text`` into runs by what the role's font can draw."""
     return door().plan_glyphs(text, fonts, role)
+
+
+def role_rgb(layout: Mapping[str, Any], role: str) -> tuple[int, int, int]:
+    """Return the RGB triple of one palette colour role of ``layout``."""
+    return door().role_rgb(layout, role)
+
+
+def list_document_profile_ids() -> list[str]:
+    """Return the ids of the document profiles (page formats) published."""
+    return door().list_document_profile_ids()
+
+
+def load_document_profile(profile_id: str) -> Mapping[str, Any]:
+    """Load one validated, frozen document profile by id."""
+    return door().load_document_profile(profile_id)
+
+
+def compose_style(
+    layout: Mapping[str, Any], profile: Mapping[str, Any]
+) -> Mapping[str, Any]:
+    """Return the effective style: ``layout`` with ``profile`` applied."""
+    return door().compose_style(layout, profile)
+
+
+def panel_grid(
+    style: Mapping[str, Any], kinds: Sequence[str], text_width_mm: float
+) -> tuple[Any, ...]:
+    """Place one panel per entry of ``kinds`` across ``text_width_mm``."""
+    return door().panel_grid(style, kinds, text_width_mm)
+
+
+def column_rects(
+    style: Mapping[str, Any], index: int, text_size_mm: tuple[float, float]
+) -> tuple[tuple[float, float, float, float], ...]:
+    """Return the ``(x, y, w, h)`` of each column of flow section ``index``."""
+    return door().column_rects(style, index, text_size_mm)

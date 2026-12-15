@@ -1,0 +1,190 @@
+"""What the appearance thumbnails read from epy_docs, and its refusals."""
+
+from __future__ import annotations
+
+import dataclasses
+from types import MappingProxyType
+
+import pytest
+
+from epy_export._core._style import _appearance as ap
+from epy_export._core._style import _door
+
+IDENTITIES = (
+    "academic",
+    "classic",
+    "corporate",
+    "creative",
+    "handwritten",
+    "minimal",
+    "professional",
+    "scientific",
+    "technical",
+)
+FORMATS = ("comic", "letter", "magazine", "memo", "quotation", "report")
+
+
+def test_the_ids_are_the_ones_the_owner_publishes() -> None:
+    assert ap.identity_ids() == tuple(_door.list_layout_ids())
+    assert set(IDENTITIES) <= set(ap.identity_ids())
+    assert set(FORMATS) == set(ap.format_ids())
+
+
+def test_every_published_id_has_a_label_in_both_languages() -> None:
+    for axis, ids in (
+        (ap.IDENTITY, ap.identity_ids()),
+        (ap.FORMAT, ap.format_ids()),
+    ):
+        for item in ids:
+            assert ap.label(axis, item, "es")
+            assert ap.label(axis, item, "en")
+    assert ap.label(ap.IDENTITY, "academic", "es") == "Académico"
+    assert ap.label(ap.FORMAT, "comic", "es") == "Cómic"
+    assert ap.label(ap.FORMAT, "memo", "en") == "Memo"
+
+
+def test_label_refuses_unknowns_by_name(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    with pytest.raises(ap.AppearanceError, match="unknown axis 'x'"):
+        ap.label("x", "a", "es")
+    with pytest.raises(ap.AppearanceError, match="unknown identity 'nope'"):
+        ap.label(ap.IDENTITY, "nope", "es")
+    with pytest.raises(ap.AppearanceError, match="unknown language 'fr'"):
+        ap.label(ap.IDENTITY, "academic", "fr")
+    monkeypatch.setattr(ap, "_read", lambda stem: {ap.IDENTITY: {}})
+    with pytest.raises(
+        ap.AppearanceError, match="no entry in appearance_labels"
+    ):
+        ap.label(ap.IDENTITY, "academic", "es")
+
+
+def test_page_size_comes_from_the_style_or_the_paper_table() -> None:
+    sized = {"page": {"size_mm": {"width_mm": 100, "height_mm": 150}}}
+    assert ap.page_size_mm(sized) == (100.0, 150.0)
+    assert ap.page_size_mm({"page": {"paper": "letter"}}) == (215.9, 279.4)
+    assert ap.page_size_mm({"page": {"paper": "a4"}}) == (210.0, 297.0)
+    with pytest.raises(ap.AppearanceError, match="paper 'tabloid'"):
+        ap.page_size_mm({"page": {"paper": "tabloid"}})
+
+
+@pytest.mark.parametrize("identity", IDENTITIES)
+def test_an_identity_look_carries_its_real_structure(identity: str) -> None:
+    look = ap.identity_look(identity)
+    assert look.identity_id == identity
+    assert look.page_mm == (215.9, 279.4)
+    assert [h.level for h in look.headings] == ["h1", "h2", "h3"]
+    assert set(look.font_files) == {"heading", "body", "table", "code"}
+    assert all(path.is_file() for path in look.font_files.values())
+    assert len(look.series) >= 6
+
+
+def test_identities_differ_in_what_the_page_shows() -> None:
+    looks = {i: ap.identity_look(i) for i in IDENTITIES}
+    assert len({look.page_rgb for look in looks.values()}) > 1
+    assert len({look.headings[0].rule for look in looks.values()}) >= 3
+    assert len({look.table.rules for look in looks.values()}) >= 2
+    assert looks["classic"].shapes and not looks["academic"].shapes
+    assert len(looks["handwritten"].shapes) > 100
+    kinds = {s.kind for look in looks.values() for s in look.shapes}
+    assert kinds == {"line", "poly", "circle", "text"}
+
+
+def test_unknown_identity_and_format_are_refused_by_name() -> None:
+    with pytest.raises(ap.AppearanceError, match="unknown identity 'nope'"):
+        ap.identity_look("nope")
+    with pytest.raises(ap.AppearanceError, match="unknown format 'nope'"):
+        ap.format_look("nope")
+
+
+def test_the_formats_declare_their_composition() -> None:
+    modes = {f: ap.format_look(f).mode for f in FORMATS}
+    assert modes == {
+        "comic": "panels",
+        "letter": "form",
+        "magazine": "flow",
+        "memo": "form",
+        "quotation": "form",
+        "report": "columns",
+    }
+    comic = ap.format_look("comic")
+    assert len(comic.panels) == 12 and comic.panel_rows == 6
+    assert comic.border_pt > 0 and comic.shadow_mm > 0
+    magazine = ap.format_look("magazine")
+    assert [len(c) for c in magazine.columns] == [2, 3, 2]
+    assert magazine.opening_mm == 112.0 and magazine.side_caption
+    letter = ap.format_look("letter")
+    assert [b.kind for b in letter.blocks].count("body") == 1
+    quotation = ap.format_look("quotation")
+    kinds = {b.kind for b in quotation.blocks}
+    assert {
+        "text",
+        "rule",
+        "fields",
+        "items",
+        "totals",
+        "body",
+        "signature",
+    } <= kinds
+    items = next(b for b in quotation.blocks if b.kind == "items")
+    assert abs(sum(items.fractions) - 1.0) < 0.2 and len(items.fractions) == 5
+    report = ap.format_look("report")
+    assert len(report.columns) == 1 and len(report.columns[0]) == 1
+    assert 0 < report.columns[0][0][1] < report.page_mm[0]
+
+
+def test_a_form_block_of_an_unknown_kind_is_refused() -> None:
+    with pytest.raises(ap.AppearanceError, match="form block kind 'hologram'"):
+        ap._form_block({"kind": "hologram"})
+
+
+def test_a_primitive_that_is_not_drawable_is_refused() -> None:
+    with pytest.raises(ap.AppearanceError, match="'object' is not drawable"):
+        ap._shape(object())
+
+
+def _with_style(monkeypatch: pytest.MonkeyPatch, **changes: object) -> None:
+    real = _door.compose_style
+
+    def compose(layout, profile):  # noqa: ANN001, ANN202
+        style = dict(real(layout, profile))
+        style.update(changes)
+        return MappingProxyType(style)
+
+    ap.format_look.cache_clear()
+    monkeypatch.setattr(_door, "compose_style", compose)
+
+
+def test_plain_columns_without_a_gutter_are_refused(monkeypatch) -> None:
+    _with_style(
+        monkeypatch,
+        page=MappingProxyType(
+            {
+                "columns": 2,
+                "paper": "letter",
+                "margins_mm": MappingProxyType(
+                    {"top": 1, "bottom": 1, "inner": 1, "outer": 1}
+                ),
+            }
+        ),
+    )
+    try:
+        with pytest.raises(ap.AppearanceError, match="2 plain columns"):
+            ap.format_look("report")
+    finally:
+        ap.format_look.cache_clear()
+
+
+def test_an_unknown_composition_mode_is_refused(monkeypatch) -> None:
+    _with_style(monkeypatch, composition={"mode": "origami"})
+    try:
+        with pytest.raises(ap.AppearanceError, match="mode 'origami'"):
+            ap.format_look("comic")
+    finally:
+        ap.format_look.cache_clear()
+
+
+def test_the_look_is_immutable() -> None:
+    look = ap.identity_look("academic")
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        look.identity_id = "x"  # type: ignore[misc]

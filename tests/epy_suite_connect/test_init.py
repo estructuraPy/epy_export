@@ -61,3 +61,15 @@ def test_an_unknown_attribute_still_raises() -> None:
 
     with pytest.raises(AttributeError):
         _ = door.not_a_public_name
+
+
+def test_the_appearance_names_resolve_to_their_modules() -> None:
+    from epy_export import epy_suite_connect as door
+    from epy_export._ui import _thumbnails, appearance_gallery
+
+    assert door.AppearanceGallery is appearance_gallery.AppearanceGallery
+    assert door.identity_thumbnail is _thumbnails.identity_thumbnail
+    assert door.format_thumbnail is _thumbnails.format_thumbnail
+    assert door.identity_ids()[0] == "academic"
+    assert "comic" in door.format_ids()
+    assert issubclass(door.AppearanceError, ValueError)

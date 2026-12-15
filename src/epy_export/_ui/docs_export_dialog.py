@@ -8,7 +8,9 @@ The layouts are asked of the identity owner, ePy Docs, through
 :func:`epy_export.appearances`: there is no copy of the list here. When
 ePy Docs cannot be reached the window still opens, so the export entry
 stays reachable, but it offers no layout, says what is missing and keeps
-the OK button disabled; it never offers a guessed list. The document
+the OK button disabled; it never offers a guessed list. The layout is
+chosen from a grid of miniature pages (:class:`AppearanceGallery`), never
+from a text-only combo box. The document
 kinds come from :data:`epy_export.DOCUMENT_TYPES`.
 
 This module imports Qt at module level, so whatever imports it must
@@ -45,6 +47,7 @@ from ..epy_suite_connect._contract._engine import (
     DOCUMENT_TYPES,
     appearances,
 )
+from .appearance_gallery import AppearanceGallery
 
 __all__ = ["DocsExportDialog", "RenderWorker"]
 
@@ -143,6 +146,7 @@ class DocsExportDialog(QDialog):
         translate: Callable[[str], str] | None = None,
         translate_widget: Callable[[QWidget], None] | None = None,
         title: str = "Export via epy_docs",
+        language: str = "es",
         parent: QWidget | None = None,
     ) -> None:
         """Build the widgets and restore what was chosen last time.
@@ -156,6 +160,7 @@ class DocsExportDialog(QDialog):
             translate_widget: The application's widget-tree translator,
                 for the labels built above.
             title: The window title.
+            language: ``es`` or ``en``, for the names under the thumbnails.
             parent: Optional Qt parent.
         """
         super().__init__(parent)
@@ -166,19 +171,20 @@ class DocsExportDialog(QDialog):
         self._source_path = source_path
         self._settings = QSettings(ORGANIZATION, app_name)
 
+        self._gallery: AppearanceGallery | None
         try:
             layouts = list(appearances())
+            saved_layout = str(self._settings.value(LAYOUT_KEY, ""))
+            self._gallery = AppearanceGallery(
+                "identity",
+                language=language,
+                current_id=saved_layout if saved_layout in layouts else None,
+            )
             missing = ""
         except BackendUnavailableError as unavailable:
-            layouts = []
+            self._gallery = None
             missing = str(unavailable)
         doc_types = list(DOCUMENT_TYPES)
-
-        self._combo_layout = QComboBox()
-        self._combo_layout.addItems(layouts)
-        saved_layout = str(self._settings.value(LAYOUT_KEY, "corporate"))
-        if saved_layout in layouts:
-            self._combo_layout.setCurrentText(saved_layout)
 
         self._combo_doctype = QComboBox()
         self._combo_doctype.addItems(doc_types)
@@ -208,7 +214,8 @@ class DocsExportDialog(QDialog):
         checks_row.addStretch()
 
         form = QFormLayout()
-        form.addRow("Layout:", self._combo_layout)
+        if self._gallery is not None:
+            form.addRow("Layout:", self._gallery)
         form.addRow("Document type:", self._combo_doctype)
         form.addRow("Output directory:", outdir_row)
         form.addRow("Output formats:", checks_row)
@@ -247,7 +254,7 @@ class DocsExportDialog(QDialog):
     @property
     def layout_name(self) -> str:
         """Selected layout name."""
-        return self._combo_layout.currentText()
+        return "" if self._gallery is None else self._gallery.current_id()
 
     @property
     def document_type(self) -> str:
@@ -276,6 +283,7 @@ class DocsExportDialog(QDialog):
 
     def persist_settings(self) -> None:
         """Remember the three choices for next time."""
-        self._settings.setValue(LAYOUT_KEY, self.layout_name)
+        if self._gallery is not None:
+            self._settings.setValue(LAYOUT_KEY, self.layout_name)
         self._settings.setValue(DOCTYPE_KEY, self.document_type)
         self._settings.setValue(OUTDIR_KEY, str(self.output_dir))
