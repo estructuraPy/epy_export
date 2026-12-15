@@ -17,6 +17,9 @@
     "technical": {"es": "Técnico", "en": "Technical"}
   },
   "format": {
+    "book": {"es": "Libro", "en": "Book"},
+    "notebook": {"es": "Cuaderno", "en": "Notebook"},
+    "paper": {"es": "Artículo", "en": "Paper"},
     "comic": {"es": "Cómic", "en": "Comic"},
     "letter": {"es": "Carta", "en": "Letter"},
     "magazine": {"es": "Revista", "en": "Magazine"},

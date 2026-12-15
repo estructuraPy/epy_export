@@ -80,6 +80,7 @@ PARAGRAPH_LINES = 4
 MIN_PITCH = 2.6
 MIN_BAR = 1.2
 MIN_PEN = 0.6
+CONTENTS_ROWS = 4
 
 # Neutral palette of the format thumbnails: the format is drawn without
 # an identity so that composition, not colour, is what is compared.
@@ -518,13 +519,49 @@ def _draw_margins(sheet: _Sheet) -> None:
     )
 
 
+def _title_block(sheet: _Sheet, y: float) -> float:
+    """A paper opens with a title block that spans the columns."""
+    sheet.bar(sheet.text_left, y, sheet.text_width * 0.8, 3.2, ACCENT)
+    sheet.bar(sheet.text_left, y + 5.0, sheet.text_width * 0.5, 2.0, MUTED)
+    return y + 10.0
+
+
+def _contents(sheet: _Sheet, y: float) -> float:
+    """A format with a table of contents shows its entries and page bars."""
+    for index in range(CONTENTS_ROWS):
+        width = sheet.text_width * (0.55 - 0.08 * (index % 2))
+        sheet.bar(sheet.text_left, y, width, 1.6, MUTED)
+        sheet.bar(sheet.text_left + sheet.text_width - 4.0, y, 4.0, 1.6, MUTED)
+        y += 3.4
+    return y + 2.0
+
+
+def _spine(sheet: _Sheet) -> None:
+    """A two-sided format is bound along its inner edge."""
+    sheet.painter.setPen(QPen(INK, 2.0))
+    sheet.painter.drawLine(
+        QPointF(sheet.x(0.0), sheet.y(0.0)),
+        QPointF(sheet.x(0.0), sheet.y(sheet.page_mm[1])),
+    )
+
+
 def _columns_body(sheet: _Sheet, look: FormatLook) -> None:
     pitch = MIN_PITCH + 0.4
     y = sheet.text_top
-    sheet.bar(sheet.text_left, y, sheet.text_width * 0.6, 3.2, ACCENT)
-    y += 4.5
+    if look.cover_variant == "title_block":
+        y = _title_block(sheet, y)
+    else:
+        sheet.bar(sheet.text_left, y, sheet.text_width * 0.6, 3.2, ACCENT)
+        y += 4.5
+    if look.contents:
+        y = _contents(sheet, y)
+    if look.two_sided:
+        _spine(sheet)
+    top = y
     for left, width in look.columns[0]:
-        y = sheet.paragraph(sheet.text_left + left, y, width, 5, pitch, MUTED)
+        y = sheet.paragraph(
+            sheet.text_left + left, top, width, 5, pitch, MUTED
+        )
         sheet.painter.setPen(QPen(PAGE_EDGE, 1.0))
         sheet.painter.setBrush(FAINT)
         sheet.painter.drawRect(

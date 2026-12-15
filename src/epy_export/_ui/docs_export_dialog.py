@@ -11,7 +11,7 @@ stays reachable, but it offers no layout, says what is missing and keeps
 the OK button disabled; it never offers a guessed list. The layout is
 chosen from a grid of miniature pages (:class:`AppearanceGallery`), never
 from a text-only combo box. The document
-kinds come from :data:`epy_export.DOCUMENT_TYPES`.
+kinds are the page formats the writer publishes (a second gallery).
 
 This module imports Qt at module level, so whatever imports it must
 have called :func:`epy_export.pin_system_icu` first. Every application
@@ -28,7 +28,6 @@ from typing import Any
 from PySide6.QtCore import QSettings, QThread, Signal
 from PySide6.QtWidgets import (
     QCheckBox,
-    QComboBox,
     QDialog,
     QDialogButtonBox,
     QFileDialog,
@@ -43,10 +42,8 @@ from PySide6.QtWidgets import (
 
 from .._core._backends import BackendUnavailableError
 from .._core._identity import ORGANIZATION
-from ..epy_suite_connect._contract._engine import (
-    DOCUMENT_TYPES,
-    appearances,
-)
+from .._core._style._appearance import format_ids
+from ..epy_suite_connect._contract._engine import appearances
 from .appearance_gallery import AppearanceGallery
 
 __all__ = ["DocsExportDialog", "RenderWorker"]
@@ -180,17 +177,19 @@ class DocsExportDialog(QDialog):
                 language=language,
                 current_id=saved_layout if saved_layout in layouts else None,
             )
+            saved_doctype = str(self._settings.value(DOCTYPE_KEY, "report"))
+            self._doc_gallery = AppearanceGallery(
+                "format",
+                language=language,
+                current_id=(
+                    saved_doctype if saved_doctype in format_ids() else None
+                ),
+            )
             missing = ""
         except BackendUnavailableError as unavailable:
             self._gallery = None
+            self._doc_gallery = None
             missing = str(unavailable)
-        doc_types = list(DOCUMENT_TYPES)
-
-        self._combo_doctype = QComboBox()
-        self._combo_doctype.addItems(doc_types)
-        saved_doctype = str(self._settings.value(DOCTYPE_KEY, "report"))
-        if saved_doctype in doc_types:
-            self._combo_doctype.setCurrentText(saved_doctype)
 
         default_outdir = str(source_path.parent / "results")
         saved_outdir = str(self._settings.value(OUTDIR_KEY, default_outdir))
@@ -216,7 +215,8 @@ class DocsExportDialog(QDialog):
         form = QFormLayout()
         if self._gallery is not None:
             form.addRow("Layout:", self._gallery)
-        form.addRow("Document type:", self._combo_doctype)
+        if self._doc_gallery is not None:
+            form.addRow("Document type:", self._doc_gallery)
         form.addRow("Output directory:", outdir_row)
         form.addRow("Output formats:", checks_row)
 
@@ -259,7 +259,9 @@ class DocsExportDialog(QDialog):
     @property
     def document_type(self) -> str:
         """Selected document kind."""
-        return self._combo_doctype.currentText()
+        return (
+            "" if self._doc_gallery is None else self._doc_gallery.current_id()
+        )
 
     @property
     def output_dir(self) -> Path:

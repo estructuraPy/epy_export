@@ -18,6 +18,7 @@ import pytest
 
 from epy_export import DOCUMENT_TYPES, appearances
 from epy_export._core._runtime import pin_system_icu
+from epy_export._core._style._appearance import format_ids
 
 # Qt does not import at all in a conda environment until ICU is pinned,
 # which is what that function is for. Before any PySide6 import here.
@@ -111,10 +112,8 @@ def test_it_opens_with_no_engine_on_the_machine_and_says_what_is_missing(
     assert not dialog._lbl_status.isHidden()
     assert "layout identity" in dialog._lbl_status.text()
     assert not _ok_button(dialog).isEnabled()
-    assert [
-        dialog._combo_doctype.itemText(i)
-        for i in range(dialog._combo_doctype.count())
-    ] == list(DOCUMENT_TYPES)
+    assert dialog._doc_gallery is None
+    assert dialog.document_type == ""
 
 
 def test_without_a_gallery_nothing_is_remembered_for_the_layout(
@@ -134,13 +133,12 @@ def test_the_layout_gallery_carries_what_the_owner_publishes(
 ) -> None:
     dialog = _dialog(tmp_path)
     layouts = list(dialog._gallery.ids())
-    kinds = [
-        dialog._combo_doctype.itemText(index)
-        for index in range(dialog._combo_doctype.count())
-    ]
+    kinds = list(dialog._doc_gallery.ids())
 
     assert layouts == list(appearances())
-    assert kinds == list(DOCUMENT_TYPES)
+    assert kinds == list(format_ids())
+    assert set(kinds) == set(DOCUMENT_TYPES)
+    assert dialog.document_type == "report"
     assert dialog._lbl_status.isHidden()
     assert _ok_button(dialog).isEnabled()
 
@@ -176,7 +174,7 @@ def test_the_choices_survive_the_window(
 ) -> None:
     dialog = _dialog(tmp_path)
     dialog._gallery.set_current_id("technical")
-    dialog._combo_doctype.setCurrentText("notebook")
+    dialog._doc_gallery.set_current_id("notebook")
     dialog.persist_settings()
     assert _dialog(tmp_path).layout_name == "technical"
     assert _dialog(tmp_path).document_type == "notebook"
@@ -307,7 +305,7 @@ def test_the_worker_asks_for_exactly_what_was_chosen(
         ),
         (
             "DOCTYPE_KEY", "leaflet",
-            lambda d: d._combo_doctype.currentText(), "report",
+            lambda d: d._doc_gallery.current_id(), format_ids()[0],
         ),
     ],
 )

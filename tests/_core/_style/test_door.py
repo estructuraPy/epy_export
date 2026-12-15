@@ -87,3 +87,12 @@ def test_a_decoration_the_layout_does_not_declare_is_refused_by_the_door() -> (
         _door.resolve_decorations(
             layout, "fitted", (5.0, 5.0), "es", 0, "no_such_shape", {}
         )
+
+
+def test_the_document_types_are_the_ones_the_writer_publishes() -> None:
+    import epy_docs
+
+    assert _door.document_types() == tuple(epy_docs.available_document_types())
+    assert {"report", "paper", "book", "notebook"} <= set(
+        _door.document_types()
+    )
