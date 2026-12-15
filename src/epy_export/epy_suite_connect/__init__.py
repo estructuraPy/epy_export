@@ -30,6 +30,7 @@ from epy_export._core._style._appearance import (
     format_ids,
     identity_ids,
 )
+from epy_export._core._style._identity_css import StyleError, identity_css
 from epy_export._core._workspace import (
     WorkspaceError,
     allocate_folder,
@@ -62,6 +63,7 @@ __all__ = [
     "AppearanceGallery",
     "Handoff",
     "HandoffError",
+    "StyleError",
     "ThemeController",
     "WorkflowGuide",
     "WorkspaceError",
@@ -74,6 +76,7 @@ __all__ = [
     "format_thumbnail",
     "get_suite_info",
     "handoff",
+    "identity_css",
     "identity_ids",
     "identity_thumbnail",
     "initial_theme",

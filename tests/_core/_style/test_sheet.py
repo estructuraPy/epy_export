@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -251,37 +252,28 @@ def test_a_font_that_is_not_the_resolved_one_is_refused(
         _compile(layout, fonts["corporate"])
 
 
-@pytest.mark.parametrize(
-    ("layout_id", "drop"),
-    [
-        ("handwritten", ["fonts.missing_glyphs"]),
-        ("corporate", None),
-    ],
-)
-def test_a_companion_the_layout_and_the_fonts_disagree_about_is_refused(
-    layout_id: str,
-    drop: list[str] | None,
-    layouts: Mapping[str, Mapping[str, Any]],
-    fonts: Mapping[str, Any],
+def test_a_companion_the_layout_declares_but_the_fonts_lack_is_refused(
+    layouts: Mapping[str, Mapping[str, Any]], fonts: Mapping[str, Any]
 ) -> None:
-    layout = layouts[layout_id]
-    if drop:
-        layout = edited(layout, drop=drop)
-        resolved = fonts[layout_id]
-    else:
-        layout = edited(
-            layout,
-            {
-                "fonts.missing_glyphs": {
-                    "asset_id": "font_roboto_condensed",
-                    "policy": "substitute_and_report",
-                }
-            },
-        )
-        resolved = fonts[layout_id]
+    # Every published layout now declares ``fonts.missing_glyphs``, so the
+    # disagreement is built on the fonts side: the same fonts, no companion.
+    resolved = SimpleNamespace(
+        layout_id=fonts["corporate"].layout_id,
+        roles=fonts["corporate"].roles,
+        companion=None,
+    )
 
     with pytest.raises(door().LayoutError, match="companion font"):
-        _compile(layout, resolved)
+        _compile(layouts["corporate"], resolved)
+
+
+def test_a_companion_the_fonts_carry_but_the_layout_drops_is_refused(
+    layouts: Mapping[str, Mapping[str, Any]], fonts: Mapping[str, Any]
+) -> None:
+    layout = edited(layouts["handwritten"], drop=["fonts.missing_glyphs"])
+
+    with pytest.raises(door().LayoutError, match="companion font"):
+        _compile(layout, fonts["handwritten"])
 
 
 def test_an_unsupported_missing_glyph_policy_is_refused(
@@ -324,11 +316,17 @@ LATER = (
     "palette.rule",
     "palette.ink_muted",
 )
-OPTIONAL = ("fonts.table.figures",)
+OPTIONAL = ("fonts.table.figures", "callouts.keep_whole")
+DECLARED_KINDS = "callouts.colors."
+"""A callout kind exists because the layout declares it; dropping one drops
+the rules of that kind and is not an error."""
 
 
 def _required(path: str) -> bool:
-    return path not in OPTIONAL and not path.startswith(LATER)
+    return (
+        path not in OPTIONAL
+        and not path.startswith((*LATER, DECLARED_KINDS))
+    )
 
 
 @pytest.mark.parametrize("layout_id", ["corporate", "handwritten"])
@@ -385,6 +383,17 @@ SWAP = {
     "headings.*.color": {"ink": "ink_muted"},
     "headings.*.rule_color": {"accent": "rule", "rule": "accent"},
     "decorations.chapter_opener.title_color": {"none": "accent"},
+    "tables.rules": {
+        "booktabs": "grid",
+        "horizontal": "grid",
+        "grid": "horizontal",
+    },
+    "tables.head_style": {"fill": "rule", "rule": "fill"},
+    "tables.head_weight": {"regular": "bold", "bold": "regular"},
+    "tables.ruling.pens.*.color": {"ink": "ink_muted", "table_rule": "ink"},
+    "callouts.style": {"box": "bar", "bar": "box", "label": "box"},
+    "callouts.title_weight": {"regular": "bold", "bold": "regular"},
+    "callouts.title_case": {"none": "upper", "upper": "none"},
     "headings.number_color": {
         "h1": "h2",
         "h2": "h1",
@@ -417,6 +426,10 @@ def _mutate(path: str, value: Any) -> Any:
         if path == "palette.series":
             return [[255 - c for c in value[0]], *value[1:]]
         return [255 - c for c in value]
+    if path.startswith("callouts.colors."):
+        return [255 - c for c in value]
+    if value == "none" and path.startswith("tables.ruling.pens."):
+        return {"color": "ink", "pt": 1.0, "second_pt": 0.0}
     if isinstance(value, (int, float)):
         return value + 1
     pattern = _pattern(path)
@@ -441,6 +454,8 @@ def _activation(path: str) -> dict[str, Any]:
         return {f"headings.{parts[1]}.run_in": False}
     if path == "headings.number_color":
         return {"headings.numbering": True}
+    if path in {"callouts.bar_pt", "callouts.fill_alpha"}:
+        return {"callouts.style": "bar"}
     return {}
 
 
@@ -455,6 +470,8 @@ def test_changing_a_consumed_key_changes_the_output(
     for path in sorted(consumed_paths(layout)):
         if _pattern(path) in REFUSED:
             continue
+        if path.startswith("tables.rule_pt.") and "ruling" in layout["tables"]:
+            continue  # a declared ruling names every pen and replaces these
         base = edited(layout, _activation(path))
         if path == "fonts.table.figures":
             changed = edited(base, drop=[path])

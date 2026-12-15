@@ -55,10 +55,17 @@ def test_the_rhythm_ratios_come_from_the_data_file() -> None:
     )
 
     assert dict(_registry.rhythm()) == {
-        "paragraph_space_ratio": data["paragraph_space_ratio"],
-        "paragraph_indent_em": data["paragraph_indent_em"],
-        "heading_gap_em": data["heading_gap_em"],
+        key: value
+        for key, value in data.items()
+        if key.endswith(("_ratio", "_em"))
     }
+    assert {
+        "paragraph_space_ratio",
+        "paragraph_indent_em",
+        "heading_gap_em",
+        "callout_pad_y_em",
+        "drop_cap_line_em",
+    } <= set(_registry.rhythm())
     assert _registry.rhythm()["paragraph_space_ratio"] == 0.5
 
 

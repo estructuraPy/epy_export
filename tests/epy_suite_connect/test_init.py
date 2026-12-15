@@ -73,3 +73,12 @@ def test_the_appearance_names_resolve_to_their_modules() -> None:
     assert door.identity_ids()[0] == "academic"
     assert "comic" in door.format_ids()
     assert issubclass(door.AppearanceError, ValueError)
+
+
+def test_the_stylesheet_compiler_is_public() -> None:
+    from epy_export import epy_suite_connect as door
+    from epy_export._core._style import _identity_css
+
+    assert door.identity_css is _identity_css.identity_css
+    assert door.StyleError is _identity_css.StyleError
+    assert issubclass(door.StyleError, ValueError)
