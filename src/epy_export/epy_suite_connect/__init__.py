@@ -24,6 +24,17 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from epy_export._core import _provider_prefs as provider_prefs
+from epy_export._core._files._templates import (
+    delete_template,
+    list_templates,
+    load_template,
+    save_template,
+)
+from epy_export._core._files._versions import content as kepy_content
+from epy_export._core._files._versions import diff as kepy_diff
+from epy_export._core._files._versions import restore as kepy_restore
+from epy_export._core._files._versions import version_diff as kepy_version_diff
+from epy_export._core._files._versions import versions as kepy_versions
 from epy_export._core._qt_print import application, release_view
 from epy_export._core._style._appearance import (
     AppearanceError,
@@ -41,8 +52,13 @@ from epy_export._core._workspace import (
     write_markdown,
 )
 from epy_export._ui._theme import (
+    chrome_theme_tiles,
     document_layout,
+    is_user_theme,
+    theme_display_name,
+    theme_tile,
     use_namespace,
+    user_theme_ids,
     user_theme_tiles,
 )
 from epy_export.epy_suite_connect._contract._handoff import (
@@ -67,6 +83,8 @@ if TYPE_CHECKING:
         ThemeController,
         ThemeEditorDialog,
         initial_theme,
+        theme_swatch,
+        theme_thumbnail,
     )
     from epy_export._ui.workflow_guide import WorkflowGuide
 
@@ -87,8 +105,10 @@ __all__ = [
     "appearance_label",
     "application",
     "available",
+    "chrome_theme_tiles",
     "command",
     "custom_thumbnail",
+    "delete_template",
     "document_layout",
     "format_ids",
     "format_thumbnail",
@@ -99,12 +119,26 @@ __all__ = [
     "identity_thumbnail",
     "initial_theme",
     "install_header",
+    "is_user_theme",
+    "kepy_content",
+    "kepy_diff",
+    "kepy_restore",
+    "kepy_version_diff",
+    "kepy_versions",
+    "list_templates",
+    "load_template",
     "open_app",
     "provider_prefs",
     "release_view",
     "root_for",
+    "save_template",
     "set_root",
+    "theme_display_name",
+    "theme_swatch",
+    "theme_thumbnail",
+    "theme_tile",
     "use_namespace",
+    "user_theme_ids",
     "user_theme_tiles",
     "write_markdown",
 ]
@@ -121,6 +155,8 @@ _QT_EXPORTS = {
     "ThemeEditorDialog": "theme_manager",
     "WorkflowGuide": "workflow_guide",
     "initial_theme": "theme_manager",
+    "theme_swatch": "theme_manager",
+    "theme_thumbnail": "theme_manager",
     "install_header": "app_header",
 }
 

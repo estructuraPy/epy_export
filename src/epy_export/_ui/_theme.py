@@ -25,7 +25,7 @@ from pathlib import Path
 from typing import Any
 
 from epy_export._core._style._appearance import CustomTile
-from epy_export._core._style._door import list_layout_ids
+from epy_export._core._style._door import layout_display_name, list_layout_ids
 
 __all__ = [
     "DEFAULT_THEME",
@@ -42,6 +42,9 @@ __all__ = [
     "reload_user_themes",
     "save_user_theme",
     "user_theme_ids",
+    "chrome_theme_tiles",
+    "theme_display_name",
+    "theme_tile",
     "user_theme_tiles",
     "user_themes_dir",
     "namespace",
@@ -346,23 +349,49 @@ def user_theme_ids() -> set[str]:
     return set(USER_THEMES)
 
 
-def user_theme_tiles() -> tuple[CustomTile, ...]:
-    """Return one gallery tile per custom theme, in catalogue order.
+def theme_tile(name: str) -> CustomTile:
+    """Return the gallery tile of any theme: custom, bundled or chrome-only.
 
-    A tile is the epy_docs identity the theme carries, with the theme's
-    primary, accent and surface colours as chips, so a user-made theme
-    sits in the same gallery as the published identities.
+    The tile is the epy_docs identity the theme carries with the theme's
+    primary, accent and surface colours as chips; a chrome-only palette
+    carries no identity (``""``) and is drawn from its chips alone.
+
+    Raises:
+        ValueError: When ``name`` is no theme (see :func:`document_layout`).
     """
-    return tuple(
-        CustomTile(
-            name,
-            display_name(name),
-            document_layout(name),
-            tuple(USER_THEMES[name][key] for key in TILE_CHIPS),
-        )
-        for name in USER_THEMES
-        if name not in PALETTES
+    colors = palette(name)
+    return CustomTile(
+        name,
+        display_name(name),
+        document_layout(name),
+        tuple(colors[key] for key in TILE_CHIPS),
     )
+
+
+def user_theme_tiles() -> tuple[CustomTile, ...]:
+    """Return one gallery tile per custom theme, in catalogue order."""
+    return tuple(
+        theme_tile(name) for name in USER_THEMES if name not in PALETTES
+    )
+
+
+def chrome_theme_tiles() -> tuple[CustomTile, ...]:
+    """Return a tile per bundled palette that carries no epy_docs identity."""
+    return tuple(
+        theme_tile(name) for name in PALETTES if not document_layout(name)
+    )
+
+
+def theme_display_name(name: str, language: str = "es") -> str:
+    """Return the visible name of a theme in ``language``.
+
+    A custom theme keeps the name its author gave it. A bundled theme
+    named after a published identity takes epy_docs' localized name; any
+    other bundled theme is its title-cased id.
+    """
+    if name not in USER_THEMES and name in list_layout_ids():
+        return layout_display_name(name, language)
+    return display_name(name)
 
 
 def save_user_theme(

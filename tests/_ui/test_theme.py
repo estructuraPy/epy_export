@@ -335,3 +335,24 @@ def test_a_custom_theme_becomes_a_gallery_tile(tmp_path, monkeypatch) -> None:
     assert tile.identity_id == "academic"
     assert tile.chips == tuple(colors[k] for k in _theme.TILE_CHIPS)
     _theme.delete_user_theme(theme_id)
+
+
+def test_every_kind_of_theme_has_a_tile_and_a_localized_name(
+    tmp_path, monkeypatch
+) -> None:
+    monkeypatch.setenv("EPY_SUITE_THEMES_DIR", str(tmp_path))
+    _theme.reload_user_themes()
+    mine = _theme.save_user_theme("Mi tema", dict(_theme.palette("craft")))
+
+    chrome = _theme.chrome_theme_tiles()
+    stock = _theme.theme_tile("corporate")
+
+    assert {t.tile_id for t in chrome} == {"craft", "craft_dark"}
+    assert all(t.identity_id == "" for t in chrome)
+    assert stock.identity_id == "corporate"
+    assert _theme.theme_tile(mine).identity_id == "corporate"
+    assert _theme.theme_display_name(mine) == "Mi tema"
+    assert _theme.theme_display_name("corporate", "en") == "Corporate"
+    assert _theme.theme_display_name("corporate", "es") == "Corporativo"
+    assert _theme.theme_display_name("craft") == "Craft"
+    _theme.delete_user_theme(mine)
