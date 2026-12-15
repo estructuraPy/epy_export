@@ -157,3 +157,44 @@ def test_a_custom_tile_needs_the_identity_axis_and_a_free_id() -> None:
         AppearanceGallery("format", custom=[_tile()])
     with pytest.raises(ap.AppearanceError, match="published identity"):
         AppearanceGallery("identity", custom=[_tile("academic")])
+
+
+def test_ids_filters_the_catalogue_and_keeps_catalogue_order() -> None:
+    catalogue = ap.format_ids()
+    asked = (catalogue[2], catalogue[0])
+    gallery = AppearanceGallery("format", ids=asked)
+
+    assert gallery.ids() == (catalogue[0], catalogue[2])
+    assert gallery.current_id() == catalogue[0]
+
+
+def test_ids_none_shows_the_whole_catalogue() -> None:
+    assert AppearanceGallery("format", ids=None).ids() == ap.format_ids()
+
+
+def test_ids_may_select_a_shown_current_id_and_keep_custom_tiles() -> None:
+    catalogue = ap.identity_ids()
+    gallery = AppearanceGallery(
+        "identity",
+        ids=[catalogue[1]],
+        custom=[_tile()],
+        current_id=catalogue[1],
+    )
+
+    assert gallery.ids() == (catalogue[1], "my_theme")
+    assert gallery.current_id() == catalogue[1]
+    assert AppearanceGallery(
+        "identity", ids=[catalogue[1]], custom=[_tile()], current_id="my_theme"
+    ).current_id() == "my_theme"
+
+
+def test_ids_refuses_empty_unknown_and_hidden_current() -> None:
+    catalogue = ap.format_ids()
+    with pytest.raises(ap.AppearanceError, match="ids is empty"):
+        AppearanceGallery("format", ids=[])
+    with pytest.raises(ap.AppearanceError, match="'nope'"):
+        AppearanceGallery("format", ids=[catalogue[0], "nope"])
+    with pytest.raises(ap.AppearanceError, match=repr(catalogue[1])):
+        AppearanceGallery(
+            "format", ids=[catalogue[0]], current_id=catalogue[1]
+        )

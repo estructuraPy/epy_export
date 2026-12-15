@@ -69,6 +69,7 @@ class AppearanceGallery(QListWidget):
         current_id: str | None = None,
         labels: Mapping[str, str] | None = None,
         custom: Sequence[CustomTile] = (),
+        ids: Sequence[str] | None = None,
         parent: QWidget | None = None,
     ) -> None:
         """Build the grid for ``axis`` and select ``current_id`` if given.
@@ -83,12 +84,18 @@ class AppearanceGallery(QListWidget):
                 ``report`` page means its own standard page says so here.
             custom: User-made identities (``axis="identity"`` only), shown
                 after the published ones; their ids are emitted as is.
+            ids: The published ids to show, shown in catalogue order
+                whatever the order given; ``None`` shows them all. A book
+                app passes the formats it can apply. Custom tiles are not
+                filtered by it.
             parent: Optional Qt parent.
 
         Raises:
-            AppearanceError: On an unknown axis, language or id, a label
-                for an id the gallery does not show, or a custom tile on
-                the format axis or under a published id.
+            AppearanceError: On an unknown axis, language or id, an empty
+                ``ids``, an id of ``ids`` outside the catalogue, a
+                ``current_id`` outside ``ids``, a label for an id the
+                gallery does not show, or a custom tile on the format
+                axis or under a published id.
         """
         super().__init__(parent)
         if axis not in AXES:
@@ -105,7 +112,8 @@ class AppearanceGallery(QListWidget):
         self.setWordWrap(True)
         self.setUniformItemSizes(True)
         self.setSelectionMode(QListWidget.SelectionMode.SingleSelection)
-        published = _IDS[axis]()
+        catalogue = _IDS[axis]()
+        published = self._filtered(axis, catalogue, ids, current_id, custom)
         tiles = {tile.tile_id: tile for tile in custom}
         if custom and axis != "identity":
             raise AppearanceError(
@@ -140,6 +148,34 @@ class AppearanceGallery(QListWidget):
             self.set_current_id(current_id)
         self.currentItemChanged.connect(self._emit_chosen)
         self.itemActivated.connect(self._emit_activated)
+
+    @staticmethod
+    def _filtered(
+        axis: str,
+        catalogue: tuple[str, ...],
+        ids: Sequence[str] | None,
+        current_id: str | None,
+        custom: Sequence[CustomTile],
+    ) -> tuple[str, ...]:
+        if ids is None:
+            return catalogue
+        if not ids:
+            raise AppearanceError(
+                f"ids is empty; name the {axis} ids to show or pass None"
+            )
+        unknown = [item for item in ids if item not in catalogue]
+        if unknown:
+            raise AppearanceError(
+                f"ids names {unknown[0]!r}, which is not a {axis} of the "
+                f"catalogue {list(catalogue)}"
+            )
+        shown = tuple(item for item in catalogue if item in ids)
+        known = {tile.tile_id for tile in custom}
+        if current_id is not None and current_id not in {*shown, *known}:
+            raise AppearanceError(
+                f"current_id {current_id!r} is outside ids {list(shown)}"
+            )
+        return shown
 
     def _add(self, item_id: str, text: str, icon: QIcon) -> None:
         item = QListWidgetItem(text)
