@@ -562,8 +562,8 @@ def test_a_character_no_font_has_is_refused_naming_it(
     layout = _with(layouts, "cover", {**TEXT, "text": "{title}"})
     fonts = resolve_style_fonts(layout)
 
-    with pytest.raises(door().MissingGlyphError, match="U\\+2713"):
-        _draw(layout, fonts, "cover", fields={**FIELDS, "title": "ok ✓"})
+    with pytest.raises(door().MissingGlyphError, match="U\\+4E2D"):
+        _draw(layout, fonts, "cover", fields={**FIELDS, "title": "ok \u4e2d"})
 
 
 # --- every decoration key changes the drawing --------------------------------
