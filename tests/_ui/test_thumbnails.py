@@ -192,3 +192,16 @@ def test_a_custom_thumbnail_is_its_identity_plus_the_theme_chips() -> None:
     )
     assert bare.toImage() == base.toImage()
     assert th.custom_thumbnail(tile).size() == th.IDENTITY_THUMBNAIL
+
+
+def test_a_chrome_only_palette_is_drawn_from_its_chips_alone() -> None:
+    chips = ("#0B6F88", "#14A3C7", "#FFFFFF")
+    tile = ap.CustomTile("craft", "Craft", "", chips)
+
+    image = th.custom_thumbnail(tile, SIZE).toImage()
+
+    assert image.size() == SIZE
+    assert image.pixelColor(SIZE.width() // 2, 2).name() == "#0b6f88"
+    assert image.pixelColor(SIZE.width() - 3, SIZE.height() // 2).name() == (
+        "#ffffff"
+    )

@@ -84,6 +84,9 @@ MIN_BAR = 1.2
 MIN_PEN = 0.6
 CONTENTS_ROWS = 4
 CHIP_DIVISOR = 9
+CHROME_BAND = 0.12
+CHROME_INSET = 0.1
+CHROME_BAR = 0.5
 
 # Neutral palette of the format thumbnails: the format is drawn without
 # an identity so that composition, not colour, is what is compared.
@@ -496,6 +499,32 @@ def identity_thumbnail(
     return draw_identity(_look.identity_look(identity), size)
 
 
+def _chrome_page(tile: CustomTile, size: QSize) -> QPixmap:
+    """Draw the miniature of a palette that carries no identity."""
+    primary, accent, surface = (QColor(c) for c in tile.chips)
+    pixmap = _blank(size)
+    painter = _painter(pixmap)
+    try:
+        painter.fillRect(QRectF(0, 0, size.width(), size.height()), surface)
+        band = size.height() * CHROME_BAND
+        painter.fillRect(QRectF(0, 0, size.width(), band), primary)
+        painter.fillRect(
+            QRectF(
+                size.width() * CHROME_INSET,
+                band * 2,
+                size.width() * CHROME_BAR,
+                band,
+            ),
+            accent,
+        )
+        painter.setPen(QPen(PAGE_EDGE, 1.0))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawRect(QRectF(0, 0, size.width() - 1, size.height() - 1))
+    finally:
+        painter.end()
+    return pixmap
+
+
 def custom_thumbnail(
     tile: CustomTile, size: QSize = IDENTITY_THUMBNAIL
 ) -> QPixmap:
@@ -504,7 +533,11 @@ def custom_thumbnail(
     Raises:
         AppearanceError: If epy_docs does not publish the carried identity.
     """
-    pixmap = identity_thumbnail(tile.identity_id, size)
+    pixmap = (
+        _chrome_page(tile, size)
+        if not tile.identity_id
+        else identity_thumbnail(tile.identity_id, size)
+    )
     painter = _painter(pixmap)
     try:
         edge = max(4, size.width() // CHIP_DIVISOR)

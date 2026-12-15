@@ -80,7 +80,8 @@ class CustomTile:
     Attributes:
         tile_id: The id the gallery emits; never one epy_docs publishes.
         label: The text under the miniature.
-        identity_id: The published identity the miniature is drawn from.
+        identity_id: The published identity the miniature is drawn from, or
+            ``""`` for a chrome-only palette, drawn from its chips alone.
         chips: ``#RRGGBB`` colours of the theme, drawn along the foot.
     """
 

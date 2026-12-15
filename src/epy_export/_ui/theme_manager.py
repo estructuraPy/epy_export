@@ -38,6 +38,8 @@ __all__ = [
     "ThemeEditorDialog",
     "ThemeGalleryDialog",
     "initial_theme",
+    "theme_swatch",
+    "theme_thumbnail",
 ]
 
 _LABELS = {
@@ -448,7 +450,7 @@ class ThemeController:
         new.triggered.connect(self.create)
         self.menu.addAction(new)
         edit = QAction(_tr(self.language, "edit"), self.menu)
-        edit.triggered.connect(self.edit)
+        edit.triggered.connect(lambda _checked=False: self.edit())
         self.menu.addAction(edit)
         delete = QAction(_tr(self.language, "delete"), self.menu)
         delete.triggered.connect(self.delete)
@@ -528,9 +530,22 @@ class ThemeController:
         self.populate()
         self.apply(theme_id)
 
-    def edit(self) -> None:
-        """Edit a custom theme, or clone a bundled one."""
-        current = self.current()
+    def edit(self, theme_id: str | None = None) -> None:
+        """Edit a custom theme, or clone a bundled one.
+
+        Args:
+            theme_id: The theme to edit; the one in force when omitted.
+
+        Raises:
+            ValueError: Naming the theme, when it is not one of the
+                catalogue's themes.
+        """
+        current = self.current() if theme_id is None else theme_id
+        if current not in _theme.names():
+            raise ValueError(
+                f"{current!r} is not a theme; the themes are "
+                f"{', '.join(_theme.names())}."
+            )
         custom = _theme.is_user_theme(current)
         dialog = ThemeEditorDialog(
             self._parent,
@@ -605,3 +620,22 @@ class ThemeController:
         if self.menu is not None:
             self.menu.setTitle(_tr(language, "menu"))
         self.populate()
+
+
+def theme_thumbnail(name: str, size: QSize | None = None) -> QPixmap:
+    """Return the miniature of any theme: custom, bundled or chrome-only.
+
+    Args:
+        name: A theme id, as ``names()`` lists them.
+        size: The pixmap size; the identity thumbnail size when omitted.
+
+    Raises:
+        ValueError: When ``name`` is no theme.
+    """
+    from epy_export._ui._thumbnails import (  # noqa: PLC0415
+        IDENTITY_THUMBNAIL,
+        custom_thumbnail,
+    )
+
+    tile = _theme.theme_tile(name)
+    return custom_thumbnail(tile, size or IDENTITY_THUMBNAIL)

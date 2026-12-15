@@ -97,3 +97,26 @@ def test_the_label_the_custom_tiles_and_the_editor_are_public() -> None:
     assert door.user_theme_tiles is _theme.user_theme_tiles
     assert door.custom_thumbnail is _thumbnails.custom_thumbnail
     assert door.ThemeEditorDialog is theme_manager.ThemeEditorDialog
+
+
+def test_the_theme_helpers_templates_and_versions_are_public() -> None:
+    from epy_export import epy_suite_connect as door
+    from epy_export._core._files import _templates, _versions
+    from epy_export._ui import _theme, theme_manager
+
+    assert door.theme_display_name is _theme.theme_display_name
+    assert door.is_user_theme is _theme.is_user_theme
+    assert door.user_theme_ids is _theme.user_theme_ids
+    assert door.theme_tile is _theme.theme_tile
+    assert door.chrome_theme_tiles is _theme.chrome_theme_tiles
+    assert door.theme_thumbnail is theme_manager.theme_thumbnail
+    assert door.theme_swatch is theme_manager.theme_swatch
+    assert door.list_templates is _templates.list_templates
+    assert door.load_template is _templates.load_template
+    assert door.save_template is _templates.save_template
+    assert door.delete_template is _templates.delete_template
+    assert door.kepy_versions is _versions.versions
+    assert door.kepy_content is _versions.content
+    assert door.kepy_diff is _versions.diff
+    assert door.kepy_restore is _versions.restore
+    assert door.kepy_version_diff is _versions.version_diff

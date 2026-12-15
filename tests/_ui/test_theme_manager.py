@@ -635,3 +635,67 @@ def test_set_language_retranslates_an_attached_menu(
         assert set(controller.actions) == set(_theme.names())
     finally:
         menu.deleteLater()
+
+
+def test_edit_targets_the_theme_it_is_given_not_the_one_in_force(
+    editor: type[_Editor],
+) -> None:
+    mine = _theme.save_user_theme("Mine", dict(_theme.palette("craft")))
+    editor.current_id = mine
+    controller = theme_manager.ThemeController(
+        _App(),
+        _Settings(),  # type: ignore[arg-type]
+        on_apply=[].append,
+    )
+
+    controller.edit(mine)
+
+    assert editor.opened_with["edit_id"] == mine
+    assert editor.opened_with["base_theme_id"] is None
+
+
+def test_edit_refuses_a_name_that_is_no_theme(editor: type[_Editor]) -> None:
+    controller = theme_manager.ThemeController(
+        _App(), _Settings()  # type: ignore[arg-type]
+    )
+
+    with pytest.raises(ValueError, match="'nope' is not a theme"):
+        controller.edit("nope")
+
+
+def test_the_edit_menu_entry_edits_the_theme_in_force(
+    editor: type[_Editor], qt_app: object
+) -> None:
+    from PySide6.QtWidgets import QMenu
+
+    controller = theme_manager.ThemeController(
+        _App(),
+        _Settings(),  # type: ignore[arg-type]
+        on_apply=[].append,
+    )
+    controller.attach(QMenu())
+    wanted = theme_manager._tr("es", "edit")
+    entry = next(a for a in controller.menu.actions() if a.text() == wanted)
+
+    entry.trigger()
+
+    assert editor.opened_with["base_theme_id"] == _theme.DEFAULT_THEME
+
+
+def test_a_theme_thumbnail_exists_for_every_kind_of_theme(
+    qt_app: object,
+) -> None:
+    from PySide6.QtCore import QSize
+
+    mine = _theme.save_user_theme("Mine", dict(_theme.palette("craft")))
+    for name in (mine, "corporate", "craft"):
+        pixmap = theme_manager.theme_thumbnail(name, QSize(68, 88))
+        assert pixmap.size() == QSize(68, 88)
+    assert theme_manager.theme_thumbnail("craft").size().width() > 0
+    assert (
+        theme_manager.theme_thumbnail("craft").toImage()
+        != theme_manager.theme_thumbnail("craft_dark").toImage()
+    )
+    with pytest.raises(ValueError, match="neither a theme"):
+        theme_manager.theme_thumbnail("nope")
+    assert not theme_manager.theme_swatch("craft").isNull()
