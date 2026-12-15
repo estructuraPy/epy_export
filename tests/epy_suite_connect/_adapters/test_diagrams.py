@@ -1,0 +1,46 @@
+"""The diagram owner binding refuses by name what the owner lacks."""
+
+from __future__ import annotations
+
+import sys
+from types import ModuleType
+
+import pytest
+
+from epy_export._core._markdown._diagrams import DiagramError
+from epy_export.epy_suite_connect._adapters import _diagrams as binding
+
+
+def _owner(names: tuple[str, ...]) -> ModuleType:
+    module = ModuleType(binding.OWNER_MODULE)
+    for name in names:
+        setattr(module, name, lambda *args: None)
+    return module
+
+
+def test_the_owner_module_is_returned_when_every_name_is_published(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    module = _owner(binding.REQUIRED_NAMES)
+    monkeypatch.setitem(sys.modules, binding.OWNER_MODULE, module)
+
+    assert binding.diagram_owner() is module
+
+
+def test_missing_names_are_refused_by_name(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    module = _owner(binding.REQUIRED_NAMES[:3])
+    monkeypatch.setitem(sys.modules, binding.OWNER_MODULE, module)
+
+    with pytest.raises(DiagramError, match="diagram_validate.*diagram_html"):
+        binding.diagram_owner()
+
+
+def test_an_unreachable_owner_is_refused_by_module_name(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setitem(sys.modules, binding.OWNER_MODULE, None)
+
+    with pytest.raises(DiagramError, match="epy_docs.epy_suite_connect"):
+        binding.diagram_owner()

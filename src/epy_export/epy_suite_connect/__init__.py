@@ -36,6 +36,18 @@ from epy_export._core._files._versions import diff as kepy_diff
 from epy_export._core._files._versions import restore as kepy_restore
 from epy_export._core._files._versions import version_diff as kepy_version_diff
 from epy_export._core._files._versions import versions as kepy_versions
+from epy_export._core._markdown._diagrams import (
+    DiagramBlock,
+    DiagramError,
+    DiagramOwner,
+)
+from epy_export._core._markdown._diagrams import (
+    expand_blocks as expand_diagram_blocks,
+)
+from epy_export._core._markdown._diagrams import fence as diagram_fence
+from epy_export._core._markdown._diagrams import (
+    find_blocks as find_diagram_blocks,
+)
 from epy_export._core._qt_print import application, release_view
 from epy_export._core._runtime import _winreg_assoc as file_association
 from epy_export._core._runtime._winreg_assoc import (
@@ -66,6 +78,7 @@ from epy_export._ui._theme import (
     user_theme_ids,
     user_theme_tiles,
 )
+from epy_export.epy_suite_connect._adapters._diagrams import diagram_owner
 from epy_export.epy_suite_connect._contract._handoff import (
     CONTRACT_VERSION,
     Handoff,
@@ -84,6 +97,7 @@ if TYPE_CHECKING:
     )
     from epy_export._ui.app_header import AppHeader, install_header
     from epy_export._ui.appearance_gallery import AppearanceGallery
+    from epy_export._ui.diagram_insert import DiagramInsertDialog
     from epy_export._ui.schematic import (
         SCHEMATIC_ROLES,
         SchematicError,
@@ -106,6 +120,10 @@ __all__ = [
     "AppearanceError",
     "AppearanceGallery",
     "CustomTile",
+    "DiagramBlock",
+    "DiagramError",
+    "DiagramInsertDialog",
+    "DiagramOwner",
     "FileAssociation",
     "Handoff",
     "HandoffError",
@@ -125,9 +143,13 @@ __all__ = [
     "command",
     "custom_thumbnail",
     "delete_template",
+    "diagram_fence",
+    "diagram_owner",
     "document_layout",
+    "expand_diagram_blocks",
     "file_association",
     "format_ids",
+    "find_diagram_blocks",
     "format_thumbnail",
     "get_suite_info",
     "handoff",
@@ -166,6 +188,7 @@ __all__ = [
 _QT_EXPORTS = {
     "AppHeader": "app_header",
     "AppearanceGallery": "appearance_gallery",
+    "DiagramInsertDialog": "diagram_insert",
     "custom_thumbnail": "_thumbnails",
     "format_thumbnail": "_thumbnails",
     "identity_thumbnail": "_thumbnails",
