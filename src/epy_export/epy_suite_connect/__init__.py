@@ -84,6 +84,12 @@ if TYPE_CHECKING:
     )
     from epy_export._ui.app_header import AppHeader, install_header
     from epy_export._ui.appearance_gallery import AppearanceGallery
+    from epy_export._ui.schematic import (
+        SCHEMATIC_ROLES,
+        SchematicError,
+        SchematicRegion,
+        schematic_preview,
+    )
     from epy_export._ui.theme_manager import (
         ThemeController,
         ThemeEditorDialog,
@@ -95,6 +101,7 @@ if TYPE_CHECKING:
 
 __all__ = [
     "CONTRACT_VERSION",
+    "SCHEMATIC_ROLES",
     "AppHeader",
     "AppearanceError",
     "AppearanceGallery",
@@ -102,6 +109,8 @@ __all__ = [
     "FileAssociation",
     "Handoff",
     "HandoffError",
+    "SchematicError",
+    "SchematicRegion",
     "StyleError",
     "ThemeController",
     "ThemeEditorDialog",
@@ -140,6 +149,7 @@ __all__ = [
     "release_view",
     "root_for",
     "save_template",
+    "schematic_preview",
     "set_root",
     "theme_display_name",
     "theme_swatch",
@@ -166,6 +176,10 @@ _QT_EXPORTS = {
     "theme_swatch": "theme_manager",
     "theme_thumbnail": "theme_manager",
     "install_header": "app_header",
+    "SCHEMATIC_ROLES": "schematic",
+    "SchematicError": "schematic",
+    "SchematicRegion": "schematic",
+    "schematic_preview": "schematic",
 }
 
 

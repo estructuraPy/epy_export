@@ -130,3 +130,16 @@ def test_the_bibtex_and_file_association_names_are_public() -> None:
     assert door.bibtex is _bib
     assert door.file_association is _winreg_assoc
     assert door.FileAssociation is _winreg_assoc.Association
+
+
+def test_the_schematic_names_resolve_to_their_module() -> None:
+    from epy_export import epy_suite_connect as door
+    from epy_export._ui import schematic
+
+    for name in (
+        "SCHEMATIC_ROLES",
+        "SchematicError",
+        "SchematicRegion",
+        "schematic_preview",
+    ):
+        assert getattr(door, name) is getattr(schematic, name)
