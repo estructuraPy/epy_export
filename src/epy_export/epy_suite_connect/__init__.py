@@ -24,6 +24,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from epy_export._core import _provider_prefs as provider_prefs
+from epy_export._core._files import _bib as bibtex
 from epy_export._core._files._templates import (
     delete_template,
     list_templates,
@@ -36,6 +37,10 @@ from epy_export._core._files._versions import restore as kepy_restore
 from epy_export._core._files._versions import version_diff as kepy_version_diff
 from epy_export._core._files._versions import versions as kepy_versions
 from epy_export._core._qt_print import application, release_view
+from epy_export._core._runtime import _winreg_assoc as file_association
+from epy_export._core._runtime._winreg_assoc import (
+    Association as FileAssociation,
+)
 from epy_export._core._style._appearance import (
     AppearanceError,
     CustomTile,
@@ -94,6 +99,7 @@ __all__ = [
     "AppearanceError",
     "AppearanceGallery",
     "CustomTile",
+    "FileAssociation",
     "Handoff",
     "HandoffError",
     "StyleError",
@@ -105,11 +111,13 @@ __all__ = [
     "appearance_label",
     "application",
     "available",
+    "bibtex",
     "chrome_theme_tiles",
     "command",
     "custom_thumbnail",
     "delete_template",
     "document_layout",
+    "file_association",
     "format_ids",
     "format_thumbnail",
     "get_suite_info",

@@ -120,3 +120,13 @@ def test_the_theme_helpers_templates_and_versions_are_public() -> None:
     assert door.kepy_diff is _versions.diff
     assert door.kepy_restore is _versions.restore
     assert door.kepy_version_diff is _versions.version_diff
+
+
+def test_the_bibtex_and_file_association_names_are_public() -> None:
+    from epy_export import epy_suite_connect as door
+    from epy_export._core._files import _bib
+    from epy_export._core._runtime import _winreg_assoc
+
+    assert door.bibtex is _bib
+    assert door.file_association is _winreg_assoc
+    assert door.FileAssociation is _winreg_assoc.Association
