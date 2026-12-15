@@ -1,0 +1,156 @@
+"""The insert-diagram dialog: kinds, samples, validation, preview, block."""
+
+from __future__ import annotations
+
+import pytest
+
+from epy_export._core._runtime import pin_system_icu
+
+pin_system_icu()
+
+from PySide6.QtWidgets import QApplication, QTextBrowser  # noqa: E402
+
+from epy_export._core._markdown._diagrams import DiagramError  # noqa: E402
+from epy_export._ui import diagram_insert as di  # noqa: E402
+
+
+class Owner:
+    def diagram_kinds(self) -> tuple[str, ...]:
+        return ("flowchart", "timeline")
+
+    def diagram_kind_name(self, kind: str, language: str) -> str:
+        names = {"flowchart": ("Flowchart", "Diagrama de flujo")}
+        return names.get(kind, (kind, kind))[language == "es"]
+
+    def diagram_sample(self, kind: str, language: str) -> str:
+        return f"{kind} sample"
+
+    def diagram_validate(self, kind: str, source: str) -> None:
+        if "bad" in source:
+            raise DiagramError("token 'bad' is not allowed")
+
+    def diagram_html(
+        self, kind: str, source: str, identity_id: str, language: str
+    ) -> str:
+        return f"<p>{kind}|{identity_id}|{language}|{source}</p>"
+
+
+class EmptyOwner(Owner):
+    def diagram_kinds(self) -> tuple[str, ...]:
+        return ()
+
+
+@pytest.fixture(scope="module", autouse=True)
+def qt_app():
+    return QApplication.instance() or QApplication([])
+
+
+def _dialog(**options) -> di.DiagramInsertDialog:
+    options.setdefault("view_factory", QTextBrowser)
+    return di.DiagramInsertDialog(
+        Owner(), language="es", identity_id="academic", **options
+    )
+
+
+def test_the_picker_lists_the_owners_kinds_in_the_language() -> None:
+    dialog = _dialog()
+    names = [dialog._kinds.itemText(i) for i in range(2)]
+
+    assert names == ["Diagrama de flujo", "timeline"]
+    assert dialog.kind() == "flowchart"
+    assert dialog.windowTitle() == "Insertar diagrama"
+    english = di.DiagramInsertDialog(
+        Owner(), language="en", identity_id="x", view_factory=QTextBrowser
+    )
+    assert english._kinds.itemText(0) == "Flowchart"
+    assert english.windowTitle() == "Insert diagram"
+
+
+def test_the_editor_starts_from_the_sample_and_previews_it() -> None:
+    dialog = _dialog()
+
+    assert dialog.source() == "flowchart sample"
+    assert "flowchart|academic|es|flowchart sample" in (
+        dialog._view.toPlainText()
+    )
+    assert dialog.can_insert()
+    assert dialog.status() == "El diagrama es válido."
+
+
+def test_a_starting_kind_is_selected() -> None:
+    dialog = _dialog(kind="timeline")
+
+    assert dialog.kind() == "timeline"
+    assert dialog.source() == "timeline sample"
+
+
+def test_switching_kind_replaces_a_sample_but_keeps_typed_text() -> None:
+    dialog = _dialog()
+    dialog._kinds.setCurrentIndex(1)
+    assert dialog.source() == "timeline sample"
+
+    dialog.set_source("my own text")
+    dialog._kinds.setCurrentIndex(0)
+    assert dialog.source() == "my own text"
+
+    dialog.set_source("")
+    dialog._kinds.setCurrentIndex(1)
+    assert dialog.source() == "timeline sample"
+
+
+def test_a_bad_source_blocks_insertion_and_keeps_the_last_preview() -> None:
+    dialog = _dialog()
+    good = dialog._view.toPlainText()
+
+    dialog.set_source("bad")
+
+    assert not dialog.can_insert()
+    assert dialog.status() == "token 'bad' is not allowed"
+    assert dialog._view.toPlainText() == good
+    with pytest.raises(DiagramError, match="not allowed"):
+        dialog.markdown()
+    seen: list[str] = []
+    dialog.inserted.connect(seen.append)
+    dialog.accept()
+    assert seen == []
+    assert dialog.result() == 0
+
+
+def test_accepting_emits_the_fenced_block() -> None:
+    dialog = _dialog()
+    dialog.set_source("a --> b")
+    seen: list[str] = []
+    dialog.inserted.connect(seen.append)
+
+    assert dialog.markdown() == "```flowchart\na --> b\n```\n"
+    dialog.accept()
+
+    assert seen == ["```flowchart\na --> b\n```\n"]
+    assert dialog.result() == 1
+
+
+def test_unknown_language_kind_and_an_empty_owner_are_refused() -> None:
+    with pytest.raises(DiagramError, match="'fr'"):
+        di.DiagramInsertDialog(
+            Owner(), language="fr", identity_id="x", view_factory=QTextBrowser
+        )
+    with pytest.raises(DiagramError, match="'pie'"):
+        _dialog(kind="pie")
+    with pytest.raises(DiagramError, match="no diagram kind"):
+        di.DiagramInsertDialog(
+            EmptyOwner(),
+            language="en",
+            identity_id="x",
+            view_factory=QTextBrowser,
+        )
+
+
+def test_the_default_preview_is_the_web_engine_view() -> None:
+    from PySide6.QtWebEngineWidgets import QWebEngineView
+
+    dialog = di.DiagramInsertDialog(
+        Owner(), language="en", identity_id="academic"
+    )
+
+    assert isinstance(dialog._view, QWebEngineView)
+    dialog.deleteLater()

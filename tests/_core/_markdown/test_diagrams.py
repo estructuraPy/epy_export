@@ -1,0 +1,102 @@
+"""Diagram fences: found by the owner's kinds, validated, expanded, built."""
+
+from __future__ import annotations
+
+import pytest
+
+from epy_export._core._markdown import _diagrams as dg
+
+
+class Owner:
+    """A stand-in owner: two kinds, a validator and an HTML producer."""
+
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, str, str, str]] = []
+
+    def diagram_kinds(self) -> tuple[str, ...]:
+        return ("flowchart", "timeline")
+
+    def diagram_kind_name(self, kind: str, language: str) -> str:
+        return f"{kind}/{language}"
+
+    def diagram_sample(self, kind: str, language: str) -> str:
+        return f"{kind} sample {language}"
+
+    def diagram_validate(self, kind: str, source: str) -> None:
+        if "bad" in source:
+            raise ValueError("token 'bad' is not allowed")
+
+    def diagram_html(
+        self, kind: str, source: str, identity_id: str, language: str
+    ) -> str:
+        self.calls.append((kind, source, identity_id, language))
+        return f"<svg data-kind='{kind}'>{source}</svg>"
+
+
+DOC = """# T
+
+```flowchart
+a --> b
+```
+
+```python
+print(1)
+```
+
+  ~~~{.timeline title=x}
+2020: start
+  ~~~
+"""
+
+
+def test_find_blocks_reads_only_the_owners_kinds_with_lines() -> None:
+    blocks = dg.find_blocks(DOC, ("flowchart", "timeline"))
+
+    assert [(b.kind, b.source, b.line) for b in blocks] == [
+        ("flowchart", "a --> b", 3),
+        ("timeline", "2020: start", 11),
+    ]
+    assert DOC[blocks[0].start : blocks[0].end].startswith("```flowchart")
+    assert dg.find_blocks(DOC, ()) == []
+
+
+def test_find_blocks_reads_an_empty_body() -> None:
+    (block,) = dg.find_blocks("```flowchart\n```\n", ("flowchart",))
+
+    assert block.source == ""
+
+
+def test_expand_replaces_blocks_and_leaves_other_code() -> None:
+    owner = Owner()
+
+    text = dg.expand_blocks(DOC, owner, "academic", "es")
+
+    assert "```{=html}\n<svg data-kind='flowchart'>a --> b</svg>\n```" in text
+    assert "<svg data-kind='timeline'>2020: start</svg>" in text
+    assert "```python\nprint(1)\n```" in text
+    assert "```flowchart" not in text
+    assert owner.calls[0] == ("flowchart", "a --> b", "academic", "es")
+    assert (
+        dg.expand_blocks("no blocks", owner, "academic", "en") == "no blocks"
+    )
+
+
+def test_expand_names_the_line_and_kind_of_a_rejected_block() -> None:
+    with pytest.raises(dg.DiagramError, match="flowchart diagram at line 1"):
+        dg.expand_blocks("```flowchart\nbad\n```", Owner(), "x", "en")
+
+
+def test_fence_builds_a_block_after_validating() -> None:
+    assert dg.fence(Owner(), "timeline", "2020: a\n\n") == (
+        "```timeline\n2020: a\n```\n"
+    )
+    with pytest.raises(ValueError, match="not allowed"):
+        dg.fence(Owner(), "timeline", "bad")
+
+
+def test_an_unknown_kind_is_refused_by_name() -> None:
+    with pytest.raises(dg.DiagramError, match="'pie'"):
+        dg.refuse_unknown_kind(Owner(), "pie")
+    with pytest.raises(dg.DiagramError, match="'pie'"):
+        dg.fence(Owner(), "pie", "x")
+    dg.refuse_unknown_kind(Owner(), "flowchart")

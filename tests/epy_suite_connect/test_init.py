@@ -143,3 +143,19 @@ def test_the_schematic_names_resolve_to_their_module() -> None:
         "schematic_preview",
     ):
         assert getattr(door, name) is getattr(schematic, name)
+
+
+def test_the_diagram_names_resolve_to_their_modules() -> None:
+    from epy_export import epy_suite_connect as door
+    from epy_export._core._markdown import _diagrams
+    from epy_export._ui import diagram_insert
+    from epy_export.epy_suite_connect._adapters import _diagrams as binding
+
+    assert door.DiagramInsertDialog is diagram_insert.DiagramInsertDialog
+    assert door.diagram_owner is binding.diagram_owner
+    assert door.DiagramError is _diagrams.DiagramError
+    assert door.DiagramBlock is _diagrams.DiagramBlock
+    assert door.DiagramOwner is _diagrams.DiagramOwner
+    assert door.expand_diagram_blocks is _diagrams.expand_blocks
+    assert door.diagram_fence is _diagrams.fence
+    assert door.find_diagram_blocks is _diagrams.find_blocks
