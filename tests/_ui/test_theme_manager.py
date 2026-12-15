@@ -131,10 +131,7 @@ def test_the_editor_offers_the_layouts_its_owner_publishes(
 
     dialog = theme_manager.ThemeEditorDialog(base_theme_id="academic")
     try:
-        offered = [
-            dialog.layout_combo.itemText(i)
-            for i in range(dialog.layout_combo.count())
-        ]
+        offered = list(dialog.layout_gallery.ids())
         assert offered == list(appearances())
         assert len(offered) == 9
         assert "quotation" not in offered
