@@ -34,6 +34,7 @@ from epy_export._core._style._scale import (
     paragraph_rules,
     scale_variables,
 )
+from epy_export._core._style._structure import callout_rules, table_rules
 
 __all__ = ["StyleSheet", "compile_style"]
 
@@ -281,7 +282,12 @@ def compile_style(
     ]
     blocks += [
         rule(sel, decl)
-        for sel, decl in [*_code_block_rules(reader), *_opener_rules(reader)]
+        for sel, decl in [
+            *_code_block_rules(reader),
+            *_opener_rules(reader),
+            *table_rules(reader),
+            *callout_rules(reader),
+        ]
     ]
     if fonts.companion is not None:
         blocks.append(
