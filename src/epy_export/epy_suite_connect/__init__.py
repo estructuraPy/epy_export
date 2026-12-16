@@ -36,6 +36,14 @@ from epy_export._core._files._versions import diff as kepy_diff
 from epy_export._core._files._versions import restore as kepy_restore
 from epy_export._core._files._versions import version_diff as kepy_version_diff
 from epy_export._core._files._versions import versions as kepy_versions
+from epy_export._core._frontmatter import (
+    is_truthy,
+    parse_front_matter,
+    parse_header_cells,
+    parse_path_list,
+    set_metadata_field,
+    strip_front_matter,
+)
 from epy_export._core._markdown._diagrams import (
     DiagramBlock,
     DiagramError,
@@ -53,6 +61,18 @@ from epy_export._core._markdown._diagrams import (
     find_blocks as find_diagram_blocks,
 )
 from epy_export._core._markdown._diagrams import write_image as diagram_image
+from epy_export._core._markdown._snippets import (
+    Label,
+    SnippetError,
+    callout_kinds,
+    callout_template,
+    find_labels,
+    image_markdown,
+    kind_description,
+    label_kinds,
+    primary_placeholder,
+)
+from epy_export._core._markdown._snippets import template as snippet_template
 from epy_export._core._qt_print import application, release_view
 from epy_export._core._runtime import _winreg_assoc as file_association
 from epy_export._core._runtime._winreg_assoc import (
@@ -149,10 +169,12 @@ __all__ = [
     "FileAssociation",
     "Handoff",
     "HandoffError",
+    "Label",
     "ReconcileDialog",
     "ReconcileError",
     "SchematicError",
     "SchematicRegion",
+    "SnippetError",
     "StyleError",
     "ThemeController",
     "ThemeEditorDialog",
@@ -168,6 +190,8 @@ __all__ = [
     "application",
     "available",
     "bibtex",
+    "callout_kinds",
+    "callout_template",
     "chrome_theme_tiles",
     "command",
     "custom_thumbnail",
@@ -183,23 +207,32 @@ __all__ = [
     "file_association",
     "format_ids",
     "find_diagram_blocks",
+    "find_labels",
     "format_thumbnail",
     "get_suite_info",
     "handoff",
     "identity_css",
     "identity_ids",
     "identity_thumbnail",
+    "image_markdown",
     "initial_theme",
     "install_header",
+    "is_truthy",
     "is_user_theme",
     "kepy_content",
     "kepy_diff",
     "kepy_restore",
     "kepy_version_diff",
     "kepy_versions",
+    "kind_description",
+    "label_kinds",
     "list_templates",
     "load_template",
     "open_app",
+    "parse_front_matter",
+    "parse_header_cells",
+    "parse_path_list",
+    "primary_placeholder",
     "provider_prefs",
     "read_theme_file",
     "read_user_theme",
@@ -208,7 +241,10 @@ __all__ = [
     "save_template",
     "save_user_theme",
     "schematic_preview",
+    "set_metadata_field",
     "set_root",
+    "snippet_template",
+    "strip_front_matter",
     "theme_css",
     "theme_display_name",
     "theme_palette",

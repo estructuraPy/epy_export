@@ -56,6 +56,40 @@ def test_the_print_lifecycle_helpers_are_public() -> None:
     assert door.release_view is _qt_print.release_view
 
 
+def test_the_snippet_palette_names_are_public() -> None:
+    from epy_export import epy_suite_connect as door
+    from epy_export._core._markdown import _snippets
+
+    for name in (
+        "Label",
+        "SnippetError",
+        "callout_kinds",
+        "callout_template",
+        "find_labels",
+        "image_markdown",
+        "kind_description",
+        "label_kinds",
+        "primary_placeholder",
+    ):
+        assert getattr(door, name) is getattr(_snippets, name)
+    assert door.snippet_template is _snippets.template
+
+
+def test_the_front_matter_helpers_are_public() -> None:
+    from epy_export import epy_suite_connect as door
+    from epy_export._core import _frontmatter
+
+    for name in (
+        "is_truthy",
+        "parse_front_matter",
+        "parse_header_cells",
+        "parse_path_list",
+        "set_metadata_field",
+        "strip_front_matter",
+    ):
+        assert getattr(door, name) is getattr(_frontmatter, name)
+
+
 def test_an_unknown_attribute_still_raises() -> None:
     from epy_export import epy_suite_connect as door
 

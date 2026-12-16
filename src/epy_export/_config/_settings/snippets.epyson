@@ -1,0 +1,32 @@
+{
+  "config_id": "snippets",
+  "version": "1.0.0",
+  "description": "The Markdown/Quarto insert palette of the editors: block templates with their placeholder tokens, callout templates, the token to select after each insertion, and the es/en names of a cross-reference kind.",
+  "audit_status": "n_a",
+  "audit_notes": "Editor ergonomics, not engineering data: the templates are Quarto syntax and the tokens are plain words the user types over. Nothing here reaches a calculation.",
+  "references": {"entries": []},
+  "label_pattern": "\\{#(?P<label>(?P<kind>fig|tbl|eq|sec)-[A-Za-z0-9_-]+)[^}]*\\}",
+  "kinds": {
+    "fig": {"es": "Figura", "en": "Figure"},
+    "tbl": {"es": "Tabla", "en": "Table"},
+    "eq": {"es": "Ecuación", "en": "Equation"},
+    "sec": {"es": "Sección", "en": "Section"}
+  },
+  "templates": {
+    "figure": "![CAPTION](path/to/image.png){#fig-LABEL width=80%}",
+    "table": "| Header 1 | Header 2 | Header 3 |\n| -------- | -------- | -------- |\n|          |          |          |\n|          |          |          |\n\n: CAPTION {#tbl-LABEL}",
+    "equation": "$$\ny = f(x)\n$$ {#eq-LABEL}",
+    "code": "```python\nCODE\n```",
+    "link": "[TEXT](URL)",
+    "section_heading": "## Section title {#sec-LABEL}",
+    "image_markdown": "![{caption}]({path}){{#fig-{label} width={width}}}"
+  },
+  "callouts": {
+    "note": "::: {.callout-note}\nBODY\n:::",
+    "tip": "::: {.callout-tip title=\"TITLE\"}\nBODY\n:::",
+    "warning": "::: {.callout-warning title=\"TITLE\"}\nBODY\n:::",
+    "important": "::: {.callout-important title=\"TITLE\"}\nBODY\n:::",
+    "caution": "::: {.callout-caution title=\"TITLE\"}\nBODY\n:::"
+  },
+  "primary_placeholder": {"figure": "LABEL", "table": "LABEL", "equation": "LABEL", "code": "CODE", "link": "TEXT", "callout": "TITLE"}
+}

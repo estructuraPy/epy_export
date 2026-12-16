@@ -47,6 +47,7 @@ from ._core._frontmatter import (
     is_truthy,
     parse_front_matter,
     parse_header_cells,
+    parse_path_list,
     set_metadata_field,
     strip_front_matter,
 )
@@ -142,6 +143,7 @@ __all__ = [
     "open_releases",
     "parse_front_matter",
     "parse_header_cells",
+    "parse_path_list",
     "pin_system_icu",
     "prepend_pdf",
     "print_to_pdf",
