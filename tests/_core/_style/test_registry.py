@@ -242,7 +242,8 @@ def test_the_flow_art_of_creative_is_read_by_the_decoration_drawer(
 
     assert {"decorations.flow.opening", "decorations.flow.folio"} <= drawn
     assert composed
-    assert all(p.startswith("decorations.flow.pull_quote.") for p in composed)
+    assert all(p.startswith("decorations.flow.") for p in composed)
+    assert "decorations.flow.big_number.size_pt" in composed
     assert composed.isdisjoint(drawn)
 
 
@@ -290,13 +291,10 @@ def test_the_composition_keys_are_read_by_the_composition_rules(
 def test_the_undrawn_keys_of_a_layout_are_listed_with_reason_and_stage(
     layouts: Mapping[str, Mapping[str, Any]],
 ) -> None:
-    missed = _registry.undrawn(layouts["creative"])
-
-    assert [m.path for m in missed] == [
-        "decorations.flow.pull_quote.gap_mm",
-        "decorations.flow.big_number.size_pt",
-    ]
-    assert all(m.reason and m.stage for m in missed)
+    assert _registry.undrawn(layouts["creative"]) == ()
     assert _registry.undrawn(layouts["corporate"]) == ()
-    assert _registry.undrawn(layouts["creative"], "callouts") != ()
+    missed = _registry.undrawn(layouts["creative"], "callouts")
+    assert missed
+    assert all(m.path.startswith("callouts.") for m in missed)
+    assert all(m.reason and m.stage for m in missed)
     assert _registry.undrawn(layouts["creative"], "nothing") == ()

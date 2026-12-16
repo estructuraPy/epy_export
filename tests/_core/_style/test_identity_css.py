@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
+import re
 from collections.abc import Mapping
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -91,3 +95,45 @@ def test_a_composition_the_translation_lacks_raises_the_named_error(
 
     with pytest.raises(StyleError, match="composition.mode"):
         identity_css(layout["layout_id"], "comic")
+
+
+DIGESTS = Path(__file__).with_name("private_identity_digests.json")
+FONT_URL = re.compile(r'url\("file:///[^"]*/([^/"]+)"\)')
+
+
+def _digest(identity_id: str, format_id: str | None) -> str:
+    css = identity_css(identity_id, format_id)
+    css = FONT_URL.sub(r'url("<font>/\1")', css)
+    return hashlib.sha256(css.encode()).hexdigest()
+
+
+def test_the_private_identities_keep_their_stylesheet_byte_for_byte() -> None:
+    """``corporate`` and ``handwritten`` keep their essence.
+
+    The digests were taken before the engine drew the flow devices (pull
+    quote gap, big number) and cover each identity alone and composed with
+    every page format; the font file directory is not part of the digest.
+    """
+    stored = json.loads(DIGESTS.read_text(encoding="utf-8"))
+    formats = [None, *_door.list_document_profile_ids()]
+    measured = {
+        f"{identity}|{fmt or '-'}": _digest(identity, fmt)
+        for identity in ("corporate", "handwritten")
+        for fmt in formats
+    }
+
+    assert measured == stored
+
+
+def test_an_identity_that_declares_the_flow_devices_draws_them() -> None:
+    css = identity_css("creative", "magazine")
+    quote = declared(css, "blockquote")
+    gap = _door.load_layout("creative")["decorations"]["flow"]["pull_quote"][
+        "gap_mm"
+    ]
+
+    assert quote["margin-top"] == quote["margin-bottom"] == f"{gap:g}mm"
+    assert declared(css, ".epy-big-number")["font-size"] == "32pt"
+    assert "margin-top" not in declared(
+        identity_css("corporate", "magazine"), "blockquote"
+    )

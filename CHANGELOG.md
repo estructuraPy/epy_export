@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Flow devices an identity declares are drawn.** `decorations.flow.pull_quote.gap_mm`
+  sets the vertical gap of a pull quote and `decorations.flow.big_number`
+  sets a big-number callout (`mark_big_numbers`, class `epy-big-number`);
+  an identity that declares neither keeps its stylesheet byte for byte
+  (guarded by stored digests of `corporate` and `handwritten`).
 - **Decorations are drawn** (`draw_decoration`, `section_break_canvas`,
   `fitted_canvas`). The shapes `epy_docs` resolves for a layout's cover,
   chapter opener, page furniture, section break and fitted callout marks

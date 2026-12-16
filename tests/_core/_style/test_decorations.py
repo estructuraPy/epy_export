@@ -19,6 +19,7 @@ from epy_export._core._style._door import (
     door,
     resolve_decorations,
 )
+from epy_export._core._style._registry import Undrawn
 
 from ._support import LAYOUT_IDS, edited
 
@@ -787,7 +788,22 @@ def test_the_folio_turns_with_the_page_it_is_given() -> None:
     assert first != later
 
 
-def test_what_this_engine_does_not_draw_is_reported_and_marked() -> None:
+def test_the_creative_flow_art_leaves_nothing_declared_undrawn() -> None:
+    art = _flow("creative", "opening")
+
+    assert art.undrawn == ()
+    assert "data-epy-undrawn" not in art.html
+
+
+def test_what_this_engine_does_not_draw_is_reported_and_marked(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    missed = (
+        Undrawn(GAP, "a reason", "X9"),
+        Undrawn(BIG, "another reason", "X9"),
+    )
+    monkeypatch.setattr(drawer, "undrawn", lambda style: missed)
+
     art = _flow("creative", "opening")
 
     assert [u.path for u in art.undrawn] == [GAP, BIG]
@@ -897,4 +913,4 @@ def test_a_page_composition_is_one_more_entry_of_the_parts_table(
 
     assert seen == [3]
     assert "epy-decoration-flow-turn" in art.html
-    assert [u.path for u in art.undrawn] == [GAP, BIG]
+    assert art.undrawn == ()

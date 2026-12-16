@@ -7,6 +7,10 @@ files or carries a copy of a layout, a font or a bibliography style.
 
 from __future__ import annotations
 
+from epy_export._core._style._big_number import (
+    big_number_kinds,
+    mark_big_numbers,
+)
 from epy_export._core._style._decorations import (
     FlowArt,
     draw_decoration,
@@ -47,6 +51,7 @@ __all__ = [
     "StyleReader",
     "StyleSheet",
     "Undrawn",
+    "big_number_kinds",
     "compile_style",
     "consumed_paths",
     "draw_decoration",
@@ -56,6 +61,7 @@ __all__ = [
     "font_faces",
     "identity_css",
     "leaf_paths",
+    "mark_big_numbers",
     "registry",
     "resolve_style_fonts",
     "rhythm",
