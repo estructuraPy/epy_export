@@ -240,10 +240,26 @@ def test_item_padding_and_form_paragraph_gap_change_the_drawing() -> None:
         else b
         for b in base.blocks
     )
-    gap = dataclasses.replace(
-        base, block_parskip_pt=base.block_parskip_pt + 6
-    )
+    gap = dataclasses.replace(base, block_parskip_pt=base.block_parskip_pt + 6)
     ref = th.draw_format(base, SIZE).toImage()
     padded = dataclasses.replace(base, blocks=wide)
     assert th.draw_format(padded, SIZE).toImage() != ref
     assert th.draw_format(gap, SIZE).toImage() != ref
+
+
+def test_a_flow_format_miniature_shows_the_art_of_its_identity() -> None:
+    bare = th.format_thumbnail("magazine", SIZE)
+    creative = th.format_thumbnail("magazine", SIZE, "creative")
+    classic = th.format_thumbnail("magazine", SIZE, "classic")
+
+    assert creative.size() == SIZE
+    assert creative.toImage() != bare.toImage()
+    assert creative.toImage() != classic.toImage()
+    assert _distance(creative, bare) > 1.0
+
+
+def test_a_format_miniature_without_an_identity_is_what_it_was() -> None:
+    assert (
+        th.format_thumbnail("magazine", SIZE).toImage()
+        == th.draw_format(ap.format_look("magazine"), SIZE).toImage()
+    )

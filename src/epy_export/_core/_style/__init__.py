@@ -8,7 +8,9 @@ files or carries a copy of a layout, a font or a bibliography style.
 from __future__ import annotations
 
 from epy_export._core._style._decorations import (
+    FlowArt,
     draw_decoration,
+    draw_flow_art,
     fitted_canvas,
     section_break_canvas,
 )
@@ -27,23 +29,28 @@ from epy_export._core._style._reader import StyleReader
 from epy_export._core._style._registry import (
     Entry,
     Registry,
+    Undrawn,
     consumed_paths,
     leaf_paths,
     registry,
     rhythm,
+    undrawn,
 )
 from epy_export._core._style._sheet import StyleSheet, compile_style
 
 __all__ = [
     "Entry",
+    "FlowArt",
     "FontFace",
     "Registry",
     "StyleError",
     "StyleReader",
     "StyleSheet",
+    "Undrawn",
     "compile_style",
     "consumed_paths",
     "draw_decoration",
+    "draw_flow_art",
     "fitted_canvas",
     "font_face_css",
     "font_faces",
@@ -53,6 +60,7 @@ __all__ = [
     "resolve_style_fonts",
     "rhythm",
     "section_break_canvas",
+    "undrawn",
     "wrap_companion_html",
     "wrap_companion_text",
 ]

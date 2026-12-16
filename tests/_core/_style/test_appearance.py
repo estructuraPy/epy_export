@@ -295,3 +295,31 @@ def test_an_items_block_without_its_column_padding_is_refused() -> None:
                 "columns": [{"width_fraction": 0.5}],
             }
         )
+
+
+def test_a_flow_format_carries_the_art_of_the_identity_it_is_drawn_with() -> (
+    None
+):
+    bare = ap.format_look("magazine")
+    creative = ap.format_look("magazine", "creative")
+
+    assert bare.art == () and bare.page_rgb is None
+    declared = _door.load_layout("creative")["decorations"]["flow"]
+    assert len(creative.art) >= len(declared["opening"]) + len(
+        declared["folio"]
+    )
+    assert creative.page_rgb == _door.role_rgb(
+        _door.load_layout("creative"), "page"
+    )
+    assert {s.kind for s in creative.art} >= {"circle", "poly", "text"}
+    assert dataclasses.replace(creative, art=(), page_rgb=None) == bare
+
+
+def test_only_a_flow_format_takes_art_from_an_identity() -> None:
+    assert ap.format_look("report", "creative").art == ()
+    assert ap.format_look("comic", "creative").page_rgb is None
+
+
+def test_an_unknown_identity_for_a_format_is_refused_by_name() -> None:
+    with pytest.raises(ap.AppearanceError, match="unknown identity 'nope'"):
+        ap.format_look("magazine", "nope")
