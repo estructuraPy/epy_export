@@ -97,6 +97,7 @@ def test_the_label_the_custom_tiles_and_the_editor_are_public() -> None:
     assert door.user_theme_tiles is _theme.user_theme_tiles
     assert door.custom_thumbnail is _thumbnails.custom_thumbnail
     assert door.ThemeEditorDialog is theme_manager.ThemeEditorDialog
+    assert door.ThemeGalleryDialog is theme_manager.ThemeGalleryDialog
 
 
 def test_the_theme_helpers_templates_and_versions_are_public() -> None:
