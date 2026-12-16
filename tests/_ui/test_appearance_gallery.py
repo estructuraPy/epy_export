@@ -10,15 +10,15 @@ pin_system_icu()
 
 from PySide6.QtCore import QSize, Qt  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
-from PySide6.QtWidgets import QApplication, QListWidget  # noqa: E402
+from PySide6.QtWidgets import QListWidget  # noqa: E402
 
 from epy_export._core._style import _appearance as ap  # noqa: E402
 from epy_export._ui.appearance_gallery import AppearanceGallery  # noqa: E402
 
 
 @pytest.fixture(scope="module", autouse=True)
-def qt_app():
-    return QApplication.instance() or QApplication([])
+def qt_app(qt_session_app):
+    return qt_session_app
 
 
 def test_the_identity_gallery_shows_every_identity_as_a_thumbnail() -> None:

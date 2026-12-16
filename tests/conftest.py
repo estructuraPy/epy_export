@@ -1,6 +1,15 @@
 """Shared pytest configuration."""
 
+from __future__ import annotations
+
+import os
+from collections.abc import Iterator
+from typing import TYPE_CHECKING
+
 import pytest
+
+if TYPE_CHECKING:
+    from PySide6.QtWidgets import QApplication
 
 
 @pytest.fixture(autouse=True, scope="session")
@@ -36,3 +45,38 @@ def _never_open_a_browser():
         yield
     finally:
         go.Figure.show = original
+
+
+@pytest.fixture(scope="session")
+def qt_session_app() -> Iterator[QApplication]:
+    """The one offscreen ``QApplication`` of the whole test run.
+
+    Every Qt test module used to build its own with ``QApplication.instance()
+    or QApplication([])`` in a module-scoped fixture. The module that created
+    the application held the only reference, so the application was
+    destroyed when that module ended -- with widgets, pixmaps and styles of
+    its tests still alive -- and the next module created another one. A
+    process that creates and destroys ``QApplication`` repeatedly corrupts
+    Qt's global state, and that surfaced as a segmentation fault (exit 139)
+    at interpreter teardown, AFTER every result had been printed.
+
+    One application owns the whole run. At the end every top-level widget a
+    test left open is closed, the deferred deletes are delivered while the
+    interpreter is still healthy, and only then is the application deleted.
+    """
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    import shiboken6
+    from PySide6.QtCore import QCoreApplication, QEvent
+    from PySide6.QtWidgets import QApplication
+
+    existing = QApplication.instance()
+    app = existing if isinstance(existing, QApplication) else QApplication([])
+    yield app
+    for widget in QApplication.topLevelWidgets():
+        widget.close()
+        widget.deleteLater()
+    app.processEvents()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    app.processEvents()
+    if existing is None and shiboken6.isValid(app):
+        shiboken6.delete(app)

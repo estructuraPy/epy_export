@@ -8,7 +8,6 @@ from epy_export._core._runtime import pin_system_icu
 
 pin_system_icu()
 
-from PySide6.QtWidgets import QApplication  # noqa: E402
 
 from epy_export._ui import _theme  # noqa: E402
 from epy_export._ui._theme_preview import (  # noqa: E402
@@ -18,9 +17,9 @@ from epy_export._ui._theme_preview import (  # noqa: E402
 
 
 @pytest.fixture(scope="module")
-def qt_app():
+def qt_app(qt_session_app):
     """One offscreen QApplication for this file."""
-    return QApplication.instance() or QApplication([])
+    return qt_session_app
 
 
 def _typography() -> dict:

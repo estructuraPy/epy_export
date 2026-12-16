@@ -196,14 +196,9 @@ def test_giving_up_on_the_temporary_file_raises_nothing(
 
 
 @pytest.fixture(name="qapp", scope="module")
-def _qapp():
-    """One offscreen ``QApplication`` for the lifecycle tests."""
-    import os
-
-    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-    from PySide6.QtWidgets import QApplication
-
-    return QApplication.instance() or QApplication([])
+def _qapp(qt_session_app):
+    """The session's offscreen ``QApplication`` for the lifecycle tests."""
+    return qt_session_app
 
 
 def test_release_view_delivers_the_deferred_delete(qapp: object) -> None:

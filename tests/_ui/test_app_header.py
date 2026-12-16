@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 from pathlib import Path
 
 import pytest
@@ -19,12 +18,9 @@ from epy_export._ui.app_header import (  # noqa: E402
 
 
 @pytest.fixture(scope="module")
-def qt_app():
+def qt_app(qt_session_app):
     """One offscreen QApplication for this file."""
-    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-    from PySide6.QtWidgets import QApplication
-
-    return QApplication.instance() or QApplication([])
+    return qt_session_app
 
 
 def test_spanish_labels_are_complete() -> None:

@@ -10,7 +10,6 @@ pin_system_icu()
 
 from PySide6.QtCore import QSize  # noqa: E402
 from PySide6.QtGui import QColor  # noqa: E402
-from PySide6.QtWidgets import QApplication  # noqa: E402
 
 from epy_export._ui import schematic as sc  # noqa: E402
 
@@ -18,8 +17,8 @@ SIZE = QSize(208, 128)
 
 
 @pytest.fixture(scope="module", autouse=True)
-def qt_app():
-    return QApplication.instance() or QApplication([])
+def qt_app(qt_session_app):
+    return qt_session_app
 
 
 def _pixel(pixmap, x: int, y: int) -> str:
