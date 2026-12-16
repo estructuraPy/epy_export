@@ -205,3 +205,19 @@ def test_a_chrome_only_palette_is_drawn_from_its_chips_alone() -> None:
     assert image.pixelColor(SIZE.width() - 3, SIZE.height() // 2).name() == (
         "#ffffff"
     )
+
+
+def _logo_look(align: str) -> ap.FormatLook:
+    base = ap.format_look("quotation")
+    logo = ap.FormBlock(
+        "logo", 0.0, align, 0.0, 3.0, 0.0, 0, 0.0, (), 16.0, 0.0
+    )
+    return dataclasses.replace(base, blocks=(logo, *base.blocks))
+
+
+def test_a_form_logo_draws_a_placeholder_on_its_side() -> None:
+    left = th.draw_format(_logo_look("left"), SIZE).toImage()
+    right = th.draw_format(_logo_look("right"), SIZE).toImage()
+    assert left != right
+    plain = th.draw_format(ap.format_look("quotation"), SIZE).toImage()
+    assert left != plain

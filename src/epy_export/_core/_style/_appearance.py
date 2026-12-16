@@ -418,6 +418,9 @@ def _form_block(block: Mapping[str, Any]) -> FormBlock:
         size, align = float(block["size_pt"]), str(block["align"])
         before = float(block["space_before_mm"])
         after = float(block["space_after_mm"])
+    elif kind == "logo":
+        height, align = float(block["height_mm"]), str(block["align"])
+        after = float(block["space_after_mm"])
     elif kind == "rule":
         pt, after = float(block["pt"]), float(block["space_after_mm"])
     elif kind == "text":
