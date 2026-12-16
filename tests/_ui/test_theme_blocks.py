@@ -2,19 +2,14 @@
 
 from __future__ import annotations
 
-import os
-
 import pytest
 
 from epy_export._ui import _theme_blocks
 
 
 @pytest.fixture(scope="module")
-def qt_app() -> object:
-    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-    from PySide6.QtWidgets import QApplication
-
-    return QApplication.instance() or QApplication([])
+def qt_app(qt_session_app) -> object:
+    return qt_session_app
 
 
 @pytest.mark.parametrize("language", ["en", "es"])

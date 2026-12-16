@@ -14,7 +14,6 @@ pin_system_icu()
 
 from PySide6.QtCore import QSize  # noqa: E402
 from PySide6.QtGui import QImage, QPixmap  # noqa: E402
-from PySide6.QtWidgets import QApplication  # noqa: E402
 
 from epy_export._core._style import _appearance as ap  # noqa: E402
 from epy_export._ui import _thumbnails as th  # noqa: E402
@@ -25,8 +24,8 @@ SIZE = QSize(136, 176)
 
 
 @pytest.fixture(scope="module", autouse=True)
-def qt_app():
-    return QApplication.instance() or QApplication([])
+def qt_app(qt_session_app):
+    return qt_session_app
 
 
 def _gray(pixmap: QPixmap) -> bytes:

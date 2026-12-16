@@ -12,7 +12,6 @@ from epy_export._core._runtime import pin_system_icu
 pin_system_icu()
 
 from PySide6.QtWidgets import (  # noqa: E402
-    QApplication,
     QPlainTextEdit,
     QRadioButton,
 )
@@ -69,8 +68,8 @@ def _plan() -> Plan:
 
 
 @pytest.fixture(scope="module", autouse=True)
-def qt_app():
-    return QApplication.instance() or QApplication([])
+def qt_app(qt_session_app):
+    return qt_session_app
 
 
 @pytest.fixture

@@ -8,7 +8,7 @@ from epy_export._core._runtime import pin_system_icu
 
 pin_system_icu()
 
-from PySide6.QtWidgets import QApplication, QTextBrowser  # noqa: E402
+from PySide6.QtWidgets import QTextBrowser  # noqa: E402
 
 from epy_export._core._markdown._diagrams import DiagramError  # noqa: E402
 from epy_export._ui import diagram_insert as di  # noqa: E402
@@ -47,8 +47,8 @@ class EmptyOwner(Owner):
 
 
 @pytest.fixture(scope="module", autouse=True)
-def qt_app():
-    return QApplication.instance() or QApplication([])
+def qt_app(qt_session_app):
+    return qt_session_app
 
 
 def _dialog(**options) -> di.DiagramInsertDialog:
@@ -171,6 +171,16 @@ def test_typing_a_source_of_another_kind_selects_that_kind() -> None:
     assert dialog.kind() == "timeline"
     assert dialog.source() == "timeline\n  2020 : start"
     assert dialog.can_insert()
+
+
+def test_typing_a_source_of_the_chosen_kind_keeps_the_selection() -> None:
+    dialog = _dialog()
+    assert dialog.kind() == "flowchart"
+
+    dialog.set_source("flowchart LR\n  a --> b")
+
+    assert dialog.kind() == "flowchart"
+    assert dialog.source() == "flowchart LR\n  a --> b"
 
 
 def test_a_source_the_owner_cannot_place_keeps_the_chosen_kind() -> None:

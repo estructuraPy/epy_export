@@ -19,14 +19,9 @@ STAGES = ((0, "Start"), (2, "Finish"))
 
 
 @pytest.fixture(scope="module")
-def qt_app():
-    """One offscreen QApplication for this module."""
-    import os
-
-    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-    from PySide6.QtWidgets import QApplication
-
-    return QApplication.instance() or QApplication([])
+def qt_app(qt_session_app):
+    """The session's offscreen QApplication."""
+    return qt_session_app
 
 
 def _guide(qt_app: object, on_go: Callable[[int], None] | None = None):

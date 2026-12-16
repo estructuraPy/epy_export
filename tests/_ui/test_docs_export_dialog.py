@@ -10,7 +10,6 @@ the layouts from a copy it carried.
 
 from __future__ import annotations
 
-import os
 import sys
 from pathlib import Path
 
@@ -55,12 +54,9 @@ def engine_hidden():
 
 
 @pytest.fixture(scope="module")
-def qt_app():
+def qt_app(qt_session_app):
     """One offscreen QApplication for this file."""
-    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-    from PySide6.QtWidgets import QApplication
-
-    return QApplication.instance() or QApplication([])
+    return qt_session_app
 
 
 @pytest.fixture()
