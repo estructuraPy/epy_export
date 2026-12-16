@@ -602,3 +602,16 @@ def test_an_opener_colour_that_is_no_palette_role_is_refused(
 
     with pytest.raises(door().LayoutError, match="palette.no_such_role"):
         _compile(layout, fonts["corporate"])
+
+
+def test_a_layout_without_a_companion_publishes_no_companion_family(
+    layouts: Mapping[str, Mapping[str, Any]],
+) -> None:
+    from epy_export._core._style._fonts import resolve_style_fonts
+
+    layout = edited(layouts["corporate"], drop=["fonts.missing_glyphs"])
+
+    sheet = _compile(layout, resolve_style_fonts(layout))
+
+    assert "--epy-font-companion" not in variables(sheet.css)
+    assert declared(sheet.css, ".epy-companion") == {}
