@@ -125,6 +125,7 @@ if TYPE_CHECKING:
     from epy_export._ui.theme_manager import (
         ThemeController,
         ThemeEditorDialog,
+        ThemeGalleryDialog,
         initial_theme,
         theme_swatch,
         theme_thumbnail,
@@ -156,6 +157,7 @@ __all__ = [
     "ThemeController",
     "ThemeEditorDialog",
     "ThemeError",
+    "ThemeGalleryDialog",
     "ThemePreview",
     "ThemeStore",
     "UserTheme",
@@ -232,6 +234,7 @@ _QT_EXPORTS = {
     "ReconcileError": "reconcile_dialog",
     "ThemeController": "theme_manager",
     "ThemeEditorDialog": "theme_manager",
+    "ThemeGalleryDialog": "theme_manager",
     "ThemePreview": "_theme_preview",
     "DoorThemeStore": "theme_store",
     "ThemeStore": "theme_store",
