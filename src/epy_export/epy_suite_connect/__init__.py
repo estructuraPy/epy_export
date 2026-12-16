@@ -39,15 +39,20 @@ from epy_export._core._files._versions import versions as kepy_versions
 from epy_export._core._markdown._diagrams import (
     DiagramBlock,
     DiagramError,
+    DiagramImageOwner,
     DiagramOwner,
 )
 from epy_export._core._markdown._diagrams import (
     expand_blocks as expand_diagram_blocks,
 )
+from epy_export._core._markdown._diagrams import (
+    expand_blocks_as_images as expand_diagram_blocks_as_images,
+)
 from epy_export._core._markdown._diagrams import fence as diagram_fence
 from epy_export._core._markdown._diagrams import (
     find_blocks as find_diagram_blocks,
 )
+from epy_export._core._markdown._diagrams import write_image as diagram_image
 from epy_export._core._qt_print import application, release_view
 from epy_export._core._runtime import _winreg_assoc as file_association
 from epy_export._core._runtime._winreg_assoc import (
@@ -86,7 +91,10 @@ from epy_export._ui._theme import (
     user_theme_ids,
     user_theme_tiles,
 )
-from epy_export.epy_suite_connect._adapters._diagrams import diagram_owner
+from epy_export.epy_suite_connect._adapters._diagrams import (
+    diagram_image_owner,
+    diagram_owner,
+)
 from epy_export.epy_suite_connect._contract._handoff import (
     CONTRACT_VERSION,
     Handoff,
@@ -98,6 +106,7 @@ from epy_export.epy_suite_connect._contract._handoff import (
 )
 
 if TYPE_CHECKING:
+    from epy_export._ui._theme_preview import ThemePreview
     from epy_export._ui._thumbnails import (
         custom_thumbnail,
         format_thumbnail,
@@ -119,6 +128,7 @@ if TYPE_CHECKING:
         theme_swatch,
         theme_thumbnail,
     )
+    from epy_export._ui.theme_store import DoorThemeStore, ThemeStore
     from epy_export._ui.workflow_guide import WorkflowGuide
 
 __all__ = [
@@ -130,8 +140,10 @@ __all__ = [
     "CustomTile",
     "DiagramBlock",
     "DiagramError",
+    "DiagramImageOwner",
     "DiagramInsertDialog",
     "DiagramOwner",
+    "DoorThemeStore",
     "FileAssociation",
     "Handoff",
     "HandoffError",
@@ -141,6 +153,8 @@ __all__ = [
     "ThemeController",
     "ThemeEditorDialog",
     "ThemeError",
+    "ThemePreview",
+    "ThemeStore",
     "UserTheme",
     "WorkflowGuide",
     "WorkspaceError",
@@ -155,9 +169,12 @@ __all__ = [
     "delete_template",
     "delete_user_theme",
     "diagram_fence",
+    "diagram_image",
+    "diagram_image_owner",
     "diagram_owner",
     "document_layout",
     "expand_diagram_blocks",
+    "expand_diagram_blocks_as_images",
     "file_association",
     "format_ids",
     "find_diagram_blocks",
@@ -210,6 +227,9 @@ _QT_EXPORTS = {
     "identity_thumbnail": "_thumbnails",
     "ThemeController": "theme_manager",
     "ThemeEditorDialog": "theme_manager",
+    "ThemePreview": "_theme_preview",
+    "DoorThemeStore": "theme_store",
+    "ThemeStore": "theme_store",
     "WorkflowGuide": "workflow_guide",
     "initial_theme": "theme_manager",
     "theme_swatch": "theme_manager",

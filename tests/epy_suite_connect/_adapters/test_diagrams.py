@@ -44,3 +44,15 @@ def test_an_unreachable_owner_is_refused_by_module_name(
 
     with pytest.raises(DiagramError, match="epy_docs.epy_suite_connect"):
         binding.diagram_owner()
+
+
+def test_the_image_owner_also_needs_diagram_write(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    module = _owner(binding.REQUIRED_NAMES)
+    monkeypatch.setitem(sys.modules, binding.OWNER_MODULE, module)
+
+    with pytest.raises(DiagramError, match="diagram_write"):
+        binding.diagram_image_owner()
+    module.diagram_write = lambda *args: None  # type: ignore[attr-defined]
+    assert binding.diagram_image_owner() is module

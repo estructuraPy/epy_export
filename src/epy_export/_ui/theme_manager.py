@@ -29,8 +29,10 @@ from .._core._style._identity_css import identity_css
 from ..epy_suite_connect._contract._engine import appearances
 from . import _theme
 from ._theme_blocks import CalloutsGroup, TypographyGroup
-from ._theme_style import contrast, identity_values
+from ._theme_preview import ThemePreview
+from ._theme_style import ThemeError, contrast, identity_values
 from .appearance_gallery import AppearanceGallery
+from .theme_store import DoorThemeStore, ThemeStore
 
 _EDITOR_THUMBNAIL = QSize(68, 88)
 _EDITOR_GALLERY_HEIGHT = 230
@@ -151,9 +153,18 @@ def initial_theme(settings: SettingsReader, key: str = "theme") -> str:
     return _theme.DEFAULT_THEME
 
 
-def theme_swatch(name: str, size: int = 76) -> QPixmap:
-    """Draw a small colour swatch for a theme."""
-    colors = _theme.palette(name)
+def theme_swatch(
+    name: str, size: int = 76, *, store: ThemeStore | None = None
+) -> QPixmap:
+    """Draw a small colour swatch for a theme.
+
+    Args:
+        name: A theme id of ``store``.
+        size: The swatch width in pixels.
+        store: Where the theme lives; the door's catalogue when omitted.
+    """
+    source = store if store is not None else DoorThemeStore()
+    colors = source.palette(name)
     pixmap = QPixmap(size, int(size * 0.68))
     pixmap.fill(QColor(colors["surface"]))
     from PySide6.QtGui import QPainter  # noqa: PLC0415
@@ -202,12 +213,18 @@ class ThemeEditorDialog(QDialog):
         base_theme_id: str | None = None,
         edit_id: str | None = None,
         language: str = "es",
+        store: ThemeStore | None = None,
     ) -> None:
         super().__init__(parent)
         self._language = language
         self._edit_id = edit_id
+        self._store: ThemeStore = (
+            store if store is not None else DoorThemeStore()
+        )
         self._colors: dict[str, str] = dict(
-            _theme.palette(edit_id or base_theme_id or _theme.DEFAULT_THEME)
+            self._store.palette(
+                edit_id or base_theme_id or self._store.fallback_id()
+            )
         )
         self.setWindowTitle(_tr(language, "editor"))
         self.setMinimumWidth(430)
@@ -215,10 +232,10 @@ class ThemeEditorDialog(QDialog):
         form = QFormLayout()
         self.name_edit = QLineEdit(self)
         if edit_id:
-            self.name_edit.setText(_theme.display_name(edit_id))
+            self.name_edit.setText(self._store.display_name(edit_id))
         form.addRow(QLabel(_tr(language, "name")), self.name_edit)
         styles = appearances()
-        carried = _theme.document_layout(edit_id) if edit_id else ""
+        carried = self._store.document_layout(edit_id) if edit_id else ""
         self.layout_gallery = AppearanceGallery(
             "identity",
             language=language,
@@ -246,7 +263,7 @@ class ThemeEditorDialog(QDialog):
             form.addRow(QLabel(_tr(language, key)), button)
             self._paint(key)
         layout.addLayout(form)
-        self._stored = _theme.USER_STYLES.get(edit_id) if edit_id else None
+        self._stored = self._store.stored(edit_id) if edit_id else None
         self._identity = carried or (
             base_theme_id if base_theme_id in styles else _NEW_THEME_LAYOUT
         )
@@ -254,8 +271,13 @@ class ThemeEditorDialog(QDialog):
         self.callouts_group = CalloutsGroup(language, self)
         layout.addWidget(self.typography_group)
         layout.addWidget(self.callouts_group)
+        self.preview = ThemePreview(language, self)
+        layout.addWidget(self.preview)
         self._load_blocks()
         self.layout_gallery.chosen.connect(self._on_identity)
+        self.typography_group.changed.connect(self.refresh_preview)
+        self.callouts_group.changed.connect(self.refresh_preview)
+        self.refresh_preview()
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok
             | QDialogButtonBox.StandardButton.Cancel,
@@ -283,6 +305,12 @@ class ThemeEditorDialog(QDialog):
         self.typography_group.setChecked(has_typography)
         self.callouts_group.set_values(callouts)
         self.callouts_group.setChecked(has_callouts)
+
+    def refresh_preview(self) -> None:
+        """Restyle the live preview from the values now in the editor."""
+        self.preview.show_theme(
+            self._colors, self.typography_values(), self.callouts_values()
+        )
 
     def _on_identity(self, identity_id: str) -> None:
         """Re-seed the sections that are off when the style changes."""
@@ -317,6 +345,7 @@ class ThemeEditorDialog(QDialog):
         if chosen.isValid():
             self._colors[key] = chosen.name()
             self._paint(key)
+            self.refresh_preview()
 
     def _accept(self) -> None:
         if not self.name_edit.text().strip():
@@ -365,24 +394,26 @@ class ThemeGalleryDialog(QDialog):
         *,
         current_id: str | None = None,
         language: str = "es",
+        store: ThemeStore | None = None,
     ) -> None:
         super().__init__(parent)
         self._language = language
+        source: ThemeStore = store if store is not None else DoorThemeStore()
         self.setWindowTitle(_tr(language, "gallery"))
         self.setMinimumSize(620, 450)
         layout = QVBoxLayout(self)
         layout.addWidget(QLabel(_tr(language, "choose")))
         self._list = QListWidget(self)
         self._list.setViewMode(QListWidget.ViewMode.IconMode)
-        self._list.setIconSize(theme_swatch("craft").size())
+        self._list.setIconSize(QSize(76, int(76 * 0.68)))
         self._list.setResizeMode(QListWidget.ResizeMode.Adjust)
         self._list.setMovement(QListWidget.Movement.Static)
         self._list.setSpacing(14)
         self._list.setUniformItemSizes(True)
         self._list.itemDoubleClicked.connect(lambda _item: self.accept())
-        for name in _theme.names():
-            item = QListWidgetItem(_theme.display_name(name))
-            item.setIcon(QIcon(theme_swatch(name)))
+        for name in source.ids():
+            item = QListWidgetItem(source.display_name(name))
+            item.setIcon(QIcon(theme_swatch(name, store=source)))
             item.setData(self._ROLE, name)
             item.setTextAlignment(Qt.AlignmentFlag.AlignHCenter)
             self._list.addItem(item)
@@ -419,6 +450,7 @@ class ThemeController:
         language: str = "es",
         on_apply: Callable[[str], None] | None = None,
         parent: QWidget | None = None,
+        store: ThemeStore | None = None,
     ) -> None:
         if namespace:
             _theme.use_namespace(namespace)
@@ -432,6 +464,9 @@ class ThemeController:
         self.language = language
         self._on_apply = on_apply
         self._parent = parent
+        self.store: ThemeStore = (
+            store if store is not None else DoorThemeStore()
+        )
         self.menu: QMenu | None = None
         self.actions: dict[str, QAction] = {}
 
@@ -443,16 +478,21 @@ class ThemeController:
 
     def current(self) -> str:
         """Return the theme in force."""
-        choices = _theme.names()
+        choices = self.store.ids()
         stored = str(self.settings.value(self.key, "") or "")
         if stored in choices:
             return stored
-        return initial_theme(self.settings, self.key)
+        return self._initial(choices)
+
+    def _initial(self, choices: list[str]) -> str:
+        """Return the startup theme if offered, else the store's fallback."""
+        started = initial_theme(self.settings, self.key)
+        return started if started in choices else self.store.fallback_id()
 
     def default(self) -> str:
         """Return the explicitly selected default theme."""
         value = str(self.settings.value(f"{self.key}_default", "") or "")
-        return value if value in _theme.names() else ""
+        return value if value in self.store.ids() else ""
 
     def attach(self, menu: QMenu) -> None:
         """Populate and keep one application menu in sync."""
@@ -469,8 +509,8 @@ class ThemeController:
         self.group = QActionGroup(self.menu)
         self.group.setExclusive(True)
         current = self.current()
-        for name in _theme.names():
-            action = QAction(_theme.display_name(name), self.menu)
+        for name in self.store.ids():
+            action = QAction(self.store.display_name(name), self.menu)
             action.setCheckable(True)
             action.setChecked(name == current)
             action.triggered.connect(
@@ -515,11 +555,13 @@ class ThemeController:
 
     def apply(self, name: str, *, persist: bool = True) -> None:
         """Apply and remember one theme."""
-        if name not in _theme.names():
+        if name not in self.store.ids():
             return
         if persist:
             self.settings.setValue(self.key, name)
-        os.environ["EPY_SUITE_DOCUMENT_LAYOUT"] = _theme.document_layout(name)
+        os.environ["EPY_SUITE_DOCUMENT_LAYOUT"] = self.store.document_layout(
+            name
+        )
         if self._on_apply is not None:
             self._on_apply(name)
         else:
@@ -530,7 +572,7 @@ class ThemeController:
 
     def apply_initial(self) -> None:
         """Apply the startup theme."""
-        self.apply(initial_theme(self.settings, self.key), persist=False)
+        self.apply(self._initial(self.store.ids()), persist=False)
 
     def browse(self) -> None:
         """Apply a theme chosen from the gallery."""
@@ -538,6 +580,7 @@ class ThemeController:
             self._parent,
             current_id=self.current(),
             language=self.language,
+            store=self.store,
         )
         if dialog.exec() == QDialog.DialogCode.Accepted:
             chosen = dialog.selected_theme_id()
@@ -550,13 +593,15 @@ class ThemeController:
             self._parent,
             base_theme_id=self.current(),
             language=self.language,
+            store=self.store,
         )
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
         try:
-            theme_id = _theme.save_user_theme(
+            theme_id = self.store.save(
                 dialog.theme_name(),
                 dialog.palette_values(),
+                theme_id=None,
                 document_layout=dialog.document_layout(),
                 typography=dialog.typography_values(),
                 callouts=dialog.callouts_values(),
@@ -580,22 +625,23 @@ class ThemeController:
                 catalogue's themes.
         """
         current = self.current() if theme_id is None else theme_id
-        if current not in _theme.names():
+        if current not in self.store.ids():
             raise ValueError(
                 f"{current!r} is not a theme; the themes are "
-                f"{', '.join(_theme.names())}."
+                f"{', '.join(self.store.ids())}."
             )
-        custom = _theme.is_user_theme(current)
+        custom = self.store.is_custom(current)
         dialog = ThemeEditorDialog(
             self._parent,
             base_theme_id=None if custom else current,
             edit_id=current if custom else None,
             language=self.language,
+            store=self.store,
         )
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
         try:
-            theme_id = _theme.save_user_theme(
+            theme_id = self.store.save(
                 dialog.theme_name(),
                 dialog.palette_values(),
                 theme_id=dialog.edit_id(),
@@ -627,9 +673,16 @@ class ThemeController:
             if chosen is None:
                 return
             theme_id = chosen
-        else:
-            _theme.ensure_deletable(theme_id)
-        name = _theme.display_name(theme_id)
+        elif theme_id not in self.store.ids():
+            raise ThemeError(
+                f"{theme_id!r} is not a theme; the themes are "
+                f"{', '.join(self.store.ids())}"
+            )
+        elif not self.store.is_custom(theme_id):
+            raise ThemeError(
+                f"{theme_id!r} is a built-in theme and cannot be deleted"
+            )
+        name = self.store.display_name(theme_id)
         if (
             QMessageBox.question(
                 self._owner(),
@@ -639,9 +692,9 @@ class ThemeController:
             != QMessageBox.StandardButton.Yes
         ):
             return
-        _theme.delete_user_theme(theme_id)
+        self.store.delete(theme_id)
         if self.settings.value(self.key, "") == theme_id:
-            self.settings.setValue(self.key, _theme.DEFAULT_THEME)
+            self.settings.setValue(self.key, self.store.fallback_id())
         if self.settings.value(f"{self.key}_default", "") == theme_id:
             self.settings.setValue(f"{self.key}_default", "")
         self.populate()
@@ -649,7 +702,7 @@ class ThemeController:
 
     def _pick_custom(self) -> str | None:
         """Ask which custom theme to delete; ``None`` if none or cancelled."""
-        custom = sorted(_theme.user_theme_ids())
+        custom = self.store.custom_ids()
         if not custom:
             QMessageBox.information(
                 self._owner(),
@@ -657,7 +710,7 @@ class ThemeController:
                 _tr(self.language, "no_custom"),
             )
             return None
-        labels = [_theme.display_name(name) for name in custom]
+        labels = [self.store.display_name(name) for name in custom]
         choice, accepted = QInputDialog.getItem(
             self._owner(),
             _tr(self.language, "delete_title"),

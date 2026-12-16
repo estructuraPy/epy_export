@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from PySide6.QtCore import Signal
 from PySide6.QtGui import QColor, QFontDatabase
 from PySide6.QtWidgets import (
     QColorDialog,
@@ -92,6 +93,8 @@ def _label(language: str, key: str) -> str:
 class ColorButton(QPushButton):
     """A swatch button that opens the colour picker and holds the hex."""
 
+    colorChanged = Signal()  # noqa: N815 - Qt signal naming
+
     def __init__(self, title: str, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self._title = title
@@ -111,6 +114,7 @@ class ColorButton(QPushButton):
         self.setStyleSheet(
             f"background: {self._color}; color: {contrast(self._color)};"
         )
+        self.colorChanged.emit()
 
     def _pick(self) -> None:
         chosen = QColorDialog.getColor(QColor(self._color), self, self._title)
@@ -119,7 +123,13 @@ class ColorButton(QPushButton):
 
 
 class _BlockGroup(QGroupBox):
-    """A checkable section whose body shows only while it is checked."""
+    """A checkable section whose body shows only while it is checked.
+
+    Signals:
+        changed: Emitted when the section is toggled or any field changes.
+    """
+
+    changed = Signal()
 
     def __init__(self, title: str, parent: QWidget | None = None) -> None:
         super().__init__(title, parent)
@@ -130,6 +140,7 @@ class _BlockGroup(QGroupBox):
         outer = QVBoxLayout(self)
         outer.addWidget(self._body)
         self.toggled.connect(self._body.setVisible)
+        self.toggled.connect(self.changed)
 
     def body(self) -> QWidget:
         """Return the widget holding the section's fields."""
@@ -151,6 +162,7 @@ class TypographyGroup(_BlockGroup):
             combo.setEditable(True)
             combo.addItems(families)
             self._fonts[key] = combo
+            combo.currentTextChanged.connect(self.changed)
             grid.addWidget(combo, row, 1, 1, 2)
         self._sizes: dict[str, QDoubleSpinBox] = {}
         self._weights: dict[str, QComboBox] = {}
@@ -161,11 +173,13 @@ class TypographyGroup(_BlockGroup):
             size.setDecimals(1)
             size.setSingleStep(0.5)
             self._sizes[role] = size
+            size.valueChanged.connect(self.changed)
             grid.addWidget(size, row, 1)
             weight = QComboBox(self.body())
             for value in _WEIGHTS:
                 weight.addItem(str(value), value)
             self._weights[role] = weight
+            weight.currentIndexChanged.connect(self.changed)
             grid.addWidget(weight, row, 2)
         row = len(SCALE_ROLES) + 2
         self._colors: dict[str, ColorButton] = {}
@@ -174,6 +188,7 @@ class TypographyGroup(_BlockGroup):
             grid.addWidget(QLabel(title), row + offset, 0)
             button = ColorButton(title, self.body())
             self._colors[key] = button
+            button.colorChanged.connect(self.changed)
             grid.addWidget(button, row + offset, 1, 1, 2)
 
     def set_values(self, typography: dict[str, Any]) -> None:
@@ -235,6 +250,8 @@ class CalloutsGroup(_BlockGroup):
                 ColorButton(title, self.body()),
             )
             self._buttons[kind] = pair
+            pair[0].colorChanged.connect(self.changed)
+            pair[1].colorChanged.connect(self.changed)
             grid.addWidget(pair[0], row, 1)
             grid.addWidget(pair[1], row, 2)
 

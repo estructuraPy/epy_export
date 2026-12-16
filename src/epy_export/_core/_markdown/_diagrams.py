@@ -16,17 +16,25 @@ from __future__ import annotations
 import re
 from collections.abc import Collection
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Protocol
 
 __all__ = [
     "DiagramBlock",
     "DiagramError",
+    "DiagramImageOwner",
     "DiagramOwner",
+    "IMAGE_FORMATS",
     "expand_blocks",
+    "expand_blocks_as_images",
     "fence",
     "find_blocks",
     "refuse_unknown_kind",
+    "write_image",
 ]
+
+IMAGE_FORMATS = ("svg", "png", "pdf")
+"""The picture formats a diagram can be written in."""
 
 _FENCE_RE = re.compile(
     r"^(?P<indent>[ \t]*)(?P<ticks>`{3,}|~{3,})[ \t]*\{?\.?"
@@ -63,6 +71,21 @@ class DiagramOwner(Protocol):
         self, kind: str, source: str, identity_id: str, language: str
     ) -> str:
         """Return a static, offline HTML fragment for the diagram."""
+        ...
+
+
+class DiagramImageOwner(DiagramOwner, Protocol):
+    """An owner that also draws a diagram into an image file."""
+
+    def diagram_write(
+        self,
+        kind: str,
+        source: str,
+        identity_id: str,
+        language: str,
+        path: Path,
+    ) -> Path:
+        """Write the drawing to ``path``; its suffix picks the format."""
         ...
 
 
@@ -158,6 +181,81 @@ def expand_blocks(
         )
         out.append(markdown[cursor : block.start])
         out.append(f"```{{=html}}\n{html}\n```")
+        cursor = block.end
+    out.append(markdown[cursor:])
+    return "".join(out)
+
+
+def write_image(
+    owner: DiagramImageOwner,
+    kind: str,
+    source: str,
+    identity_id: str,
+    language: str,
+    path: Path,
+) -> Path:
+    """Draw one diagram into an image file through the owner.
+
+    The suffix of ``path`` (``.svg``, ``.png`` or ``.pdf``) picks the format.
+
+    Raises:
+        DiagramError: On a suffix that is no image format, an unknown kind
+            or a source the owner rejects.
+    """
+    suffix = path.suffix.lstrip(".").lower()
+    if suffix not in IMAGE_FORMATS:
+        raise DiagramError(
+            f"unsupported diagram image format {suffix!r}; use one of "
+            f"{list(IMAGE_FORMATS)}"
+        )
+    refuse_unknown_kind(owner, kind)
+    owner.diagram_validate(kind, source)
+    return owner.diagram_write(kind, source, identity_id, language, path)
+
+
+def expand_blocks_as_images(
+    markdown: str,
+    owner: DiagramImageOwner,
+    identity_id: str,
+    language: str,
+    folder: Path,
+    image_format: str = "png",
+) -> str:
+    """Replace every diagram block by an image link to a file in ``folder``.
+
+    For the routes that cannot carry HTML (DOCX, LaTeX, Pandoc PDF): the
+    fence would otherwise stay as code. Files are named ``diagram_<n>``
+    in document order. No block means the text comes back unchanged.
+
+    Raises:
+        DiagramError: Naming the line and kind of a block the owner
+            rejects, or an unknown ``image_format``.
+    """
+    if image_format not in IMAGE_FORMATS:
+        raise DiagramError(
+            f"unsupported diagram image format {image_format!r}; use one "
+            f"of {list(IMAGE_FORMATS)}"
+        )
+    blocks = find_blocks(markdown, owner.diagram_kinds())
+    out: list[str] = []
+    cursor = 0
+    for number, block in enumerate(blocks, start=1):
+        target = folder / f"diagram_{number}.{image_format}"
+        try:
+            write_image(
+                owner,
+                block.kind,
+                block.source,
+                identity_id,
+                language,
+                target,
+            )
+        except ValueError as error:
+            raise DiagramError(
+                f"{block.kind} diagram at line {block.line}: {error}"
+            ) from error
+        out.append(markdown[cursor : block.start])
+        out.append(f"![]({target.as_posix()})")
         cursor = block.end
     out.append(markdown[cursor:])
     return "".join(out)

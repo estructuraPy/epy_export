@@ -20,6 +20,7 @@ from PySide6.QtGui import QColor  # noqa: E402
 from PySide6.QtWidgets import QDialog, QMenu, QMessageBox  # noqa: E402
 
 from epy_export._ui import _theme, _theme_style, theme_manager  # noqa: E402
+from epy_export._ui.theme_store import DoorThemeStore  # noqa: E402
 
 
 class _Settings:
@@ -839,3 +840,159 @@ def test_a_style_change_reseeds_the_sections_that_are_off(
         assert callouts["note"]["border"] == "#111111"
     finally:
         dialog.deleteLater()
+
+
+def test_the_editor_preview_restyles_as_the_user_edits(qt_app: object) -> None:
+    dialog = theme_manager.ThemeEditorDialog(
+        base_theme_id="technical", language="en"
+    )
+    try:
+        before = dialog.preview.toHtml()
+        dialog._colors["surface"] = "#102030"
+        dialog.refresh_preview()
+        assert dialog.preview.toHtml() != before
+        dialog.callouts_group.setChecked(True)
+        shown = dialog.preview.toHtml()
+        dialog.callouts_group._buttons["note"][0].set_color("#ff00aa")
+        assert dialog.preview.toHtml() != shown
+        assert "#ff00aa" in dialog.preview.toHtml().lower()
+    finally:
+        dialog.deleteLater()
+
+
+def test_picking_a_colour_refreshes_the_preview(
+    qt_app: object, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    dialog = theme_manager.ThemeEditorDialog(
+        base_theme_id="technical", language="en"
+    )
+    try:
+        monkeypatch.setattr(
+            theme_manager.QColorDialog,
+            "getColor",
+            lambda *args: QColor("#0a0b0c"),
+        )
+        dialog._pick("surface")
+        assert "#0a0b0c" in dialog.preview.toHtml().lower()
+    finally:
+        dialog.deleteLater()
+
+
+class _MemoryStore:
+    """An app's own catalogue: two themes held in a dict, no files."""
+
+    def __init__(self) -> None:
+        self.themes: dict[str, dict] = {
+            "mine": {
+                "name": "Mine",
+                "colors": dict(_theme.palette("technical")),
+                "layout": "technical",
+            }
+        }
+        self.saved: list[str] = []
+        self.deleted: list[str] = []
+
+    def ids(self) -> list[str]:
+        return list(self.themes)
+
+    def fallback_id(self) -> str:
+        return "mine"
+
+    def display_name(self, theme_id: str) -> str:
+        return str(self.themes[theme_id]["name"])
+
+    def palette(self, theme_id: str) -> dict[str, str]:
+        return dict(self.themes[theme_id]["colors"])
+
+    def document_layout(self, theme_id: str) -> str:
+        return str(self.themes[theme_id]["layout"])
+
+    def is_custom(self, theme_id: str) -> bool:
+        return True
+
+    def custom_ids(self) -> list[str]:
+        return list(self.themes)
+
+    def stored(self, theme_id: str) -> None:
+        return None
+
+    def save(
+        self, name, colors, *, theme_id, document_layout, typography, callouts
+    ) -> str:
+        chosen = theme_id or name.lower()
+        self.themes[chosen] = {
+            "name": name,
+            "colors": colors,
+            "layout": document_layout,
+        }
+        self.saved.append(chosen)
+        return chosen
+
+    def delete(self, theme_id: str) -> None:
+        del self.themes[theme_id]
+        self.deleted.append(theme_id)
+
+
+def test_the_controller_keeps_themes_in_the_app_supplied_store(
+    qt_app: object, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = _MemoryStore()
+    applied: list[str] = []
+    settings = _Settings()
+    controller = theme_manager.ThemeController(
+        _App(),
+        settings,  # type: ignore[arg-type]
+        language="en",
+        on_apply=applied.append,
+        store=store,
+    )
+    menu = QMenu()
+    try:
+        controller.attach(menu)
+        assert list(controller.actions) == ["mine"]
+        assert controller.current() == "mine"
+        monkeypatch.setattr(
+            theme_manager.ThemeEditorDialog,
+            "exec",
+            lambda self: QDialog.DialogCode.Accepted,
+        )
+        monkeypatch.setattr(
+            theme_manager.ThemeEditorDialog,
+            "theme_name",
+            lambda self: "Second",
+        )
+        controller.create()
+        assert store.saved == ["second"]
+        assert applied[-1] == "second"
+        assert settings.value("theme") == "second"
+        _confirm(monkeypatch, QMessageBox.StandardButton.Yes)
+        controller.delete("second")
+        assert store.deleted == ["second"]
+        assert settings.value("theme") == "mine"
+        assert _theme.user_theme_ids() == set()
+    finally:
+        menu.deleteLater()
+
+
+def test_the_controller_offers_only_the_ids_of_a_filtered_door_store(
+    qt_app: object,
+) -> None:
+    document = [n for n in _theme.names() if not n.startswith("craft")]
+    applied: list[str] = []
+    controller = theme_manager.ThemeController(
+        _App(),
+        _Settings(theme="craft"),  # type: ignore[arg-type]
+        on_apply=applied.append,
+        store=DoorThemeStore(document),
+    )
+    menu = QMenu()
+    try:
+        controller.attach(menu)
+        assert set(controller.actions) == set(document)
+        assert controller.current() == document[0]
+        controller.apply("craft")
+        assert applied == []
+        with pytest.raises(ValueError, match="'craft' is not a theme"):
+            controller.edit("craft")
+    finally:
+        menu.deleteLater()

@@ -100,3 +100,66 @@ def test_an_unknown_kind_is_refused_by_name() -> None:
     with pytest.raises(dg.DiagramError, match="'pie'"):
         dg.fence(Owner(), "pie", "x")
     dg.refuse_unknown_kind(Owner(), "flowchart")
+
+
+class ImageOwner(Owner):
+    """An owner that also writes the drawing, one tiny file per call."""
+
+    def diagram_write(self, kind, source, identity_id, language, path):
+        path.write_text(f"{kind}|{identity_id}|{language}", encoding="utf-8")
+        return path
+
+
+def test_write_image_draws_into_the_file_the_suffix_names(tmp_path) -> None:
+    target = tmp_path / "one.svg"
+
+    out = dg.write_image(
+        ImageOwner(), "flowchart", "a --> b", "classic", "en", target
+    )
+
+    assert out == target
+    assert target.read_text(encoding="utf-8") == "flowchart|classic|en"
+
+
+def test_write_image_refuses_a_bad_suffix_kind_or_source(tmp_path) -> None:
+    owner = ImageOwner()
+    with pytest.raises(dg.DiagramError, match="'bmp'"):
+        dg.write_image(owner, "flowchart", "a", "x", "en", tmp_path / "a.bmp")
+    with pytest.raises(dg.DiagramError, match="'pie'"):
+        dg.write_image(owner, "pie", "a", "x", "en", tmp_path / "a.png")
+    with pytest.raises(ValueError, match="bad"):
+        dg.write_image(
+            owner, "flowchart", "bad", "x", "en", tmp_path / "a.png"
+        )
+
+
+def test_expand_as_images_links_one_file_per_block(tmp_path) -> None:
+    out = dg.expand_blocks_as_images(
+        DOC, ImageOwner(), "classic", "es", tmp_path, "pdf"
+    )
+
+    first = tmp_path / "diagram_1.pdf"
+    assert f"![]({first.as_posix()})" in out
+    assert "```flowchart" not in out
+    assert first.read_text(encoding="utf-8") == "flowchart|classic|es"
+    assert (tmp_path / "diagram_2.pdf").is_file()
+
+
+def test_expand_as_images_names_the_line_of_a_rejected_block(tmp_path) -> None:
+    source = "# T\n\n```flowchart\nbad\n```\n"
+    with pytest.raises(dg.DiagramError, match="line 3"):
+        dg.expand_blocks_as_images(source, ImageOwner(), "x", "en", tmp_path)
+
+
+def test_expand_as_images_refuses_an_unknown_format(tmp_path) -> None:
+    with pytest.raises(dg.DiagramError, match="'gif'"):
+        dg.expand_blocks_as_images(
+            DOC, ImageOwner(), "x", "en", tmp_path, "gif"
+        )
+
+
+def test_expand_as_images_leaves_plain_text_unchanged(tmp_path) -> None:
+    text = "# T\n\n```python\nx\n```\n"
+    assert dg.expand_blocks_as_images(
+        text, ImageOwner(), "x", "en", tmp_path
+    ) == text

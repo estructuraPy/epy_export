@@ -12,9 +12,19 @@ from __future__ import annotations
 import importlib
 from typing import cast
 
-from ..._core._markdown._diagrams import DiagramError, DiagramOwner
+from ..._core._markdown._diagrams import (
+    DiagramError,
+    DiagramImageOwner,
+    DiagramOwner,
+)
 
-__all__ = ["OWNER_MODULE", "REQUIRED_NAMES", "diagram_owner"]
+__all__ = [
+    "IMAGE_NAMES",
+    "OWNER_MODULE",
+    "REQUIRED_NAMES",
+    "diagram_image_owner",
+    "diagram_owner",
+]
 
 OWNER_MODULE = "epy_docs.epy_suite_connect"
 REQUIRED_NAMES = (
@@ -24,6 +34,24 @@ REQUIRED_NAMES = (
     "diagram_validate",
     "diagram_html",
 )
+IMAGE_NAMES = (*REQUIRED_NAMES, "diagram_write")
+
+
+def _bind(names: tuple[str, ...]) -> object:
+    """Import the owner and check it publishes every name in ``names``."""
+    try:
+        owner = importlib.import_module(OWNER_MODULE)
+    except ImportError as error:
+        raise DiagramError(
+            f"the diagram owner {OWNER_MODULE} cannot be imported: {error}"
+        ) from error
+    missing = [name for name in names if not hasattr(owner, name)]
+    if missing:
+        raise DiagramError(
+            f"{OWNER_MODULE} does not publish {missing} yet; the diagram "
+            "vocabulary has one owner and this engine carries no copy"
+        )
+    return owner
 
 
 def diagram_owner() -> DiagramOwner:
@@ -33,17 +61,15 @@ def diagram_owner() -> DiagramOwner:
         DiagramError: Naming the owner module when it cannot be imported,
             or the names it does not publish yet.
     """
-    try:
-        owner = importlib.import_module(OWNER_MODULE)
-    except ImportError as error:
-        raise DiagramError(
-            f"the diagram owner {OWNER_MODULE} cannot be imported: {error}"
-        ) from error
-    missing = [name for name in REQUIRED_NAMES if not hasattr(owner, name)]
-    if missing:
-        raise DiagramError(
-            f"{OWNER_MODULE} does not publish {missing} yet; the diagram "
-            "vocabulary has one owner and this engine carries no copy"
-        )
     # The names were verified present above; a module cannot be typed.
-    return cast("DiagramOwner", owner)
+    return cast("DiagramOwner", _bind(REQUIRED_NAMES))
+
+
+def diagram_image_owner() -> DiagramImageOwner:
+    """Return the owner, checked to also draw diagrams into image files.
+
+    Raises:
+        DiagramError: Naming the owner module when it cannot be imported,
+            or the names (``diagram_write`` among them) it does not publish.
+    """
+    return cast("DiagramImageOwner", _bind(IMAGE_NAMES))
