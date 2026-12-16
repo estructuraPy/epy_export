@@ -158,3 +158,38 @@ def test_the_big_number_takes_the_declared_size_and_the_format_colours() -> (
         "color": f"var(--epy-{big['label_color']})",
     }
     assert ".epy-big-number" not in _rules(_style("magazine"))
+
+
+def test_a_pull_quote_tilt_and_shift_are_set_only_when_declared() -> None:
+    style = _style("magazine", "creative")
+    quote = style["composition"]["pull_quote"]
+
+    plain = _rules(_style("magazine"))["blockquote"]
+    moved = _rules(style)["blockquote"]
+
+    assert "transform" not in plain
+    assert moved["transform"] == (
+        f"translateX({quote['shift_mm']:g}mm) "
+        f"rotate({quote['rotate_deg']:g}deg)"
+    )
+    assert moved["margin-right"] == f"{abs(quote['shift_mm']):g}mm"
+
+
+def test_a_tilt_without_a_shift_adds_only_the_rotation() -> None:
+    style = edited(
+        _style("magazine", "creative"),
+        drop=("decorations.flow.pull_quote.shift_mm",),
+    )
+
+    moved = _rules(style)["blockquote"]
+
+    assert moved["transform"].startswith("rotate(")
+    assert "margin-right" not in moved
+
+
+def test_a_declared_pull_quote_is_set_between_two_rules() -> None:
+    plain = _rules(_style("magazine"))["blockquote"]
+    ruled = _rules(_style("magazine", "creative"))["blockquote"]
+
+    assert "border-bottom" not in plain
+    assert ruled["border-bottom"] == ruled["border-top"]

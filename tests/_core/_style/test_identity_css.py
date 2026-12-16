@@ -43,7 +43,8 @@ def test_a_page_format_adds_its_margins_and_composition() -> None:
     comic = identity_css("corporate", "comic")
     letter = identity_css("corporate", "letter")
 
-    assert magazine.startswith(plain)
+    assert identity_css("corporate", "book").startswith(plain)
+    assert not magazine.startswith(plain)
     assert "column-count: 2" in magazine
     assert "h2 + p::first-letter" in magazine
     assert "box-shadow" in comic
@@ -105,3 +106,13 @@ def test_an_identity_that_declares_the_flow_devices_draws_them() -> None:
     assert "margin-top" not in declared(
         identity_css("corporate", "magazine"), "blockquote"
     )
+
+
+def test_a_format_that_numbers_no_heading_removes_the_counters() -> None:
+    numbered = identity_css("creative")
+    magazine = identity_css("creative", "magazine")
+    book = identity_css("creative", "book")
+
+    assert "counter" in numbered
+    assert "counter" not in magazine
+    assert "counter" in book

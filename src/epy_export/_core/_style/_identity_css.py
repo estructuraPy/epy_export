@@ -37,6 +37,24 @@ def _profile(format_id: str) -> Mapping[str, Any]:
     return _door.load_document_profile(format_id)
 
 
+def _numbered_as(
+    layout: Mapping[str, Any], style: Mapping[str, Any]
+) -> Mapping[str, Any]:
+    """Return ``layout`` with the heading numbering the page format sets.
+
+    A page format may declare ``headings.numbering`` (a magazine or a memo
+    numbers no heading); the composed style carries the winner, and the
+    stylesheet follows it. Every other key stays the identity's own.
+    """
+    return {
+        **layout,
+        "headings": {
+            **layout["headings"],
+            "numbering": style["headings"]["numbering"],
+        },
+    }
+
+
 def identity_css(identity_id: str, format_id: str | None = None) -> str:
     """Return the CSS of one identity, composed with a page format.
 
@@ -65,14 +83,15 @@ def identity_css(identity_id: str, format_id: str | None = None) -> str:
     layout = _door.load_layout(identity_id)
     refused = (_door.door().LayoutError, _door.door().AssetError)
     try:
-        sheet = compile_style(
-            layout,
-            type_scale_factor=1.0,
-            fonts=resolve_style_fonts(layout),
-        )
+        fonts = resolve_style_fonts(layout)
         if format_id is None:
-            return sheet.css
+            return compile_style(
+                layout, type_scale_factor=1.0, fonts=fonts
+            ).css
         style = _door.compose_style(layout, _profile(format_id))
+        sheet = compile_style(
+            _numbered_as(layout, style), type_scale_factor=1.0, fonts=fonts
+        )
         rules = composition_rules(StyleReader(style))
     except refused as error:
         raise StyleError(str(error)) from error

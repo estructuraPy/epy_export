@@ -105,7 +105,7 @@ def _flow(reader: StyleReader) -> list[tuple[str, Declarations]]:
     ratios = rhythm()
     quote = "composition.pull_quote"
     declared = "decorations.flow"
-    quote_rule: Declarations = [
+    quote_rule: list[tuple[str, str]] = [
         ("font-family", HEADING_FACE),
         ("font-size", f"{num(reader.number(f'{quote}.size_pt'))}pt"),
         ("line-height", num(reader.number(f"{quote}.leading"))),
@@ -117,9 +117,22 @@ def _flow(reader: StyleReader) -> list[tuple[str, Declarations]]:
         ),
         ("margin-left", f"{num(reader.number(f'{quote}.indent_mm'))}mm"),
     ]
+    if reader.maybe(f"{declared}.pull_quote") is not None:
+        quote_rule.append(("border-bottom", dict(quote_rule)["border-top"]))
     if reader.maybe(f"{declared}.pull_quote.gap_mm") is not None:
         gap = f"{num(reader.number(f'{quote}.gap_mm'))}mm"
         quote_rule += [("margin-top", gap), ("margin-bottom", gap)]
+    shift = reader.maybe(f"{declared}.pull_quote.shift_mm")
+    tilt = reader.maybe(f"{declared}.pull_quote.rotate_deg")
+    moves: list[str] = []
+    if shift is not None:
+        offset = reader.number(f"{quote}.shift_mm")
+        moves.append(f"translateX({num(offset)}mm)")
+        quote_rule.append(("margin-right", f"{num(abs(offset))}mm"))
+    if tilt is not None:
+        moves.append(f"rotate({num(reader.number(f'{quote}.rotate_deg'))}deg)")
+    if moves:
+        quote_rule.append(("transform", " ".join(moves)))
     return [
         (
             "body",
