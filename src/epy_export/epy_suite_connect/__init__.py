@@ -115,6 +115,7 @@ if TYPE_CHECKING:
     from epy_export._ui.app_header import AppHeader, install_header
     from epy_export._ui.appearance_gallery import AppearanceGallery
     from epy_export._ui.diagram_insert import DiagramInsertDialog
+    from epy_export._ui.reconcile_dialog import ReconcileDialog, ReconcileError
     from epy_export._ui.schematic import (
         SCHEMATIC_ROLES,
         SchematicError,
@@ -147,6 +148,8 @@ __all__ = [
     "FileAssociation",
     "Handoff",
     "HandoffError",
+    "ReconcileDialog",
+    "ReconcileError",
     "SchematicError",
     "SchematicRegion",
     "StyleError",
@@ -225,6 +228,8 @@ _QT_EXPORTS = {
     "custom_thumbnail": "_thumbnails",
     "format_thumbnail": "_thumbnails",
     "identity_thumbnail": "_thumbnails",
+    "ReconcileDialog": "reconcile_dialog",
+    "ReconcileError": "reconcile_dialog",
     "ThemeController": "theme_manager",
     "ThemeEditorDialog": "theme_manager",
     "ThemePreview": "_theme_preview",
