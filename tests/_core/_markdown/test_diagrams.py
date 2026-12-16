@@ -22,6 +22,9 @@ class Owner:
     def diagram_sample(self, kind: str, language: str) -> str:
         return f"{kind} sample {language}"
 
+    def diagram_kind_of(self, source: str) -> str:
+        return "flowchart"
+
     def diagram_validate(self, kind: str, source: str) -> None:
         if "bad" in source:
             raise ValueError("token 'bad' is not allowed")

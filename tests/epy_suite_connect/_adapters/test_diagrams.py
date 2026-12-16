@@ -56,3 +56,14 @@ def test_the_image_owner_also_needs_diagram_write(
         binding.diagram_image_owner()
     module.diagram_write = lambda *args: None  # type: ignore[attr-defined]
     assert binding.diagram_image_owner() is module
+
+
+def test_an_owner_without_diagram_kind_of_is_refused_by_name(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    names = tuple(n for n in binding.REQUIRED_NAMES if n != "diagram_kind_of")
+    monkeypatch.setitem(sys.modules, binding.OWNER_MODULE, _owner(names))
+
+    assert "diagram_kind_of" in binding.REQUIRED_NAMES
+    with pytest.raises(DiagramError, match="diagram_kind_of"):
+        binding.diagram_owner()

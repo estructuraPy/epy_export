@@ -31,6 +31,7 @@ REQUIRED_NAMES = (
     "diagram_kinds",
     "diagram_kind_name",
     "diagram_sample",
+    "diagram_kind_of",
     "diagram_validate",
     "diagram_html",
 )
