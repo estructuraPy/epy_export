@@ -22,6 +22,7 @@ __all__ = ["composition_rules"]
 MODES = {"flow": "flow", "panels": "panels", "form": "form"}
 HEADING_FACE = "var(--epy-font-heading)"
 SECTION_KEYS = ("columns", "gutter_mm", "rule_pt")
+FORM_BLOCK_CLASS = "epy-form-block"
 
 
 def _margins(reader: StyleReader) -> list[tuple[str, Declarations]]:
@@ -166,13 +167,18 @@ def _panels(reader: StyleReader) -> list[tuple[str, Declarations]]:
 def _form(reader: StyleReader) -> list[tuple[str, Declarations]]:
     """A form is the plain block flow: its margins and its paragraph gap.
 
-    A form that declares ``block_parskip_pt`` sets its own gap between
-    paragraphs, so its height does not depend on the identity's spacing.
+    A form that declares ``block_parskip_pt`` sets the gap between
+    paragraphs INSIDE its blocks only (the owner's ``form_blocks_latex``
+    opens that gap in the head group and in the closing box), so the form's
+    height does not depend on the identity's spacing there. The body's own
+    paragraphs keep the identity's gap: the rule is scoped to the
+    paragraphs of an element of class ``FORM_BLOCK_CLASS``, the mark of a
+    non-body block of the form, never to every ``p``.
     """
     if reader.maybe("composition.block_parskip_pt") is None:
         return []
     gap = num(reader.number("composition.block_parskip_pt"))
-    return [("p", [("margin-block", f"0 {gap}pt")])]
+    return [(f".{FORM_BLOCK_CLASS} p", [("margin-block", f"0 {gap}pt")])]
 
 
 _COMPOSED = {"flow": _flow, "panels": _panels, "form": _form}

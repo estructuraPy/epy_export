@@ -8,7 +8,10 @@ from typing import Any
 import pytest
 
 from epy_export._core._style import StyleReader, _door
-from epy_export._core._style._composition import composition_rules
+from epy_export._core._style._composition import (
+    FORM_BLOCK_CLASS,
+    composition_rules,
+)
 from epy_export._core._style._door import door
 
 from ._support import edited
@@ -106,8 +109,24 @@ def test_a_form_is_the_plain_flow_with_its_own_margins(
     if declared is None:
         assert list(rules) == ["@page"]
     else:
-        assert list(rules) == ["@page", "p"]
-        assert rules["p"]["margin-block"] == f"0 {declared:g}pt"
+        scoped = f".{FORM_BLOCK_CLASS} p"
+        assert list(rules) == ["@page", scoped]
+        assert rules[scoped]["margin-block"] == f"0 {declared:g}pt"
+
+
+def test_the_paragraph_gap_of_a_form_never_reaches_the_body_paragraphs() -> (
+    None
+):
+    """The owner opens the gap inside the form's blocks, not in the body."""
+    style = _style("quotation")
+    assert "block_parskip_pt" in style["composition"]
+
+    selectors = list(_rules(style))
+
+    assert "p" not in selectors
+    gap_rules = [s for s in selectors if s != "@page"]
+    assert gap_rules == [f".{FORM_BLOCK_CLASS} p"]
+    assert all(s.startswith(f".{FORM_BLOCK_CLASS} ") for s in gap_rules)
 
 
 def test_a_form_without_a_paragraph_gap_sets_only_its_margins() -> None:
