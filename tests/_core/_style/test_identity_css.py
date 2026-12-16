@@ -91,3 +91,17 @@ def test_a_composition_the_translation_lacks_raises_the_named_error(
 
     with pytest.raises(StyleError, match="composition.mode"):
         identity_css(layout["layout_id"], "comic")
+
+
+def test_an_identity_that_declares_the_flow_devices_draws_them() -> None:
+    css = identity_css("creative", "magazine")
+    quote = declared(css, "blockquote")
+    gap = _door.load_layout("creative")["decorations"]["flow"]["pull_quote"][
+        "gap_mm"
+    ]
+
+    assert quote["margin-top"] == quote["margin-bottom"] == f"{gap:g}mm"
+    assert declared(css, ".epy-big-number")["font-size"] == "32pt"
+    assert "margin-top" not in declared(
+        identity_css("corporate", "magazine"), "blockquote"
+    )

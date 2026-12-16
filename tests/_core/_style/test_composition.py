@@ -129,3 +129,32 @@ def test_a_section_missing_its_gutter_is_refused_by_its_path() -> None:
 
     with pytest.raises(door().LayoutError, match=r"sections\.0\.gutter_mm"):
         _rules(style)
+
+
+def test_a_pull_quote_gap_is_set_only_when_the_identity_declares_it() -> None:
+    plain = _rules(_style("magazine"))["blockquote"]
+    declared = _rules(_style("magazine", "creative"))["blockquote"]
+    gap = _style("magazine", "creative")["composition"]["pull_quote"]["gap_mm"]
+
+    assert "margin-top" not in plain
+    assert declared["margin-top"] == declared["margin-bottom"] == f"{gap:g}mm"
+
+
+def test_the_big_number_takes_the_declared_size_and_the_format_colours() -> (
+    None
+):
+    style = _style("magazine", "creative")
+    big = style["composition"]["big_number"]
+
+    rules = _rules(style)
+
+    number = rules[".epy-big-number"]
+    assert number["font-size"] == f"{big['size_pt']:g}pt"
+    assert number["color"] == f"var(--epy-{big['color']})"
+    assert number["font-family"] == f"var(--epy-font-{big['font']})"
+    assert rules[".callout-important"]["flex-direction"] == "column"
+    assert rules[".callout-important .callout-title"] == {
+        "order": "1",
+        "color": f"var(--epy-{big['label_color']})",
+    }
+    assert ".epy-big-number" not in _rules(_style("magazine"))

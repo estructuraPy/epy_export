@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 
+from epy_export._core._style._big_number import BIG_NUMBER_CLASS
 from epy_export._core._style._css import Declarations, num
 from epy_export._core._style._door import layout_error
 from epy_export._core._style._reader import StyleReader
@@ -55,6 +56,44 @@ def _first_section(reader: StyleReader) -> Mapping[str, float]:
     return sections[0]
 
 
+def _big_number(reader: StyleReader) -> list[tuple[str, Declarations]]:
+    """The big-number device, for an identity that declares it."""
+    device = "composition.big_number"
+    if reader.maybe("decorations.flow.big_number") is None:
+        return []
+    font = f"var(--epy-font-{reader.get(f'{device}.font')})"
+    label = reader.role_at(f"{device}.label_color")
+    rules: list[tuple[str, Declarations]] = [
+        (
+            f".{BIG_NUMBER_CLASS}",
+            [
+                ("display", "block"),
+                ("font-family", font),
+                (
+                    "font-size",
+                    f"{num(reader.number(f'{device}.size_pt'))}pt",
+                ),
+                ("line-height", "1"),
+                ("color", reader.role_at(f"{device}.color")),
+            ],
+        )
+    ]
+    for kind in reader.get(f"{device}.kinds"):
+        rules.append(
+            (
+                f".callout-{kind}",
+                [("display", "flex"), ("flex-direction", "column")],
+            )
+        )
+        rules.append(
+            (
+                f".callout-{kind} .callout-title",
+                [("order", "1"), ("color", label)],
+            )
+        )
+    return rules
+
+
 def _flow(reader: StyleReader) -> list[tuple[str, Declarations]]:
     """Columns from the first section, drop cap and pull quote."""
     section = _first_section(reader)
@@ -65,6 +104,22 @@ def _flow(reader: StyleReader) -> list[tuple[str, Declarations]]:
     lines = reader.number("composition.drop_cap.lines")
     ratios = rhythm()
     quote = "composition.pull_quote"
+    declared = "decorations.flow"
+    quote_rule: Declarations = [
+        ("font-family", HEADING_FACE),
+        ("font-size", f"{num(reader.number(f'{quote}.size_pt'))}pt"),
+        ("line-height", num(reader.number(f"{quote}.leading"))),
+        ("color", reader.role_at(f"{quote}.color")),
+        (
+            "border-top",
+            f"{num(reader.number(f'{quote}.rule_pt'))}pt solid "
+            f"{reader.role_at(f'{quote}.rule_color')}",
+        ),
+        ("margin-left", f"{num(reader.number(f'{quote}.indent_mm'))}mm"),
+    ]
+    if reader.maybe(f"{declared}.pull_quote.gap_mm") is not None:
+        gap = f"{num(reader.number(f'{quote}.gap_mm'))}mm"
+        quote_rule += [("margin-top", gap), ("margin-bottom", gap)]
     return [
         (
             "body",
@@ -92,24 +147,8 @@ def _flow(reader: StyleReader) -> list[tuple[str, Declarations]]:
                 ),
             ],
         ),
-        (
-            "blockquote",
-            [
-                ("font-family", HEADING_FACE),
-                ("font-size", f"{num(reader.number(f'{quote}.size_pt'))}pt"),
-                ("line-height", num(reader.number(f"{quote}.leading"))),
-                ("color", reader.role_at(f"{quote}.color")),
-                (
-                    "border-top",
-                    f"{num(reader.number(f'{quote}.rule_pt'))}pt solid "
-                    f"{reader.role_at(f'{quote}.rule_color')}",
-                ),
-                (
-                    "margin-left",
-                    f"{num(reader.number(f'{quote}.indent_mm'))}mm",
-                ),
-            ],
-        ),
+        ("blockquote", quote_rule),
+        *_big_number(reader),
     ]
 
 

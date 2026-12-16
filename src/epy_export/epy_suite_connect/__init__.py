@@ -85,6 +85,7 @@ from epy_export._core._style._appearance import (
     identity_ids,
 )
 from epy_export._core._style._appearance import label as appearance_label
+from epy_export._core._style._big_number import mark_big_numbers
 from epy_export._core._style._identity_css import StyleError, identity_css
 from epy_export._core._workspace import (
     WorkspaceError,
@@ -220,6 +221,7 @@ __all__ = [
     "get_suite_info",
     "handoff",
     "identity_css",
+    "mark_big_numbers",
     "identity_ids",
     "identity_thumbnail",
     "image_markdown",
