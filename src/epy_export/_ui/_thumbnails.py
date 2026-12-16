@@ -74,6 +74,8 @@ UNSPECIFIED_BAR_MM = 12.0
 """Width of the bar that stands for a decoration text with no width."""
 LINE_FRACTION = 0.45
 LARGE_LINE_FRACTION = 0.62
+LOGO_ASPECT = 2.5
+"""Width of a logo placeholder as a multiple of its height."""
 LARGE_LINE_PT = 14.0
 ITEM_ROWS = 4
 SERIES_BARS = 6
@@ -746,6 +748,7 @@ def _form_height(block: FormBlock) -> float:
         "items": (1 + ITEM_ROWS) * size * 1.9,
         "totals": block.rows * size * 1.6,
         "signature": block.height_mm,
+        "logo": block.height_mm,
         "body": 0.0,
     }
     return block.space_before_mm + heights[block.kind] + block.space_after_mm
@@ -763,6 +766,10 @@ def _form_block(
         width = w * (LARGE_LINE_FRACTION if large else LINE_FRACTION)
         left = x + (w - width if block.align == "right" else 0.0)
         sheet.bar(left, y, width, bar_px, ACCENT if large else INK)
+    elif block.kind == "logo":
+        width = block.height_mm * LOGO_ASPECT
+        left = x + (w - width if block.align == "right" else 0.0)
+        sheet.bar(left, y, width, sheet.px(block.height_mm), ACCENT)
     elif block.kind == "rule":
         sheet.hline(x, y, w, sheet.pen_px(block.pt), INK)
     elif block.kind == "fields":

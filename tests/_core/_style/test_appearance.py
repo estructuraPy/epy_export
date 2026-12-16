@@ -151,6 +151,20 @@ def test_the_formats_declare_their_composition() -> None:
     assert 0 < report.columns[0][0][1] < report.page_mm[0]
 
 
+def test_a_logo_block_takes_its_height_and_alignment() -> None:
+    block = ap._form_block(
+        {
+            "kind": "logo",
+            "height_mm": 16,
+            "align": "right",
+            "space_after_mm": 3,
+        }
+    )
+    assert block.kind == "logo"
+    assert (block.height_mm, block.align) == (16.0, "right")
+    assert block.space_after_mm == 3.0
+
+
 def test_a_form_block_of_an_unknown_kind_is_refused() -> None:
     with pytest.raises(ap.AppearanceError, match="form block kind 'hologram'"):
         ap._form_block({"kind": "hologram"})
