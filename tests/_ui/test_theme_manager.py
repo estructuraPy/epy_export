@@ -243,6 +243,7 @@ def test_the_controller_populates_and_applies_an_action(
         key="theme",
         language="en",
         on_apply=applied.append,
+        theme_radios=True,
     )
     controller.populate()
     assert controller.menu is None
@@ -283,7 +284,8 @@ def test_the_controller_falls_back_to_applying_the_theme_itself(
 ) -> None:
     app = _App()
     controller = theme_manager.ThemeController(
-        app, _Settings(), on_apply=None  # type: ignore[arg-type]
+        app, _Settings(), on_apply=None,  # type: ignore[arg-type]
+        theme_radios=True,
     )
     controller.apply("academic", persist=False)
     assert app.sheet == _theme.qss("academic")
@@ -300,6 +302,7 @@ def test_the_controller_adopts_a_namespace_and_the_running_app(
         None,
         _Settings(),  # type: ignore[arg-type]
         namespace="inbox",
+        theme_radios=True,
     )
     assert _theme.namespace() == "inbox"
     assert controller.app is QApplication.instance()
@@ -327,6 +330,7 @@ def test_browse_applies_the_chosen_theme(
         _App(),
         _Settings(),  # type: ignore[arg-type]
         on_apply=applied.append,
+        theme_radios=True,
     )
     controller.browse()
     assert applied == ["academic"]
@@ -399,6 +403,7 @@ def test_create_saves_and_applies_the_new_theme(
         _App(),
         _Settings(),  # type: ignore[arg-type]
         on_apply=applied.append,
+        theme_radios=True,
     )
     controller.create()
     assert editor.opened_with["base_theme_id"] == _theme.DEFAULT_THEME
@@ -415,6 +420,7 @@ def test_create_stops_when_the_editor_is_cancelled(
         _App(),
         _Settings(),  # type: ignore[arg-type]
         on_apply=applied.append,
+        theme_radios=True,
     )
     editor.answer = QDialog.DialogCode.Rejected
     controller.create()
@@ -440,7 +446,8 @@ def test_create_reports_a_save_error(
 
     monkeypatch.setattr(_theme, "save_user_theme", _fail)
     controller = theme_manager.ThemeController(
-        _App(), _Settings()  # type: ignore[arg-type]
+        _App(), _Settings(),  # type: ignore[arg-type]
+        theme_radios=True,
     )
     controller.create()
     assert len(warnings) == 1
@@ -454,6 +461,7 @@ def test_edit_stops_when_the_editor_is_cancelled(
         _App(),
         _Settings(),  # type: ignore[arg-type]
         on_apply=applied.append,
+        theme_radios=True,
     )
     editor.answer = QDialog.DialogCode.Rejected
     controller.edit()
@@ -469,6 +477,7 @@ def test_edit_clones_a_bundled_theme(
         _App(),
         _Settings(),  # type: ignore[arg-type]
         on_apply=applied.append,
+        theme_radios=True,
     )
     controller.edit()
     assert editor.opened_with["base_theme_id"] == _theme.DEFAULT_THEME
@@ -488,6 +497,7 @@ def test_edit_updates_a_custom_theme(
         _App(),
         _Settings(theme=theme_id),  # type: ignore[arg-type]
         on_apply=applied.append,
+        theme_radios=True,
     )
     controller.edit()
     assert editor.opened_with["base_theme_id"] is None
@@ -513,7 +523,8 @@ def test_edit_reports_a_save_error(
 
     monkeypatch.setattr(_theme, "save_user_theme", _fail)
     controller = theme_manager.ThemeController(
-        _App(), _Settings()  # type: ignore[arg-type]
+        _App(), _Settings(),  # type: ignore[arg-type]
+        theme_radios=True,
     )
     controller.edit()
     assert len(warnings) == 1
@@ -529,7 +540,8 @@ def test_delete_says_so_when_there_is_nothing_to_delete(
         lambda *_a, **_k: messages.append(_a),
     )
     controller = theme_manager.ThemeController(
-        _App(), _Settings()  # type: ignore[arg-type]
+        _App(), _Settings(),  # type: ignore[arg-type]
+        theme_radios=True,
     )
     controller.delete()
     assert len(messages) == 1
@@ -557,6 +569,7 @@ def test_delete_removes_the_chosen_theme_and_clears_its_settings(
         _App(),
         settings,  # type: ignore[arg-type]
         on_apply=applied.append,
+        theme_radios=True,
     )
     controller.delete()
     assert theme_id not in _theme.names()
@@ -572,7 +585,8 @@ def test_delete_stops_when_cancelled_or_not_confirmed(
         "Kept", dict(_theme.palette("craft"))
     )
     controller = theme_manager.ThemeController(
-        _App(), _Settings()  # type: ignore[arg-type]
+        _App(), _Settings(),  # type: ignore[arg-type]
+        theme_radios=True,
     )
     monkeypatch.setattr(
         theme_manager.QInputDialog,
@@ -617,6 +631,7 @@ def test_delete_leaves_settings_that_name_another_theme(
         _App(),
         settings,  # type: ignore[arg-type]
         on_apply=lambda _name: None,
+        theme_radios=True,
     )
     controller.delete()
     assert theme_id not in _theme.names()
@@ -628,7 +643,8 @@ def test_set_language_retranslates_an_attached_menu(
     qt_app: object,
 ) -> None:
     controller = theme_manager.ThemeController(
-        _App(), _Settings()  # type: ignore[arg-type]
+        _App(), _Settings(),  # type: ignore[arg-type]
+        theme_radios=True,
     )
     controller.set_language("en")
     menu = QMenu()
@@ -650,6 +666,7 @@ def test_edit_targets_the_theme_it_is_given_not_the_one_in_force(
         _App(),
         _Settings(),  # type: ignore[arg-type]
         on_apply=[].append,
+        theme_radios=True,
     )
 
     controller.edit(mine)
@@ -660,7 +677,8 @@ def test_edit_targets_the_theme_it_is_given_not_the_one_in_force(
 
 def test_edit_refuses_a_name_that_is_no_theme(editor: type[_Editor]) -> None:
     controller = theme_manager.ThemeController(
-        _App(), _Settings()  # type: ignore[arg-type]
+        _App(), _Settings(),  # type: ignore[arg-type]
+        theme_radios=True,
     )
 
     with pytest.raises(ValueError, match="'nope' is not a theme"):
@@ -676,6 +694,7 @@ def test_the_edit_menu_entry_edits_the_theme_in_force(
         _App(),
         _Settings(),  # type: ignore[arg-type]
         on_apply=[].append,
+        theme_radios=True,
     )
     controller.attach(QMenu())
     wanted = theme_manager._tr("es", "edit")
@@ -727,6 +746,7 @@ def test_delete_takes_the_id_of_the_selected_tile(
         _Settings(),  # type: ignore[arg-type]
         on_apply=lambda _name: None,
         language="en",
+        theme_radios=True,
     )
 
     controller.delete(doomed)
@@ -745,6 +765,7 @@ def test_delete_by_id_keeps_the_theme_when_not_confirmed(
         _App(),
         _Settings(),  # type: ignore[arg-type]
         on_apply=lambda _name: None,
+        theme_radios=True,
     )
     controller.delete(kept)
     assert kept in _theme.names()
@@ -758,6 +779,7 @@ def test_delete_by_id_refuses_unknown_and_built_in_without_asking(
         _App(),
         _Settings(),  # type: ignore[arg-type]
         on_apply=lambda _name: None,
+        theme_radios=True,
     )
     with pytest.raises(_theme.ThemeError, match="'nope' is not a theme"):
         controller.delete("nope")
@@ -942,6 +964,7 @@ def test_the_controller_keeps_themes_in_the_app_supplied_store(
         language="en",
         on_apply=applied.append,
         store=store,
+        theme_radios=True,
     )
     menu = QMenu()
     try:
@@ -981,6 +1004,7 @@ def test_the_controller_offers_only_the_ids_of_a_filtered_door_store(
         _Settings(theme="craft"),  # type: ignore[arg-type]
         on_apply=applied.append,
         store=DoorThemeStore(document),
+        theme_radios=True,
     )
     menu = QMenu()
     try:
@@ -991,5 +1015,169 @@ def test_the_controller_offers_only_the_ids_of_a_filtered_door_store(
         assert applied == []
         with pytest.raises(ValueError, match="'craft' is not a theme"):
             controller.edit("craft")
+    finally:
+        menu.deleteLater()
+
+
+class _DefaultsStore(_MemoryStore):
+    """A store that owns one default of its own beside the theme."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.page_format = "letter"
+
+    def extra_defaults(self) -> dict[str, str]:
+        return {"page_format_default": self.page_format}
+
+
+def test_set_default_also_stores_the_defaults_the_store_owns(
+    qt_app: object,
+) -> None:
+    store = _DefaultsStore()
+    settings = _Settings()
+    controller = theme_manager.ThemeController(
+        _App(),
+        settings,  # type: ignore[arg-type]
+        on_apply=lambda _name: None,
+        store=store,
+        theme_radios=True,
+    )
+
+    controller.set_default()
+
+    assert settings.value("theme_default") == "mine"
+    assert settings.value("page_format_default") == "letter"
+
+
+def test_set_default_stores_only_the_theme_for_a_store_without_extras(
+    qt_app: object,
+) -> None:
+    settings = _Settings()
+    controller = theme_manager.ThemeController(
+        _App(),
+        settings,  # type: ignore[arg-type]
+        on_apply=lambda _name: None,
+        store=_MemoryStore(),
+        theme_radios=True,
+    )
+
+    controller.set_default()
+
+    assert settings.values == {"theme_default": "mine"}
+
+
+def test_the_actions_the_app_keeps_survive_every_rebuild(
+    qt_app: object,
+) -> None:
+    controller = theme_manager.ThemeController(
+        _App(),
+        _Settings(),  # type: ignore[arg-type]
+        on_apply=lambda _name: None,
+        store=_MemoryStore(),
+        theme_radios=True,
+    )
+    menu = QMenu()
+    try:
+        gallery = menu.addAction("Gallery")
+        page = menu.addAction("Page format")
+        controller.attach(menu, keep=[gallery, page])
+        first = [a.text() for a in menu.actions() if a.text()]
+        controller.set_language("es")
+        second = [a.text() for a in menu.actions() if a.text()]
+
+        assert first[:3] == ["Gallery", "Page format", "Mine"]
+        assert second[:3] == ["Gallery", "Page format", "Mine"]
+        assert menu.actions().count(gallery) == 1
+        assert menu.actions().count(page) == 1
+        assert second.count("Mine") == 1
+    finally:
+        menu.deleteLater()
+
+
+def test_without_the_radio_list_the_menu_shows_no_theme_entries(
+    qt_app: object,
+) -> None:
+    controller = theme_manager.ThemeController(
+        _App(),
+        _Settings(),  # type: ignore[arg-type]
+        on_apply=lambda _name: None,
+        language="en",
+        store=_MemoryStore(),
+        theme_radios=False,
+    )
+    menu = QMenu()
+    try:
+        controller.attach(menu)
+
+        assert controller.actions == {}
+        assert "Mine" not in [a.text() for a in menu.actions()]
+        assert any(a.text() == "Browse themes..." for a in menu.actions())
+        controller.sync()
+    finally:
+        menu.deleteLater()
+
+
+def test_the_controller_requires_the_radio_choice_to_be_declared(
+    qt_app: object,
+) -> None:
+    with pytest.raises(TypeError, match="theme_radios"):
+        theme_manager.ThemeController(  # type: ignore[call-arg]
+            _App(),
+            _Settings(),  # type: ignore[arg-type]
+            on_apply=lambda _name: None,
+        )
+
+
+def test_the_startup_theme_honours_a_default_the_store_offers() -> None:
+    store = _MemoryStore()
+    store.themes["tailor"] = dict(store.themes["mine"], name="Tailor")
+
+    chosen = theme_manager.initial_theme(
+        _Settings(theme_default="tailor"), store=store
+    )
+    stored = theme_manager.initial_theme(
+        _Settings(theme="tailor"), store=store
+    )
+    empty = theme_manager.initial_theme(_Settings(), store=store)
+    foreign = theme_manager.initial_theme(
+        _Settings(theme_default="technical"), store=store
+    )
+
+    assert (chosen, stored) == ("tailor", "tailor")
+    assert empty == foreign == store.fallback_id()
+
+
+def test_the_contrast_and_dump_helpers_are_the_door_s_own() -> None:
+    from epy_export import epy_suite_connect as door
+
+    assert door.contrast is _theme_style.contrast
+    assert door.dump_theme is _theme_style.dump_theme
+    assert door.DefaultsOwner is theme_manager.DefaultsOwner
+    assert door.contrast("#000000") == "#ffffff"
+    assert door.dump_theme({"colors": {"a": "#fff", "b": "#000"}}) == (
+        '{\n  "colors": {"a": "#fff", "b": "#000"}\n}\n'
+    )
+
+
+def test_an_action_of_another_owner_leaves_the_menu_without_being_deleted(
+    qt_app: object,
+) -> None:
+    from PySide6.QtGui import QAction
+
+    controller = theme_manager.ThemeController(
+        _App(),
+        _Settings(),  # type: ignore[arg-type]
+        on_apply=lambda _name: None,
+        store=_MemoryStore(),
+        theme_radios=True,
+    )
+    menu = QMenu()
+    foreign = QAction("Foreign")
+    try:
+        menu.addAction(foreign)
+        controller.attach(menu)
+
+        assert foreign not in menu.actions()
+        assert foreign.text() == "Foreign"
     finally:
         menu.deleteLater()
