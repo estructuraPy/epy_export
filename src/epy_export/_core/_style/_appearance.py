@@ -202,6 +202,9 @@ class FormatLook:
 
     ``mode`` is ``columns`` (a plain flow of ``columns`` columns), ``flow``
     (a magazine grid that changes by section), ``panels`` or ``form``.
+    ``art`` is the opening and per-page art of a flow format as one
+    identity declares it, bottom first, and ``page_rgb`` that identity's
+    paper; both are empty when the format is drawn without an identity.
     """
 
     format_id: str
@@ -222,6 +225,8 @@ class FormatLook:
     contents: bool = False
     two_sided: bool = False
     block_parskip_pt: float = 0.0
+    art: tuple[Shape, ...] = ()
+    page_rgb: RGB | None = None
 
 
 def _read(stem: str) -> dict[str, Any]:
@@ -565,19 +570,37 @@ def _columns(format_id: str, style: Mapping[str, Any]) -> FormatLook:
 _COMPOSED = {"flow": _flow, "panels": _panels, "form": _form}
 
 
+def _flow_art(style: Mapping[str, Any]) -> tuple[Shape, ...]:
+    """Resolve the per-page art, then the opening art, of a flow style."""
+    page_mm = _door.page_size_mm(style)
+    return tuple(
+        _shape(item)
+        for item in (
+            *_door.resolve_folio(style, page_mm, NEUTRAL_LANGUAGE, 0),
+            *_door.resolve_opening(style, page_mm, NEUTRAL_LANGUAGE),
+        )
+    )
+
+
 @cache
-def format_look(format_id: str) -> FormatLook:
+def format_look(format_id: str, identity_id: str | None = None) -> FormatLook:
     """Return what the miniature page of ``format_id`` draws.
 
-    The composition is carried by whichever identity epy_docs lists first:
-    the grid, the panels and the form blocks do not depend on it.
+    Without ``identity_id`` the composition is carried by whichever
+    identity epy_docs lists first and nothing of an identity is drawn: the
+    grid, the panels and the form blocks do not depend on it. With an
+    identity, a flow format also carries that identity's opening and
+    per-page art on its own paper, so the miniature shows the document the
+    pair prints.
 
     Raises:
-        AppearanceError: If epy_docs does not publish the format, or
-            declares a composition the thumbnails cannot draw.
+        AppearanceError: If epy_docs does not publish the format or the
+            identity, or declares a composition the thumbnails cannot draw.
     """
     _known(FORMAT, format_id)
-    layout = _door.load_layout(identity_ids()[0])
+    if identity_id is not None:
+        _known(IDENTITY, identity_id)
+    layout = _door.load_layout(identity_id or identity_ids()[0])
     profile = _door.load_document_profile(format_id)
     style = _door.compose_style(layout, profile)
     traits = {
@@ -596,4 +619,11 @@ def format_look(format_id: str) -> FormatLook:
             f"page format {format_id!r} has composition mode {mode!r}; "
             f"drawable modes are {sorted(_COMPOSED)}"
         )
-    return replace(_COMPOSED[mode](format_id, style), **traits)
+    look = replace(_COMPOSED[mode](format_id, style), **traits)
+    if identity_id is None or mode != "flow":
+        return look
+    return replace(
+        look,
+        art=_flow_art(style),
+        page_rgb=_door.role_rgb(layout, "page"),
+    )

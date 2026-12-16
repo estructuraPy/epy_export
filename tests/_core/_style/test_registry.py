@@ -209,3 +209,94 @@ def test_a_deferred_key_names_its_stage_and_why() -> None:
         assert len(item["reason"]) > 20, item["path"]
     entries = _registry.registry().group("deferred")
     assert all(e.note for e in entries)
+
+
+def test_every_unknown_key_of_a_layout_is_named_at_once() -> None:
+    style = {
+        "layout_id": "tiny",
+        "decorations": {"flow": {"future": 1, "later": [2]}},
+        "brand_new": 1,
+    }
+
+    with pytest.raises(door().LayoutError) as caught:
+        _registry.consumed_paths(style)
+
+    message = str(caught.value)
+    assert message.startswith("layout 'tiny': ")
+    for path in (
+        "decorations.flow.future",
+        "decorations.flow.later",
+        "brand_new",
+    ):
+        assert path in message
+    assert "3 keys are not in the engine X style registry" in message
+
+
+def test_the_flow_art_of_creative_is_read_by_the_decoration_drawer(
+    layouts: Mapping[str, Mapping[str, Any]],
+) -> None:
+    layout = layouts["creative"]
+
+    drawn = _registry.consumed_paths(layout, _registry.DECORATIONS)
+    composed = _registry.consumed_paths(layout, _registry.COMPOSITION)
+
+    assert {"decorations.flow.opening", "decorations.flow.folio"} <= drawn
+    assert composed
+    assert all(p.startswith("decorations.flow.pull_quote.") for p in composed)
+    assert composed.isdisjoint(drawn)
+
+
+def test_a_composition_key_names_the_composed_path_it_is_read_from() -> None:
+    entries = [
+        e
+        for e in _registry.registry().group("consumed")
+        if e.reader == _registry.COMPOSITION
+    ]
+
+    assert entries
+    for entry in entries:
+        assert entry.via == entry.path.replace(
+            "decorations.flow.", "composition."
+        )
+
+
+def test_the_composition_keys_are_read_by_the_composition_rules(
+    layouts: Mapping[str, Mapping[str, Any]],
+) -> None:
+    from epy_export._core._style._composition import composition_rules
+    from epy_export._core._style._door import (
+        compose_style,
+        load_document_profile,
+    )
+    from epy_export._core._style._reader import StyleReader
+
+    layout = layouts["creative"]
+    style = compose_style(layout, load_document_profile("magazine"))
+    reader = StyleReader(style)
+
+    composition_rules(reader)
+
+    for path in _registry.consumed_paths(layout, _registry.COMPOSITION):
+        entry = _registry.classify(path)
+        assert entry is not None
+        assert entry.via in reader.paths, entry.via
+        leaf = path.split(".", 2)[2]
+        declared = layout["decorations"]["flow"]
+        for key in leaf.split("."):
+            declared = declared[key]
+        assert reader.get(entry.via) == declared
+
+
+def test_the_undrawn_keys_of_a_layout_are_listed_with_reason_and_stage(
+    layouts: Mapping[str, Mapping[str, Any]],
+) -> None:
+    missed = _registry.undrawn(layouts["creative"])
+
+    assert [m.path for m in missed] == [
+        "decorations.flow.pull_quote.gap_mm",
+        "decorations.flow.big_number.size_pt",
+    ]
+    assert all(m.reason and m.stage for m in missed)
+    assert _registry.undrawn(layouts["corporate"]) == ()
+    assert _registry.undrawn(layouts["creative"], "callouts") != ()
+    assert _registry.undrawn(layouts["creative"], "nothing") == ()

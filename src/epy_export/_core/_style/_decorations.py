@@ -13,12 +13,19 @@ Tokens in a text (``{title}``, ``{page}``...) are filled from the
 caller's fields. A token with no field is refused by name: a decoration
 never prints an empty hole, and the caller decides what an absent value
 means before it asks for the drawing.
+
+A flow format (a magazine) carries two more drawings that its identity may
+declare under ``decorations.flow``: the opening page art and the art of
+every page (``folio``). The identity door merges them into the composed
+style; ``draw_flow_art`` draws them from there, one part and one page at a
+time, and reports the declared decorations this engine does not draw.
 """
 
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 from typing import Any
 
 from epy_export._core._style._css import num
@@ -26,12 +33,22 @@ from epy_export._core._style._door import (
     decoration_error,
     door,
     resolve_decorations,
+    resolve_folio,
+    resolve_opening,
 )
 from epy_export._core._style._fonts import space_advance_em
 from epy_export._core._style._glyphs import wrap_companion_text
 from epy_export._core._style._reader import StyleReader
+from epy_export._core._style._registry import Undrawn, undrawn
 
-__all__ = ["draw_decoration", "fitted_canvas", "section_break_canvas"]
+__all__ = [
+    "FLOW_PARTS",
+    "FlowArt",
+    "draw_decoration",
+    "draw_flow_art",
+    "fitted_canvas",
+    "section_break_canvas",
+]
 
 TOKEN = re.compile(r"\{([a-z_]+)\}")
 POINT_IN_MM = 25.4 / 72
@@ -61,9 +78,7 @@ def section_break_canvas(
     return (text_width_mm, height)
 
 
-def fitted_canvas(
-    layout: Mapping[str, Any], name: str
-) -> tuple[float, float]:
+def fitted_canvas(layout: Mapping[str, Any], name: str) -> tuple[float, float]:
     """Return the reference size of the fitted shape ``name``.
 
     The caller scales the drawing to the real box it sets the shape in.
@@ -160,9 +175,7 @@ def _filled(text: str, fields: Mapping[str, str], area: str) -> str:
     return "".join(out)
 
 
-def _text(
-    item: Any, fonts: Any, fields: Mapping[str, str], area: str
-) -> str:
+def _text(item: Any, fonts: Any, fields: Mapping[str, str], area: str) -> str:
     key = item.font.replace("_", "-")
     width = item.width_mm
     share = ANCHOR_SHARE[item.align]
@@ -251,6 +264,22 @@ def draw_decoration(
     shapes = resolve_decorations(
         layout, area, canvas_mm, language, cycle_index, variant, fields
     )
+    return _compose(shapes, area, canvas_mm, fonts, fields, variant)
+
+
+def _compose(
+    shapes: tuple[Any, ...],
+    area: str,
+    canvas_mm: tuple[float, float],
+    fonts: Any,
+    fields: Mapping[str, str],
+    variant: str | None,
+    marks: str = "",
+) -> str:
+    """Return the ``div`` that holds resolved ``shapes``, bottom first.
+
+    ``marks`` names the declared decorations that were not drawn.
+    """
     classes = door()
     parts: list[str] = []
     run: list[Any] = []
@@ -266,8 +295,104 @@ def draw_decoration(
         parts.append(_svg(run, canvas_mm))
     width, height = canvas_mm
     extra = f" epy-fitted-{variant}" if variant else ""
+    undrawn_attr = f' data-epy-undrawn="{marks}"' if marks else ""
     return (
-        f'<div class="epy-decoration epy-decoration-{area}{extra}" '
+        f'<div class="epy-decoration epy-decoration-{area}{extra}"'
+        f"{undrawn_attr} "
         f'style="position:relative;width:{num(width)}mm;'
         f'height:{num(height)}mm">' + "".join(parts) + "</div>"
     )
+
+
+def _opening(
+    style: Mapping[str, Any],
+    canvas_mm: tuple[float, float],
+    language: str,
+    page_index: int,
+) -> tuple[Any, ...]:
+    return resolve_opening(style, canvas_mm, language)
+
+
+def _folio(
+    style: Mapping[str, Any],
+    canvas_mm: tuple[float, float],
+    language: str,
+    page_index: int,
+) -> tuple[Any, ...]:
+    return resolve_folio(style, canvas_mm, language, page_index)
+
+
+FLOW_PARTS: Mapping[
+    str,
+    Callable[
+        [Mapping[str, Any], tuple[float, float], str, int], tuple[Any, ...]
+    ],
+] = {"opening": _opening, "folio": _folio}
+"""The drawings of a flow format, by name.
+
+Each takes ``(style, canvas_mm, language, page_index)`` and returns the
+resolved shapes. A drawing that turns page by page (columns that change,
+shapes that bleed, a tilted quote) is one more entry here; the drawer and
+the report of what was not drawn stay as they are.
+"""
+
+
+@dataclass(frozen=True)
+class FlowArt:
+    """One drawing of a flow format and what its identity declared undrawn.
+
+    Attributes:
+        html: The ``div`` of the drawing (``epy-flow-<part>``). It names
+            the declared decorations this engine did not draw in its
+            ``data-epy-undrawn`` attribute.
+        undrawn: Every declared decoration this engine did not draw, with
+            the reason and the stage that will draw it.
+    """
+
+    html: str
+    undrawn: tuple[Undrawn, ...]
+
+
+def draw_flow_art(
+    style: Mapping[str, Any],
+    part: str,
+    canvas_mm: tuple[float, float],
+    language: str,
+    fonts: Any,
+    fields: Mapping[str, str],
+    *,
+    page_index: int = 0,
+) -> FlowArt:
+    """Draw the opening or per-page art of a flow format.
+
+    Args:
+        style: The composed style of an identity and a flow format
+            (``compose_style``): the identity's ``decorations.flow`` art
+            is already merged into its composition.
+        part: A key of ``FLOW_PARTS`` (``opening`` or ``folio``).
+        canvas_mm: ``(width, height)`` of the sheet in millimetres.
+        language: ``es`` or ``en``; picks the text versions.
+        fonts: The resolved fonts of ``style`` (``resolve_style_fonts``).
+        fields: Values of the text tokens (``title``, ``page``,
+            ``section``, ``short_title``...).
+        page_index: Zero-based page, for art that changes page by page.
+
+    Returns:
+        The drawing and the declared decorations that were not drawn.
+
+    Raises:
+        DecorationError: On an unknown part, or a text token the fields do
+            not carry.
+        CompositionError: When ``style`` is not a flow composition.
+    """
+    if part not in FLOW_PARTS:
+        raise decoration_error(
+            f"flow art: part {part!r} is not one of {sorted(FLOW_PARTS)}"
+        )
+    shapes = FLOW_PARTS[part](style, canvas_mm, language, page_index)
+    missed = undrawn(style)
+    marks = " ".join(item.path for item in missed)
+    html = _compose(
+        shapes, f"flow-{part}", canvas_mm, fonts, fields, None, marks
+    )
+    return FlowArt(html, missed)

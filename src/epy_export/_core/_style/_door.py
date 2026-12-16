@@ -29,7 +29,9 @@ __all__ = [
     "panel_grid",
     "plan_glyphs",
     "resolve_decorations",
+    "resolve_folio",
     "resolve_fonts",
+    "resolve_opening",
     "role_rgb",
     "compose_style",
     "document_profile_display_name",
@@ -167,3 +169,20 @@ def page_size_mm(style: Mapping[str, Any]) -> tuple[float, float]:
     """Return the sheet ``(width, height)`` in millimetres of a style."""
     width, height = door().page_size_mm(style)
     return (float(width), float(height))
+
+
+def resolve_opening(
+    style: Mapping[str, Any], canvas_mm: tuple[float, float], language: str
+) -> tuple[Any, ...]:
+    """Resolve the opening page art of a composed flow style to shapes."""
+    return door().resolve_opening(style, canvas_mm, language)
+
+
+def resolve_folio(
+    style: Mapping[str, Any],
+    canvas_mm: tuple[float, float],
+    language: str,
+    page_index: int,
+) -> tuple[Any, ...]:
+    """Resolve the per-page art of a composed style for page ``page_index``."""
+    return door().resolve_folio(style, canvas_mm, language, page_index)

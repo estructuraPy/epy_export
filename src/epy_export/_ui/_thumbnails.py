@@ -563,7 +563,9 @@ def custom_thumbnail(
 # --------------------------------------------------------------------------- #
 # Page format
 # --------------------------------------------------------------------------- #
-def _folio(sheet: _Sheet) -> None:
+def _folio(sheet: _Sheet, look: FormatLook) -> None:
+    if look.art:
+        return
     sheet.bar(
         sheet.page_mm[0] / 2 - 4.0,
         sheet.page_mm[1] - sheet.margins[1] / 2,
@@ -651,13 +653,20 @@ def _columns_body(sheet: _Sheet, look: FormatLook) -> None:
 def _flow_body(sheet: _Sheet, look: FormatLook) -> None:
     pitch = MIN_PITCH + 0.4
     band = look.opening_mm
-    sheet.painter.setPen(Qt.PenStyle.NoPen)
-    sheet.painter.setBrush(INK)
-    sheet.painter.drawRect(sheet.rect(0.0, 0.0, sheet.page_mm[0], band))
-    sheet.bar(sheet.text_left, band * 0.45, sheet.text_width * 0.7, 4.0, PAGE)
-    sheet.bar(
-        sheet.text_left, band * 0.45 + 7.0, sheet.text_width * 0.45, 2.0, MUTED
-    )
+    if not look.art:
+        sheet.painter.setPen(Qt.PenStyle.NoPen)
+        sheet.painter.setBrush(INK)
+        sheet.painter.drawRect(sheet.rect(0.0, 0.0, sheet.page_mm[0], band))
+        sheet.bar(
+            sheet.text_left, band * 0.45, sheet.text_width * 0.7, 4.0, PAGE
+        )
+        sheet.bar(
+            sheet.text_left,
+            band * 0.45 + 7.0,
+            sheet.text_width * 0.45,
+            2.0,
+            MUTED,
+        )
     free = sheet.page_mm[1] - sheet.margins[1] - band - 6.0
     spans = len(look.columns)
     section_h = (free - (spans - 1) * 14.0) / spans
@@ -864,22 +873,30 @@ def draw_format(look: FormatLook, size: QSize) -> QPixmap:
     painter = _painter(pixmap)
     try:
         sheet = _Sheet(painter, size, look.page_mm, look.margins_mm)
-        sheet.page(PAGE)
+        sheet.page(PAGE if look.page_rgb is None else _qcolor(look.page_rgb))
         sheet.clip()
+        for shape in look.art:
+            _draw_shape(sheet, shape)
         _draw_margins(sheet)
         _BODIES[look.mode](sheet, look)
-        _folio(sheet)
+        _folio(sheet, look)
     finally:
         painter.end()
     return pixmap
 
 
 def format_thumbnail(
-    format_id: str, size: QSize = FORMAT_THUMBNAIL
+    format_id: str,
+    size: QSize = FORMAT_THUMBNAIL,
+    identity_id: str | None = None,
 ) -> QPixmap:
     """Return a miniature of the page format ``format_id``.
 
+    With ``identity_id`` a flow format shows that identity's opening and
+    per-page art on its paper.
+
     Raises:
-        AppearanceError: If epy_docs does not publish the format.
+        AppearanceError: If epy_docs does not publish the format or the
+            identity.
     """
-    return draw_format(_look.format_look(format_id), size)
+    return draw_format(_look.format_look(format_id, identity_id), size)

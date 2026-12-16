@@ -228,9 +228,7 @@ def test_the_section_break_is_drawn_on_its_strip(
         layout, "section_break", canvas, "es", 0, None, FIELDS
     )
 
-    html = _draw(
-        layout, fonts[layout_id], "section_break", canvas=canvas
-    )
+    html = _draw(layout, fonts[layout_id], "section_break", canvas=canvas)
 
     assert _counts(shapes)[0] == len(
         re.findall(r"<(?:polyline|polygon|circle) ", html)
@@ -506,9 +504,7 @@ def test_a_text_picks_its_language(
     fonts = resolve_style_fonts(layout)
 
     spanish = _draw(layout, fonts, "cover")
-    english = draw_decoration(
-        layout, "cover", LETTER, "en", fonts, FIELDS
-    )
+    english = draw_decoration(layout, "cover", LETTER, "en", fonts, FIELDS)
 
     assert ">Autor:</div>" in spanish
     assert ">Author:</div>" in english
@@ -549,9 +545,7 @@ def test_a_character_the_role_font_lacks_is_set_in_the_companion(
     layout = _with(layouts, "cover", {**TEXT, "text": "{title}"})
     fonts = resolve_style_fonts(layout)
 
-    html = _draw(
-        layout, fonts, "cover", fields={**FIELDS, "title": "xφy"}
-    )
+    html = _draw(layout, fonts, "cover", fields={**FIELDS, "title": "xφy"})
 
     assert 'x<span class="epy-companion">φ</span>y</div>' in html
 
@@ -641,9 +635,9 @@ def test_the_section_break_height_and_primitives_change_the_drawing(
     fewer = edited(
         layout,
         {
-            "decorations.section_break.primitives": list(
-                strip["primitives"]
-            )[:-1]
+            "decorations.section_break.primitives": list(strip["primitives"])[
+                :-1
+            ]
         },
     )
 
@@ -705,3 +699,202 @@ def test_the_primitives_of_a_fitted_shape_change_the_drawing(
         fewer, font, "fitted", canvas=size, variant="mark_note"
     )
     assert whole != fewer_drawn
+
+
+# --------------------------------------------------------------------------- #
+# Flow art: the opening and per-page drawings a flow format takes from its
+# identity (decorations.flow), merged by the owner into the composed style.
+# --------------------------------------------------------------------------- #
+FLOW_FIELDS = {
+    "title": "Revista de ingenieria",
+    "subtitle": "Edicion especial",
+    "author": "A. Autor",
+    "date": "2026-12-14",
+    "page": "7",
+    "short_title": "Revista",
+    "section": "Estructuras",
+}
+GAP = "decorations.flow.pull_quote.gap_mm"
+BIG = "decorations.flow.big_number.size_pt"
+
+
+def _composed(
+    layout_id: str, format_id: str = "magazine"
+) -> Mapping[str, Any]:
+    layout = door().load_layout(layout_id)
+    return door().compose_style(
+        layout, door().load_document_profile(format_id)
+    )
+
+
+def _flow(layout_id: str, part: str, page_index: int = 0) -> Any:
+    style = _composed(layout_id)
+    return drawer.draw_flow_art(
+        style,
+        part,
+        door().page_size_mm(style),
+        "es",
+        resolve_style_fonts(door().load_layout(layout_id)),
+        FLOW_FIELDS,
+        page_index=page_index,
+    )
+
+
+@pytest.mark.parametrize("part", ["opening", "folio"])
+def test_the_art_of_creative_draws_every_declared_shape(part: str) -> None:
+    style = _composed("creative")
+    declared = style["composition"][part]["primitives"]
+    layout_art = door().load_layout("creative")["decorations"]["flow"][part]
+    assert [dict(p) for p in declared] == [dict(p) for p in layout_art]
+
+    art = _flow("creative", part)
+
+    shapes = door().resolve_opening if part == "opening" else None
+    resolved = (
+        shapes(style, door().page_size_mm(style), "es")
+        if shapes
+        else door().resolve_folio(style, door().page_size_mm(style), "es", 0)
+    )
+    texts = [s for s in resolved if isinstance(s, door().Text)]
+    assert art.html.count("<svg") >= 1
+    assert art.html.count("<div style=") == len(texts)
+    assert f"epy-decoration-flow-{part}" in art.html
+
+
+def test_the_opening_fills_its_tokens_and_keeps_the_family_variables() -> None:
+    html = _flow("creative", "opening").html
+
+    assert "{title}" not in html and "{subtitle}" not in html
+    assert "Edicion especial" in html
+    assert "var(--epy-font-heading)" in html
+    assert "var(--epy-font-header-footer)" in html
+    assert "rotate(" in html
+
+
+def test_the_folio_turns_with_the_page_it_is_given() -> None:
+    first = _flow("creative", "folio", 0).html
+    later = drawer.draw_flow_art(
+        _composed("creative"),
+        "folio",
+        door().page_size_mm(_composed("creative")),
+        "es",
+        resolve_style_fonts(door().load_layout("creative")),
+        {**FLOW_FIELDS, "page": "8"},
+        page_index=1,
+    ).html
+
+    assert "Revista" in first
+    assert first != later
+
+
+def test_what_this_engine_does_not_draw_is_reported_and_marked() -> None:
+    art = _flow("creative", "opening")
+
+    assert [u.path for u in art.undrawn] == [GAP, BIG]
+    assert all(u.reason and u.stage for u in art.undrawn)
+    assert f'data-epy-undrawn="{GAP} {BIG}"' in art.html
+
+
+def test_an_identity_that_declares_no_flow_art_reports_nothing() -> None:
+    style = _composed("corporate")
+    art = drawer.draw_flow_art(
+        style,
+        "folio",
+        door().page_size_mm(style),
+        "es",
+        resolve_style_fonts(door().load_layout("corporate")),
+        FLOW_FIELDS,
+    )
+
+    assert art.undrawn == ()
+    assert "data-epy-undrawn" not in art.html
+
+
+@pytest.mark.parametrize("layout_id", ["corporate", "handwritten"])
+def test_the_private_identities_are_drawn_by_the_owners_own_art(
+    layout_id: str,
+) -> None:
+    style = _composed(layout_id)
+    layout = door().load_layout(layout_id)
+
+    assert "flow" not in layout["decorations"]
+    for part in ("opening", "folio"):
+        art = _flow(layout_id, part)
+        assert art.undrawn == ()
+        owner = (
+            door().resolve_opening(style, door().page_size_mm(style), "es")
+            if part == "opening"
+            else door().resolve_folio(
+                style, door().page_size_mm(style), "es", 0
+            )
+        )
+        assert art.html.count("<polygon") + art.html.count(
+            "<circle"
+        ) + art.html.count("<polyline") == sum(
+            1 for s in owner if not isinstance(s, door().Text)
+        )
+
+
+def test_an_unknown_part_is_refused_by_name() -> None:
+    with pytest.raises(door().DecorationError, match="part 'cover'"):
+        _flow("creative", "cover")
+
+
+def test_a_style_that_is_not_a_flow_composition_is_refused() -> None:
+    style = _composed("creative", "report")
+
+    with pytest.raises(door().CompositionError):
+        drawer.draw_flow_art(
+            style,
+            "opening",
+            door().page_size_mm(style),
+            "es",
+            resolve_style_fonts(door().load_layout("creative")),
+            FLOW_FIELDS,
+        )
+
+
+def test_a_token_the_fields_do_not_carry_is_refused() -> None:
+    style = _composed("creative")
+    fields = {k: v for k, v in FLOW_FIELDS.items() if k != "title"}
+
+    with pytest.raises(door().DecorationError, match=r"\{title\}"):
+        drawer.draw_flow_art(
+            style,
+            "opening",
+            door().page_size_mm(style),
+            "es",
+            resolve_style_fonts(door().load_layout("creative")),
+            fields,
+        )
+
+
+def test_a_page_composition_is_one_more_entry_of_the_parts_table(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    style = _composed("creative")
+    seen: list[int] = []
+
+    def turned(
+        flow_style: Mapping[str, Any],
+        canvas: tuple[float, float],
+        language: str,
+        page_index: int,
+    ) -> tuple[Any, ...]:
+        seen.append(page_index)
+        return door().resolve_folio(flow_style, canvas, language, page_index)
+
+    monkeypatch.setitem(drawer.FLOW_PARTS, "turn", turned)
+    art = drawer.draw_flow_art(
+        style,
+        "turn",
+        door().page_size_mm(style),
+        "es",
+        resolve_style_fonts(door().load_layout("creative")),
+        FLOW_FIELDS,
+        page_index=3,
+    )
+
+    assert seen == [3]
+    assert "epy-decoration-flow-turn" in art.html
+    assert [u.path for u in art.undrawn] == [GAP, BIG]
