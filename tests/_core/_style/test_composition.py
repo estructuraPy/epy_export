@@ -9,7 +9,6 @@ import pytest
 
 from epy_export._core._style import StyleReader, _door
 from epy_export._core._style._composition import (
-    FORM_BLOCK_CLASS,
     composition_rules,
 )
 from epy_export._core._style._door import door
@@ -103,41 +102,8 @@ def test_the_comic_draws_bordered_shadowed_panels_and_narration() -> None:
 def test_a_form_is_the_plain_flow_with_its_own_margins(
     profile_id: str,
 ) -> None:
-    style = _style(profile_id)
-    declared = style["composition"].get("block_parskip_pt")
-    rules = _rules(style)
-    if declared is None:
-        assert list(rules) == ["@page"]
-    else:
-        scoped = f".{FORM_BLOCK_CLASS} p"
-        assert list(rules) == ["@page", scoped]
-        assert rules[scoped]["margin-block"] == f"0 {declared:g}pt"
-
-
-def test_the_paragraph_gap_of_a_form_never_reaches_the_body_paragraphs() -> (
-    None
-):
-    """The owner opens the gap inside the form's blocks, not in the body."""
-    style = _style("quotation")
-    assert "block_parskip_pt" in style["composition"]
-
-    selectors = list(_rules(style))
-
-    assert "p" not in selectors
-    gap_rules = [s for s in selectors if s != "@page"]
-    assert gap_rules == [f".{FORM_BLOCK_CLASS} p"]
-    assert all(s.startswith(f".{FORM_BLOCK_CLASS} ") for s in gap_rules)
-
-
-def test_a_form_without_a_paragraph_gap_sets_only_its_margins() -> None:
-    style = _style("quotation")
-    composition = {
-        k: v
-        for k, v in style["composition"].items()
-        if k != "block_parskip_pt"
-    }
-    plain = {**style, "composition": composition}
-    assert list(_rules(plain)) == ["@page"]
+    """This engine sets no rule for the blocks of a form: margins only."""
+    assert list(_rules(_style(profile_id))) == ["@page"]
 
 
 def test_an_unknown_composition_mode_is_refused_by_its_path() -> None:

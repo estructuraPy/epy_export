@@ -3,9 +3,9 @@
 The composed style of an identity and a document profile carries the page
 margins and, for a composed format, how the body is laid out: columns with
 a drop cap and a pull quote (``flow``), bordered panels with narration
-(``panels``) or the plain block flow of a form (``form``). Colours are
-palette variables and the heading face is the identity's own; an unknown
-composition mode is refused by its key path.
+(``panels``) or the plain block flow of a form (``form``, margins only).
+Colours are palette variables and the heading face is the identity's own;
+an unknown composition mode is refused by its key path.
 """
 
 from __future__ import annotations
@@ -22,7 +22,6 @@ __all__ = ["composition_rules"]
 MODES = {"flow": "flow", "panels": "panels", "form": "form"}
 HEADING_FACE = "var(--epy-font-heading)"
 SECTION_KEYS = ("columns", "gutter_mm", "rule_pt")
-FORM_BLOCK_CLASS = "epy-form-block"
 
 
 def _margins(reader: StyleReader) -> list[tuple[str, Declarations]]:
@@ -165,20 +164,14 @@ def _panels(reader: StyleReader) -> list[tuple[str, Declarations]]:
 
 
 def _form(reader: StyleReader) -> list[tuple[str, Declarations]]:
-    """A form is the plain block flow: its margins and its paragraph gap.
+    """A form is the plain block flow: its margins alone.
 
-    A form that declares ``block_parskip_pt`` sets the gap between
-    paragraphs INSIDE its blocks only (the owner's ``form_blocks_latex``
-    opens that gap in the head group and in the closing box), so the form's
-    height does not depend on the identity's spacing there. The body's own
-    paragraphs keep the identity's gap: the rule is scoped to the
-    paragraphs of an element of class ``FORM_BLOCK_CLASS``, the mark of a
-    non-body block of the form, never to every ``p``.
+    This engine composes no form blocks (head group, fields, items,
+    closing box): they are set by the document writer, and the miniature
+    draws them from the declared blocks. No rule here could reach them,
+    so a form adds nothing to its page margins.
     """
-    if reader.maybe("composition.block_parskip_pt") is None:
-        return []
-    gap = num(reader.number("composition.block_parskip_pt"))
-    return [(f".{FORM_BLOCK_CLASS} p", [("margin-block", f"0 {gap}pt")])]
+    return []
 
 
 _COMPOSED = {"flow": _flow, "panels": _panels, "form": _form}
