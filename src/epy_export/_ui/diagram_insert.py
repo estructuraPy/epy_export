@@ -19,7 +19,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Protocol, cast
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import QSignalBlocker, Signal
 from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
@@ -211,8 +211,29 @@ class DiagramInsertDialog(QDialog):
             self._editor.setPlainText(sample)
         self._refresh()
 
+    def _follow_source(self) -> None:
+        """Select the kind the typed source belongs to, as the owner decides.
+
+        A source the owner cannot place (empty, unknown or ambiguous) keeps
+        the kind the user chose: the validation below says what is wrong.
+        """
+        source = self.source()
+        if not source.strip() or source == self._sample:
+            return
+        try:
+            kind = self._owner.diagram_kind_of(source)
+        except ValueError:
+            return
+        index = self._kinds.findData(kind)
+        if index == self._kinds.currentIndex():
+            return
+        with QSignalBlocker(self._kinds):
+            self._kinds.setCurrentIndex(index)
+        self._sample = ""
+
     def _refresh(self) -> None:
         """Validate the source and redraw the preview when it is valid."""
+        self._follow_source()
         try:
             self._owner.diagram_validate(self.kind(), self.source())
         except ValueError as error:

@@ -63,6 +63,14 @@ class DiagramOwner(Protocol):
         """Return a valid starter source for ``kind``."""
         ...
 
+    def diagram_kind_of(self, source: str) -> str:
+        """Return the one kind ``source`` belongs to.
+
+        Raises:
+            DiagramError: When the source opens as no kind or as several.
+        """
+        ...
+
     def diagram_validate(self, kind: str, source: str) -> None:
         """Raise ``DiagramError`` (or a ``ValueError``) on a bad source."""
         ...

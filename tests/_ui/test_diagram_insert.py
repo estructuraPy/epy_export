@@ -25,6 +25,12 @@ class Owner:
     def diagram_sample(self, kind: str, language: str) -> str:
         return f"{kind} sample"
 
+    def diagram_kind_of(self, source: str) -> str:
+        for kind in self.diagram_kinds():
+            if source.startswith(kind):
+                return kind
+        raise DiagramError(f"the source opens as no kind: {source!r}")
+
     def diagram_validate(self, kind: str, source: str) -> None:
         if "bad" in source:
             raise DiagramError("token 'bad' is not allowed")
@@ -154,3 +160,51 @@ def test_the_default_preview_is_the_web_engine_view() -> None:
 
     assert isinstance(dialog._view, QWebEngineView)
     dialog.deleteLater()
+
+
+def test_typing_a_source_of_another_kind_selects_that_kind() -> None:
+    dialog = _dialog()
+    assert dialog.kind() == "flowchart"
+
+    dialog.set_source("timeline\n  2020 : start")
+
+    assert dialog.kind() == "timeline"
+    assert dialog.source() == "timeline\n  2020 : start"
+    assert dialog.can_insert()
+
+
+def test_a_source_the_owner_cannot_place_keeps_the_chosen_kind() -> None:
+    dialog = _dialog(kind="timeline")
+
+    dialog.set_source("a --> b")
+
+    assert dialog.kind() == "timeline"
+    assert dialog.source() == "a --> b"
+
+
+def test_the_owner_kinds_include_class_er_and_pie_with_samples() -> None:
+    from epy_export.epy_suite_connect import diagram_owner
+
+    owner = diagram_owner()
+    kinds = owner.diagram_kinds()
+    assert len(kinds) == 11
+    assert {"class", "er", "pie"} <= set(kinds)
+    for language in ("es", "en"):
+        dialog = di.DiagramInsertDialog(
+            owner,
+            language=language,
+            identity_id="academic",
+            view_factory=QTextBrowser,
+        )
+        listed = [dialog._kinds.itemData(i) for i in range(len(kinds))]
+        assert listed == list(kinds)
+        for kind in ("class", "er", "pie"):
+            index = dialog._kinds.findData(kind)
+            name = dialog._kinds.itemText(index)
+            assert name == owner.diagram_kind_name(kind, language)
+            assert name and name != kind
+            dialog._kinds.setCurrentIndex(index)
+            assert dialog.source() == owner.diagram_sample(kind, language)
+            assert owner.diagram_kind_of(dialog.source()) == kind
+            assert dialog.kind() == kind
+            assert dialog.can_insert()
