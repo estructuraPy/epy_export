@@ -28,6 +28,7 @@ __all__ = [
     "is_truthy",
     "parse_front_matter",
     "parse_header_cells",
+    "parse_path_list",
     "set_metadata_field",
     "strip_front_matter",
 ]
@@ -89,6 +90,39 @@ def parse_header_cells(value: object) -> list[str]:
         if isinstance(items, list):
             return [str(x) for x in items]
     return [text]
+
+
+def parse_path_list(value: object) -> list[str]:
+    """Normalize a front-matter value into a list of declared paths.
+
+    Accepts a real list, a YAML flow sequence with or without quotes
+    (``[one.pdf, "two.pdf"]``) and a plain comma-separated list. A
+    single path with no comma is a one-item list.
+
+    Splitting on commas means a path that contains one is split into
+    pieces. Nothing is guessed about that: the pieces do not exist on
+    disk, and the caller names them.
+    """
+    if isinstance(value, list):
+        return [str(x).strip() for x in value if str(x).strip()]
+    text = str(value or "").strip()
+    if not text:
+        return []
+    if text.startswith("[") and text.endswith("]"):
+        try:
+            items = json.loads(text)
+        except (ValueError, TypeError):
+            items = None
+        if isinstance(items, list):
+            return [str(x).strip() for x in items if str(x).strip()]
+        # A bare flow sequence -- [one.pdf, two.pdf] -- is not JSON,
+        # and it is what somebody writing YAML by hand types.
+        text = text[1:-1]
+    return [
+        part.strip().strip("\"'")
+        for part in text.split(",")
+        if part.strip().strip("\"'")
+    ]
 
 
 def _format_yaml_value(value: str) -> str:

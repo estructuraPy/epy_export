@@ -88,6 +88,48 @@ def test_header_cells_from_a_plain_scalar_is_one_cell() -> None:
     ]
 
 
+# --- parse_path_list ---------------------------------------------------------
+
+
+def test_a_real_list_of_paths_is_stripped_and_emptied_of_blanks() -> None:
+    assert _frontmatter.parse_path_list([" a.pdf ", "", "b.pdf"]) == [
+        "a.pdf",
+        "b.pdf",
+    ]
+
+
+def test_a_json_flow_sequence_of_paths_is_read() -> None:
+    assert _frontmatter.parse_path_list('["a.pdf", " b.pdf "]') == [
+        "a.pdf",
+        "b.pdf",
+    ]
+
+
+def test_a_bare_flow_sequence_is_read_as_yaml_written_by_hand() -> None:
+    assert _frontmatter.parse_path_list("[one.pdf, 'two.pdf']") == [
+        "one.pdf",
+        "two.pdf",
+    ]
+
+
+def test_a_json_sequence_of_scalars_is_stringified_and_blanks_dropped() -> (
+    None
+):
+    assert _frontmatter.parse_path_list("[1]") == ["1"]
+    assert _frontmatter.parse_path_list('["a", ""]') == ["a"]
+
+
+def test_a_comma_separated_and_a_single_path_are_read() -> None:
+    assert _frontmatter.parse_path_list("a.pdf, b.pdf") == ["a.pdf", "b.pdf"]
+    assert _frontmatter.parse_path_list("only.pdf") == ["only.pdf"]
+
+
+def test_an_empty_or_absent_path_list_is_empty() -> None:
+    assert _frontmatter.parse_path_list("") == []
+    assert _frontmatter.parse_path_list(None) == []
+    assert _frontmatter.parse_path_list("[]") == []
+
+
 # --- set_metadata_field ---------------------------------------------------
 
 
