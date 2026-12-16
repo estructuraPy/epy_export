@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Per-page folio compositions and a tilted, shifted pull quote** are read from
+  `decorations.flow` (`folio_compositions`, `pull_quote.rotate_deg`,
+  `pull_quote.shift_mm`); an identity that declares a pull quote sets it
+  between two rules.
 - **Flow devices an identity declares are drawn.** `decorations.flow.pull_quote.gap_mm`
   sets the vertical gap of a pull quote and `decorations.flow.big_number`
   sets a big-number callout (`mark_big_numbers`, class `epy-big-number`);
@@ -28,6 +32,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **A page format that numbers no heading is obeyed.** `identity_css(id, format)`
+  takes `headings.numbering` from the composed style, so a magazine, memo,
+  letter, comic or quotation draws no heading counters.
 - **The layout list has one owner.** `APPEARANCES` is gone; ask
   `epy_export.appearances()`, which reads the ids from `epy_docs`'s identity
   door every time. The theme editor and the export dialog draw from it, and

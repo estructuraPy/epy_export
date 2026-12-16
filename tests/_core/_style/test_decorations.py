@@ -784,7 +784,7 @@ def test_the_folio_turns_with_the_page_it_is_given() -> None:
         page_index=1,
     ).html
 
-    assert "Revista" in first
+    assert "ESTRUCTURAS" in first.upper()
     assert first != later
 
 
@@ -914,3 +914,16 @@ def test_a_page_composition_is_one_more_entry_of_the_parts_table(
     assert seen == [3]
     assert "epy-decoration-flow-turn" in art.html
     assert art.undrawn == ()
+
+
+def test_the_folio_art_turns_through_the_declared_compositions() -> None:
+    style = _composed("creative")
+    turns = len(style["composition"]["folio"]["compositions"])
+
+    pages = [
+        _flow("creative", "folio", index).html for index in range(turns + 1)
+    ]
+
+    assert turns > 1
+    assert pages[0] != pages[1]
+    assert pages[0] == pages[turns]
