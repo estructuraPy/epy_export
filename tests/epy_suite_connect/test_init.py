@@ -213,3 +213,15 @@ def test_the_theme_api_is_on_the_door() -> None:
     ):
         assert getattr(door, name) is getattr(_theme, name)
         assert name in door.__all__
+
+
+def test_the_theme_application_and_release_names_are_public() -> None:
+    import epy_export
+    from epy_export import epy_suite_connect as door
+    from epy_export._ui import _theme, _updates
+
+    assert door.DEFAULT_THEME == _theme.DEFAULT_THEME
+    assert door.apply_theme is _theme.apply
+    assert door.theme_names is _theme.names
+    assert door.open_releases is _updates.open_releases
+    assert door.zepy is epy_export.zepy
