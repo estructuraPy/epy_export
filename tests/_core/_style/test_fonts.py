@@ -210,3 +210,15 @@ def test_corporate_resolves_its_missing_glyph_font_as_the_companion(
     assert resolved.companion.asset_id in {
         face.asset_id for face in _fonts.font_faces(resolved)
     }
+
+
+def test_a_font_set_without_a_companion_faces_only_its_roles(
+    fonts: Mapping[str, Any],
+) -> None:
+    from dataclasses import replace
+
+    bare = replace(fonts["corporate"], companion=None)
+
+    assets = {f.asset_id for f in _fonts.font_faces(bare)}
+
+    assert assets == {r.asset_id for r in bare.roles.values()}
