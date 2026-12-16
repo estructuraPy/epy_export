@@ -100,7 +100,25 @@ def test_the_comic_draws_bordered_shadowed_panels_and_narration() -> None:
 def test_a_form_is_the_plain_flow_with_its_own_margins(
     profile_id: str,
 ) -> None:
-    assert list(_rules(_style(profile_id))) == ["@page"]
+    style = _style(profile_id)
+    declared = style["composition"].get("block_parskip_pt")
+    rules = _rules(style)
+    if declared is None:
+        assert list(rules) == ["@page"]
+    else:
+        assert list(rules) == ["@page", "p"]
+        assert rules["p"]["margin-block"] == f"0 {declared:g}pt"
+
+
+def test_a_form_without_a_paragraph_gap_sets_only_its_margins() -> None:
+    style = _style("quotation")
+    composition = {
+        k: v
+        for k, v in style["composition"].items()
+        if k != "block_parskip_pt"
+    }
+    plain = {**style, "composition": composition}
+    assert list(_rules(plain)) == ["@page"]
 
 
 def test_an_unknown_composition_mode_is_refused_by_its_path() -> None:

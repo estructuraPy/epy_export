@@ -163,9 +163,16 @@ def _panels(reader: StyleReader) -> list[tuple[str, Declarations]]:
     ]
 
 
-def _form(_reader: StyleReader) -> list[tuple[str, Declarations]]:
-    """A form is the plain block flow: its margins are all it sets."""
-    return []
+def _form(reader: StyleReader) -> list[tuple[str, Declarations]]:
+    """A form is the plain block flow: its margins and its paragraph gap.
+
+    A form that declares ``block_parskip_pt`` sets its own gap between
+    paragraphs, so its height does not depend on the identity's spacing.
+    """
+    if reader.maybe("composition.block_parskip_pt") is None:
+        return []
+    gap = num(reader.number("composition.block_parskip_pt"))
+    return [("p", [("margin-block", f"0 {gap}pt")])]
 
 
 _COMPOSED = {"flow": _flow, "panels": _panels, "form": _form}

@@ -193,6 +193,7 @@ class FormBlock:
     fractions: tuple[float, ...]
     height_mm: float
     width_mm: float
+    pad_pt: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -220,6 +221,7 @@ class FormatLook:
     cover_variant: str = ""
     contents: bool = False
     two_sided: bool = False
+    block_parskip_pt: float = 0.0
 
 
 def _read(stem: str) -> dict[str, Any]:
@@ -408,11 +410,17 @@ def identity_look(identity_id: str) -> IdentityLook:
 
 
 def _form_block(block: Mapping[str, Any]) -> FormBlock:
-    """Reduce one declared form block to the room it takes."""
+    """Reduce one declared form block to the room it takes.
+
+    The column fractions of an items block are shares: they are normalised
+    by their sum, as the owner's table spec does, and the block carries the
+    declared cell padding.
+    """
     kind = str(block["kind"])
     size = after = before = pt = height = width = label_w = 0.0
     align = "left"
     rows = 0
+    pad = 0.0
     fractions: tuple[float, ...] = ()
     if kind == "line":
         size, align = float(block["size_pt"]), str(block["align"])
@@ -430,7 +438,9 @@ def _form_block(block: Mapping[str, Any]) -> FormBlock:
         size, after = float(block["size_pt"]), float(block["space_after_mm"])
     elif kind == "items":
         size, after = float(block["size_pt"]), float(block["space_after_mm"])
-        fractions = tuple(float(c["width_fraction"]) for c in block["columns"])
+        shares = tuple(float(c["width_fraction"]) for c in block["columns"])
+        fractions = tuple(share / sum(shares) for share in shares)
+        pad = float(block["column_pad_pt"])
     elif kind == "totals":
         size, after = float(block["size_pt"]), float(block["space_after_mm"])
         rows = len(block["labels"])
@@ -452,6 +462,7 @@ def _form_block(block: Mapping[str, Any]) -> FormBlock:
         fractions,
         height,
         width,
+        pad,
     )
 
 
@@ -528,9 +539,10 @@ def _panels(format_id: str, style: Mapping[str, Any]) -> FormatLook:
 
 def _form(format_id: str, style: Mapping[str, Any]) -> FormatLook:
     fields = _empty(format_id, "form", style)
-    fields["blocks"] = tuple(
-        _form_block(b) for b in style["composition"]["blocks"]
-    )
+    comp = style["composition"]
+    fields["blocks"] = tuple(_form_block(b) for b in comp["blocks"])
+    if "block_parskip_pt" in comp:
+        fields["block_parskip_pt"] = float(comp["block_parskip_pt"])
     return FormatLook(**fields)
 
 

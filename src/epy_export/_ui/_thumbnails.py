@@ -738,25 +738,34 @@ def _panels_body(sheet: _Sheet, look: FormatLook) -> None:
             )
 
 
-def _form_height(block: FormBlock) -> float:
+def _form_height(block: FormBlock, parskip_mm: float) -> float:
     size = block.size_pt * POINT_MM
     heights = {
-        "line": size * 1.25,
+        "line": size * 1.25 + parskip_mm,
         "rule": block.pt * POINT_MM,
-        "text": size * 1.25,
-        "fields": block.rows * size * 1.9,
+        "text": size * 1.25 + parskip_mm,
+        "fields": block.rows * (size * 1.9 + parskip_mm),
         "items": (1 + ITEM_ROWS) * size * 1.9,
-        "totals": block.rows * size * 1.6,
+        "totals": block.rows * (size * 1.6 + parskip_mm),
         "signature": block.height_mm,
         "logo": block.height_mm,
         "body": 0.0,
     }
+    if block.kind not in heights:
+        raise AppearanceError(
+            f"form block kind {block.kind!r} is not drawable"
+        )
     return block.space_before_mm + heights[block.kind] + block.space_after_mm
 
 
 def _form_block(
-    sheet: _Sheet, block: FormBlock, y: float, body_mm: float
+    sheet: _Sheet,
+    block: FormBlock,
+    y: float,
+    body_mm: float,
+    parskip_mm: float,
 ) -> None:
+    """Draw one form block; ``_form_height`` has refused any unknown kind."""
     x, w = sheet.text_left, sheet.text_width
     y += block.space_before_mm
     size = block.size_pt * POINT_MM
@@ -774,7 +783,7 @@ def _form_block(
         sheet.hline(x, y, w, sheet.pen_px(block.pt), INK)
     elif block.kind == "fields":
         for row in range(block.rows):
-            top = y + row * size * 1.9
+            top = y + row * (size * 1.9 + parskip_mm)
             sheet.bar(x, top, block.label_width_mm, bar_px, ACCENT)
             sheet.bar(
                 x + block.label_width_mm + 2.0, top, w * 0.4, bar_px, MUTED
@@ -785,14 +794,15 @@ def _form_block(
         sheet.painter.setPen(Qt.PenStyle.NoPen)
         sheet.painter.setBrush(ACCENT)
         sheet.painter.drawRect(sheet.rect(x, y, w, pitch))
+        pad = block.pad_pt * POINT_MM
         for row in range(ITEM_ROWS):
             top = y + (row + 1) * pitch
             left = 0.0
             for fraction in block.fractions:
                 sheet.bar(
-                    x + left * w + 1.0,
+                    x + left * w + pad,
                     top + 0.6,
-                    w * fraction - 3.0,
+                    w * fraction - 2.0 * pad,
                     bar_px,
                     MUTED,
                 )
@@ -800,7 +810,7 @@ def _form_block(
             sheet.hline(x, top + pitch, w, 1.0, FAINT)
     elif block.kind == "totals":
         for row in range(block.rows):
-            top = y + row * size * 1.6
+            top = y + row * (size * 1.6 + parskip_mm)
             last = row == block.rows - 1
             sheet.bar(
                 x + w * 0.62, top, w * 0.38, bar_px, ACCENT if last else MUTED
@@ -830,12 +840,14 @@ def _form_block(
 
 
 def _form_body(sheet: _Sheet, look: FormatLook) -> None:
-    used = sum(_form_height(b) for b in look.blocks)
+    parskip = look.block_parskip_pt * POINT_MM
+    used = sum(_form_height(b, parskip) for b in look.blocks)
     body_mm = max(8.0, sheet.text_height - used)
     y = sheet.text_top
     for block in look.blocks:
-        _form_block(sheet, block, y, body_mm)
-        y += _form_height(block) + (body_mm if block.kind == "body" else 0.0)
+        _form_block(sheet, block, y, body_mm, parskip)
+        y += _form_height(block, parskip)
+        y += body_mm if block.kind == "body" else 0.0
 
 
 _BODIES = {
