@@ -6,7 +6,9 @@ nobody can close. Widgets stay hidden and are deleted when the test ends.
 
 from __future__ import annotations
 
+import ast
 import os
+import re
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -1181,3 +1183,49 @@ def test_an_action_of_another_owner_leaves_the_menu_without_being_deleted(
         assert foreign.text() == "Foreign"
     finally:
         menu.deleteLater()
+
+
+# Owner rule: no spelling mistakes in any UI string, accents included. The
+# Spanish tables of the shared UI live inline in ``epy_export._ui``; this
+# scan fails on an unaccented spelling of a Spanish word that needs one.
+_UNACCENTED_FORMS = frozenset(
+    {
+        "analisis", "aqui", "articulo", "atras", "calculo",
+        "capitulo", "codigo", "composicion", "configuracion",
+        "decision", "descripcion", "diseno", "disenar", "dialogo",
+        "dialogos", "edicion", "exportacion", "grafico", "graficos",
+        "guia", "indice", "informacion", "metrica", "metricas",
+        "numero", "opcion", "pagina", "paginas", "presentacion",
+        "seccion", "tambien", "tecnica", "tecnico", "titulo",
+        "titulos", "ultimo", "ultima", "validacion",
+    }
+)  # fmt: skip
+_PLACEHOLDER = re.compile(r"\{[^}]*\}")
+_WORD = re.compile(r"[^\W\d_]+")
+_LOST_ACCENT = re.compile(r"[A-Za-z]\?[A-Za-z]|\ufffd")
+
+
+def test_spanish_ui_strings_have_no_unaccented_forms() -> None:
+    offenders: dict[str, list[str]] = {}
+    for module in sorted(Path(theme_manager.__file__).parent.glob("*.py")):
+        tree = ast.parse(module.read_text(encoding="utf-8"))
+        docstrings = {
+            id(node.body[0].value)
+            for node in ast.walk(tree)
+            if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef))
+            and node.body
+            and isinstance(node.body[0], ast.Expr)
+        }
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Constant) or id(node) in docstrings:
+                continue
+            if not isinstance(node.value, str):
+                continue
+            text = _PLACEHOLDER.sub(" ", node.value)
+            words = {w.lower() for w in _WORD.findall(text)}
+            bad = sorted(words & _UNACCENTED_FORMS)
+            if _LOST_ACCENT.search(node.value):
+                bad.append("?")
+            if bad:
+                offenders[f"{module.name}: {text[:40]}"] = bad
+    assert offenders == {}
