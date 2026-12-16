@@ -23,6 +23,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from epy_export import zepy
 from epy_export._core import _provider_prefs as provider_prefs
 from epy_export._core._files import _bib as bibtex
 from epy_export._core._files._templates import (
@@ -95,6 +96,7 @@ from epy_export._core._workspace import (
     write_markdown,
 )
 from epy_export._ui._theme import (
+    DEFAULT_THEME,
     ThemeError,
     UserTheme,
     chrome_theme_tiles,
@@ -112,7 +114,10 @@ from epy_export._ui._theme import (
     user_theme_ids,
     user_theme_tiles,
 )
+from epy_export._ui._theme import apply as apply_theme
+from epy_export._ui._theme import names as theme_names
 from epy_export._ui._theme_style import contrast, dump_theme
+from epy_export._ui._updates import open_releases
 from epy_export.epy_suite_connect._adapters._diagrams import (
     diagram_image_owner,
     diagram_owner,
@@ -161,6 +166,7 @@ if TYPE_CHECKING:
 
 __all__ = [
     "CONTRACT_VERSION",
+    "DEFAULT_THEME",
     "SCHEMATIC_ROLES",
     "AppHeader",
     "AppearanceError",
@@ -194,6 +200,7 @@ __all__ = [
     "WorkspaceError",
     "allocate_folder",
     "appearance_label",
+    "apply_theme",
     "application",
     "available",
     "bibtex",
@@ -239,6 +246,7 @@ __all__ = [
     "list_templates",
     "load_template",
     "open_app",
+    "open_releases",
     "parse_front_matter",
     "parse_header_cells",
     "parse_path_list",
@@ -256,6 +264,7 @@ __all__ = [
     "snippet_template",
     "strip_front_matter",
     "theme_css",
+    "theme_names",
     "theme_display_name",
     "theme_palette",
     "theme_swatch",
@@ -265,6 +274,7 @@ __all__ = [
     "user_theme_ids",
     "user_theme_tiles",
     "write_markdown",
+    "zepy",
 ]
 
 #: Qt widgets are published lazily (PEP 562): importing this door must not
