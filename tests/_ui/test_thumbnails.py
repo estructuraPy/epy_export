@@ -210,7 +210,7 @@ def test_a_chrome_only_palette_is_drawn_from_its_chips_alone() -> None:
 def _logo_look(align: str) -> ap.FormatLook:
     base = ap.format_look("quotation")
     logo = ap.FormBlock(
-        "logo", 0.0, align, 0.0, 3.0, 0.0, 0, 0.0, (), 16.0, 0.0
+        "logo", 0.0, align, 0.0, 3.0, 0.0, 0, 0.0, (), 16.0, 0.0, 0.0
     )
     return dataclasses.replace(base, blocks=(logo, *base.blocks))
 
@@ -221,3 +221,30 @@ def test_a_form_logo_draws_a_placeholder_on_its_side() -> None:
     assert left != right
     plain = th.draw_format(ap.format_look("quotation"), SIZE).toImage()
     assert left != plain
+
+
+def test_a_form_block_it_cannot_draw_is_refused_by_name() -> None:
+    base = ap.format_look("quotation")
+    odd = ap.FormBlock(
+        "hologram", 0.0, "left", 0.0, 0.0, 0.0, 0, 0.0, (), 0.0, 0.0, 0.0
+    )
+    look = dataclasses.replace(base, blocks=(odd,))
+    with pytest.raises(ap.AppearanceError, match="'hologram' is not drawable"):
+        th.draw_format(look, SIZE)
+
+
+def test_item_padding_and_form_paragraph_gap_change_the_drawing() -> None:
+    base = ap.format_look("quotation")
+    wide = tuple(
+        dataclasses.replace(b, pad_pt=b.pad_pt + 8.0)
+        if b.kind == "items"
+        else b
+        for b in base.blocks
+    )
+    gap = dataclasses.replace(
+        base, block_parskip_pt=base.block_parskip_pt + 6
+    )
+    ref = th.draw_format(base, SIZE).toImage()
+    padded = dataclasses.replace(base, blocks=wide)
+    assert th.draw_format(padded, SIZE).toImage() != ref
+    assert th.draw_format(gap, SIZE).toImage() != ref

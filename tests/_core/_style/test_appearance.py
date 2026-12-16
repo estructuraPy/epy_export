@@ -130,7 +130,9 @@ def test_the_formats_declare_their_composition() -> None:
     assert comic.border_pt > 0 and comic.shadow_mm > 0
     magazine = ap.format_look("magazine")
     assert [len(c) for c in magazine.columns] == [2, 3, 2]
-    assert magazine.opening_mm == 112.0 and magazine.side_caption
+    owner = _door.load_document_profile("magazine")["composition"]
+    assert magazine.opening_mm == float(owner["opening"]["reserve_mm"])
+    assert magazine.opening_mm > 0 and magazine.side_caption
     letter = ap.format_look("letter")
     assert [b.kind for b in letter.blocks].count("body") == 1
     quotation = ap.format_look("quotation")
@@ -145,7 +147,22 @@ def test_the_formats_declare_their_composition() -> None:
         "signature",
     } <= kinds
     items = next(b for b in quotation.blocks if b.kind == "items")
-    assert abs(sum(items.fractions) - 1.0) < 0.2 and len(items.fractions) == 5
+    declared = next(
+        b
+        for b in _door.load_document_profile("quotation")["composition"][
+            "blocks"
+        ]
+        if b["kind"] == "items"
+    )
+    assert abs(sum(items.fractions) - 1.0) < 1e-9
+    assert len(items.fractions) == len(declared["columns"])
+    assert items.pad_pt == float(declared["column_pad_pt"])
+    assert quotation.block_parskip_pt == float(
+        _door.load_document_profile("quotation")["composition"][
+            "block_parskip_pt"
+        ]
+    )
+    assert ap.format_look("memo").block_parskip_pt >= 0.0
     report = ap.format_look("report")
     assert len(report.columns) == 1 and len(report.columns[0]) == 1
     assert 0 < report.columns[0][0][1] < report.page_mm[0]
@@ -248,3 +265,33 @@ def test_the_look_is_immutable() -> None:
     look = ap.identity_look("academic")
     with pytest.raises(dataclasses.FrozenInstanceError):
         look.identity_id = "x"  # type: ignore[misc]
+
+
+def test_item_column_fractions_are_shares_normalised_by_their_sum() -> None:
+    block = ap._form_block(
+        {
+            "kind": "items",
+            "size_pt": 9,
+            "space_after_mm": 2,
+            "column_pad_pt": 4,
+            "columns": [
+                {"width_fraction": 0.2},
+                {"width_fraction": 0.2},
+                {"width_fraction": 0.4},
+            ],
+        }
+    )
+    assert block.fractions == pytest.approx((0.25, 0.25, 0.5))
+    assert block.pad_pt == 4.0
+
+
+def test_an_items_block_without_its_column_padding_is_refused() -> None:
+    with pytest.raises(KeyError, match="column_pad_pt"):
+        ap._form_block(
+            {
+                "kind": "items",
+                "size_pt": 9,
+                "space_after_mm": 2,
+                "columns": [{"width_fraction": 0.5}],
+            }
+        )
