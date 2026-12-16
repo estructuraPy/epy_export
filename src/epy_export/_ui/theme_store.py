@@ -11,12 +11,12 @@ editor with no editor of its own.
 from __future__ import annotations
 
 from collections.abc import Collection
-from typing import Any, Protocol
+from typing import Any, Protocol, runtime_checkable
 
 from . import _theme
 from ._theme_style import ThemeError, UserTheme
 
-__all__ = ["DoorThemeStore", "ThemeStore"]
+__all__ = ["DefaultsOwner", "DoorThemeStore", "ThemeStore"]
 
 
 class ThemeStore(Protocol):
@@ -69,6 +69,21 @@ class ThemeStore(Protocol):
 
     def delete(self, theme_id: str) -> None:
         """Delete one user theme."""
+        ...
+
+
+@runtime_checkable
+class DefaultsOwner(Protocol):
+    """Optional member of a store: defaults of its own beyond the theme.
+
+    An app whose "set as default" must remember more than the theme (the
+    default page format, for one) declares those settings keys here, so the
+    controller's single entry covers them and the app keeps no entry of its
+    own. A store without this member leaves only ``<key>_default`` stored.
+    """
+
+    def extra_defaults(self) -> dict[str, str]:
+        """Return each settings key the store owns, with its current value."""
         ...
 
 

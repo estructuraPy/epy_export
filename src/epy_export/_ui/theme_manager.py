@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import os
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import Any, Protocol
 
 from PySide6.QtCore import QSettings, QSize, Qt
@@ -32,7 +32,7 @@ from ._theme_blocks import CalloutsGroup, TypographyGroup
 from ._theme_preview import ThemePreview
 from ._theme_style import ThemeError, contrast, identity_values
 from .appearance_gallery import AppearanceGallery
-from .theme_store import DoorThemeStore, ThemeStore
+from .theme_store import DefaultsOwner, DoorThemeStore, ThemeStore
 
 _EDITOR_THUMBNAIL = QSize(68, 88)
 _EDITOR_GALLERY_HEIGHT = 230
@@ -141,16 +141,30 @@ class SettingsReader(Protocol):
         ...
 
 
-def initial_theme(settings: SettingsReader, key: str = "theme") -> str:
-    """Return the theme a window should use at startup."""
-    choices = _theme.names()
+def initial_theme(
+    settings: SettingsReader,
+    key: str = "theme",
+    *,
+    store: ThemeStore | None = None,
+) -> str:
+    """Return the theme a window should use at startup.
+
+    Args:
+        settings: Where the stored choice and the default live.
+        key: The settings key of the theme.
+        store: The app's catalogue. When given, the stored default and the
+            stored choice are honoured if the STORE offers them (a custom
+            theme included) and the store's fallback ends the search; when
+            omitted, the door's own catalogue answers.
+    """
+    choices = _theme.names() if store is None else store.ids()
     default = str(settings.value(f"{key}_default", "") or "")
     if default in choices:
         return default
     stored = str(settings.value(key, "") or "")
     if stored in choices:
         return stored
-    return _theme.DEFAULT_THEME
+    return _theme.DEFAULT_THEME if store is None else store.fallback_id()
 
 
 def theme_swatch(
@@ -451,7 +465,25 @@ class ThemeController:
         on_apply: Callable[[str], None] | None = None,
         parent: QWidget | None = None,
         store: ThemeStore | None = None,
+        theme_radios: bool,
     ) -> None:
+        """Hold the menu's state.
+
+        Args:
+            app: The ``QApplication`` themed; the running one when ``None``.
+            settings: Where the choice and the default are stored.
+            key: The settings key of the theme.
+            namespace: The user-theme folder namespace, when the app has one.
+            language: ``es`` or ``en``, for the menu labels.
+            on_apply: Called with the theme id to restyle the app; the
+                shared stylesheet is applied when omitted.
+            parent: The parent of the dialogs and message boxes.
+            store: The app's catalogue; the door's own when omitted.
+            theme_radios: Whether the menu lists every theme as a radio
+                entry. Required: an app that offers the appearance gallery
+                says ``False`` and shows thumbnails only; one without it
+                says ``True``.
+        """
         if namespace:
             _theme.use_namespace(namespace)
         if app is None:
@@ -464,6 +496,8 @@ class ThemeController:
         self.language = language
         self._on_apply = on_apply
         self._parent = parent
+        self._theme_radios = theme_radios
+        self._keep: tuple[QAction, ...] = ()
         self.store: ThemeStore = (
             store if store is not None else DoorThemeStore()
         )
@@ -486,7 +520,7 @@ class ThemeController:
 
     def _initial(self, choices: list[str]) -> str:
         """Return the startup theme if offered, else the store's fallback."""
-        started = initial_theme(self.settings, self.key)
+        started = initial_theme(self.settings, self.key, store=self.store)
         return started if started in choices else self.store.fallback_id()
 
     def default(self) -> str:
@@ -494,9 +528,17 @@ class ThemeController:
         value = str(self.settings.value(f"{self.key}_default", "") or "")
         return value if value in self.store.ids() else ""
 
-    def attach(self, menu: QMenu) -> None:
-        """Populate and keep one application menu in sync."""
+    def attach(self, menu: QMenu, *, keep: Sequence[QAction] = ()) -> None:
+        """Populate and keep one application menu in sync.
+
+        Args:
+            menu: The menu to fill.
+            keep: Actions of the app that stay in the menu, at the top and
+                in this order, when the controller rebuilds its own
+                entries; the controller never removes them.
+        """
         self.menu = menu
+        self._keep = tuple(keep)
         menu.setTitle(_tr(self.language, "menu"))
         self.populate()
 
@@ -504,22 +546,29 @@ class ThemeController:
         """Rebuild the theme menu from the current catalogue."""
         if self.menu is None:
             return
-        self.menu.clear()
+        for stale in self.menu.actions():
+            if stale not in self._keep:
+                self.menu.removeAction(stale)
+                if stale.parent() is self.menu:
+                    stale.deleteLater()
         self.actions = {}
         self.group = QActionGroup(self.menu)
         self.group.setExclusive(True)
         current = self.current()
-        for name in self.store.ids():
-            action = QAction(self.store.display_name(name), self.menu)
-            action.setCheckable(True)
-            action.setChecked(name == current)
-            action.triggered.connect(
-                lambda _checked=False, chosen=name: self.apply(chosen)
-            )
-            self.group.addAction(action)
-            self.menu.addAction(action)
-            self.actions[name] = action
-        self.menu.addSeparator()
+        if self._keep:
+            self.menu.addSeparator()
+        if self._theme_radios:
+            for name in self.store.ids():
+                action = QAction(self.store.display_name(name), self.menu)
+                action.setCheckable(True)
+                action.setChecked(name == current)
+                action.triggered.connect(
+                    lambda _checked=False, chosen=name: self.apply(chosen)
+                )
+                self.group.addAction(action)
+                self.menu.addAction(action)
+                self.actions[name] = action
+            self.menu.addSeparator()
         browse = QAction(_tr(self.language, "browse"), self.menu)
         browse.triggered.connect(self.browse)
         self.menu.addAction(browse)
@@ -724,8 +773,11 @@ class ThemeController:
         return custom[labels.index(choice)]
 
     def set_default(self) -> None:
-        """Remember the current theme as this app's default."""
+        """Remember the current theme, and what the store owns, as default."""
         self.settings.setValue(f"{self.key}_default", self.current())
+        if isinstance(self.store, DefaultsOwner):
+            for key, value in self.store.extra_defaults().items():
+                self.settings.setValue(key, value)
         self.sync()
 
     def set_language(self, language: str) -> None:

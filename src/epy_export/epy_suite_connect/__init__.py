@@ -111,6 +111,7 @@ from epy_export._ui._theme import (
     user_theme_ids,
     user_theme_tiles,
 )
+from epy_export._ui._theme_style import contrast, dump_theme
 from epy_export.epy_suite_connect._adapters._diagrams import (
     diagram_image_owner,
     diagram_owner,
@@ -150,7 +151,11 @@ if TYPE_CHECKING:
         theme_swatch,
         theme_thumbnail,
     )
-    from epy_export._ui.theme_store import DoorThemeStore, ThemeStore
+    from epy_export._ui.theme_store import (
+        DefaultsOwner,
+        DoorThemeStore,
+        ThemeStore,
+    )
     from epy_export._ui.workflow_guide import WorkflowGuide
 
 __all__ = [
@@ -164,6 +169,7 @@ __all__ = [
     "DiagramError",
     "DiagramImageOwner",
     "DiagramInsertDialog",
+    "DefaultsOwner",
     "DiagramOwner",
     "DoorThemeStore",
     "FileAssociation",
@@ -194,6 +200,7 @@ __all__ = [
     "callout_template",
     "chrome_theme_tiles",
     "command",
+    "contrast",
     "custom_thumbnail",
     "delete_template",
     "delete_user_theme",
@@ -202,6 +209,7 @@ __all__ = [
     "diagram_image_owner",
     "diagram_owner",
     "document_layout",
+    "dump_theme",
     "expand_diagram_blocks",
     "expand_diagram_blocks_as_images",
     "file_association",
@@ -272,6 +280,7 @@ _QT_EXPORTS = {
     "ThemeEditorDialog": "theme_manager",
     "ThemeGalleryDialog": "theme_manager",
     "ThemePreview": "_theme_preview",
+    "DefaultsOwner": "theme_store",
     "DoorThemeStore": "theme_store",
     "ThemeStore": "theme_store",
     "WorkflowGuide": "workflow_guide",
