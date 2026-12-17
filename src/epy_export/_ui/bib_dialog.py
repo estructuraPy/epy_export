@@ -13,6 +13,8 @@ caller decides where to write it (typically by appending to the
 
 from __future__ import annotations
 
+from typing import ClassVar
+
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QComboBox,
@@ -91,9 +93,11 @@ class BibEntryDialog(QDialog):
     serialized snippet for inspection or direct insertion.
     """
 
+    i18n: ClassVar[DialogI18n]
+    """The application's language module; its subclass sets it."""
+
     def __init__(
         self,
-        i18n: DialogI18n,
         parent: QWidget | None = None,
         existing_keys: set[str] | None = None,
         default_type: str = "article",
@@ -101,14 +105,12 @@ class BibEntryDialog(QDialog):
         """Build the widgets and wire live preview / key suggestion.
 
         Args:
-            i18n: The application's language switch.
             parent: Optional parent widget.
             existing_keys: Keys already present in the linked .bib file,
                 so the dialog can warn before overwriting them.
             default_type: Entry type pre-selected in the type combo.
         """
         super().__init__(parent)
-        self._i18n = i18n
         self.setWindowTitle("New bibliography entry")
         self.setMinimumSize(620, 640)
         self._existing_keys: set[str] = set(existing_keys or ())
@@ -197,7 +199,7 @@ class BibEntryDialog(QDialog):
         # Prime
         self._on_type_changed(self.type_combo.currentText())
         self._refresh_preview()
-        self._i18n.translate_widget(self)
+        self.i18n.translate_widget(self)
 
     # ----------------------------------------------------- Field model
 
@@ -220,13 +222,13 @@ class BibEntryDialog(QDialog):
         if required:
             joined = ", ".join(required)
             self.required_label.setText(
-                self._i18n.tr("Required for @{type}: key, {fields}.").format(
+                self.i18n.tr("Required for @{type}: key, {fields}.").format(
                     type=entry_type, fields=joined
                 )
             )
         else:
             self.required_label.setText(
-                self._i18n.tr("Required for @{type}: key.").format(
+                self.i18n.tr("Required for @{type}: key.").format(
                     type=entry_type
                 )
             )
@@ -259,8 +261,8 @@ class BibEntryDialog(QDialog):
         if missing:
             QMessageBox.warning(
                 self,
-                self._i18n.tr("Missing required fields"),
-                self._i18n.tr(
+                self.i18n.tr("Missing required fields"),
+                self.i18n.tr(
                     "These fields are required for @{type}: {fields}"
                 ).format(type=draft.type, fields=", ".join(missing)),
             )
@@ -268,8 +270,8 @@ class BibEntryDialog(QDialog):
         if draft.key in self._existing_keys:
             reply = QMessageBox.question(
                 self,
-                self._i18n.tr("Key already exists"),
-                self._i18n.tr(
+                self.i18n.tr("Key already exists"),
+                self.i18n.tr(
                     "The key {key} is already in the linked .bib file. "
                     "Append anyway?"
                 ).format(key=repr(draft.key)),

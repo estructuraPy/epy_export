@@ -9,6 +9,7 @@ declared below, so the user reads the block TYPE before inserting it.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from typing import ClassVar
 
 from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QIcon
@@ -107,28 +108,28 @@ _BLOCK_DESC = {
 class DesignBlockDialog(QDialog):
     """Pick a design block from a grid of schematic previews."""
 
+    i18n: ClassVar[DialogI18n]
+    """The application's language module; its subclass sets it."""
+    blocks: ClassVar[Sequence[str]]
+    """The block ids the application offers, in order."""
+    labels: ClassVar[Mapping[str, str]]
+    """Display label per block id."""
+
     def __init__(
         self,
-        i18n: DialogI18n,
-        blocks: Sequence[str],
-        labels: Mapping[str, str],
         parent: QWidget | None = None,
     ) -> None:
         """Build the design-block picker grid.
 
         Args:
-            i18n: The application's language switch.
-            blocks: The block ids the application offers, in order.
-            labels: Display label per block id.
             parent: Optional parent widget.
         """
         super().__init__(parent)
-        self._i18n = i18n
-        self.setWindowTitle(self._i18n.tr("Design block"))
+        self.setWindowTitle(self.i18n.tr("Design block"))
         self.setMinimumSize(560, 420)
 
         layout = QVBoxLayout(self)
-        layout.addWidget(QLabel(self._i18n.tr("Choose a design block:")))
+        layout.addWidget(QLabel(self.i18n.tr("Choose a design block:")))
 
         self._list = QListWidget(self)
         self._list.setViewMode(QListWidget.ViewMode.IconMode)
@@ -140,13 +141,13 @@ class DesignBlockDialog(QDialog):
         self._list.setUniformItemSizes(True)
         self._list.itemDoubleClicked.connect(lambda _item: self.accept())
 
-        for kind in blocks:
-            label = labels.get(kind, kind.title())
+        for kind in self.blocks:
+            label = self.labels.get(kind, kind.title())
             item = QListWidgetItem(label)
             thumb = schematic_preview(_BLOCK_REGIONS[kind], LAYOUT_THUMB)
             item.setIcon(QIcon(thumb))
             item.setData(_KIND_ROLE, kind)
-            item.setToolTip(self._i18n.tr(_BLOCK_DESC.get(kind, "")))
+            item.setToolTip(self.i18n.tr(_BLOCK_DESC.get(kind, "")))
             item.setTextAlignment(Qt.AlignmentFlag.AlignHCenter)
             self._list.addItem(item)
         self._list.setCurrentRow(0)
@@ -160,7 +161,7 @@ class DesignBlockDialog(QDialog):
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
-        self._i18n.translate_widget(self)
+        self.i18n.translate_widget(self)
 
     def selected_kind(self) -> str | None:
         """Return the id of the highlighted design block, or ``None``."""

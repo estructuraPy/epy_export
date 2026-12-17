@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from PySide6.QtWidgets import QApplication, QFileDialog
 
-from epy_export._ui.figure_dialog import FigureDialog
+from epy_export._ui.figure_dialog import FigureDialog as _FigureDialog
 
 
 class _I18n:
@@ -27,6 +27,13 @@ class _I18n:
 
 I18N = _I18n()
 
+
+class FigureDialog(_FigureDialog):
+    """The dialog bound to a stand-in language module."""
+
+    i18n = I18N
+
+
 _app: QApplication | None = None
 
 
@@ -46,7 +53,7 @@ def qapp():
 
 def test_build_markdown_format(qapp):
     """build_markdown returns '![cap](path){#fig-id width=80%}'."""
-    dlg = FigureDialog(I18N, default_id="3")
+    dlg = FigureDialog(default_id="3")
     dlg.path_edit.setText("figures/beam.png")
     dlg.caption_edit.setText("Beam cross-section")
     dlg.width_edit.setText("80%")
@@ -57,34 +64,34 @@ def test_build_markdown_format(qapp):
 
 def test_default_id_prefilled(qapp):
     """default_id is shown in the Reference ID field."""
-    dlg = FigureDialog(I18N, default_id="7")
+    dlg = FigureDialog(default_id="7")
     assert dlg.id_edit.text() == "7"
 
 
 def test_reference_id_property(qapp):
     """reference_id property returns the field text."""
-    dlg = FigureDialog(I18N, default_id="1")
+    dlg = FigureDialog(default_id="1")
     dlg.id_edit.setText("my-figure")
     assert dlg.reference_id == "my-figure"
 
 
 def test_reference_id_fallback(qapp):
     """Empty field falls back to default_id."""
-    dlg = FigureDialog(I18N, default_id="5")
+    dlg = FigureDialog(default_id="5")
     dlg.id_edit.setText("")
     assert dlg.reference_id == "5"
 
 
 def test_width_default(qapp):
     """Width defaults to '80%' when field is cleared."""
-    dlg = FigureDialog(I18N, default_id="1")
+    dlg = FigureDialog(default_id="1")
     dlg.width_edit.setText("")
     assert dlg.width_value == "80%"
 
 
 def test_custom_width(qapp):
     """Custom width appears in build_markdown output."""
-    dlg = FigureDialog(I18N, default_id="1")
+    dlg = FigureDialog(default_id="1")
     dlg.path_edit.setText("img.png")
     dlg.caption_edit.setText("Test")
     dlg.width_edit.setText("60%")
@@ -95,7 +102,7 @@ def test_custom_width(qapp):
 
 def test_path_property(qapp):
     """Path property returns stripped text."""
-    dlg = FigureDialog(I18N, default_id="1")
+    dlg = FigureDialog(default_id="1")
     dlg.path_edit.setText("  figures/x.svg  ")
     assert dlg.path == "figures/x.svg"
 
@@ -107,7 +114,7 @@ def test_browse_sets_path_from_file_dialog(qapp, monkeypatch):
         "getOpenFileName",
         staticmethod(lambda *args, **kwargs: ("/tmp/beam.png", "")),
     )
-    dlg = FigureDialog(I18N, default_id="1")
+    dlg = FigureDialog(default_id="1")
     dlg._browse()
     assert dlg.path_edit.text() == "/tmp/beam.png"
 
@@ -119,7 +126,7 @@ def test_browse_cancelled_leaves_path_unchanged(qapp, monkeypatch):
         "getOpenFileName",
         staticmethod(lambda *args, **kwargs: ("", "")),
     )
-    dlg = FigureDialog(I18N, default_id="1")
+    dlg = FigureDialog(default_id="1")
     dlg.path_edit.setText("existing/path.png")
     dlg._browse()
     assert dlg.path_edit.text() == "existing/path.png"
@@ -127,7 +134,7 @@ def test_browse_cancelled_leaves_path_unchanged(qapp, monkeypatch):
 
 def test_caption_in_alt_text(qapp):
     """Caption appears as the image alt text, not as a separate line."""
-    dlg = FigureDialog(I18N, default_id="1")
+    dlg = FigureDialog(default_id="1")
     dlg.path_edit.setText("a.png")
     dlg.caption_edit.setText("My caption")
     dlg.id_edit.setText("1")

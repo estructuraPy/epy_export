@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
-from typing import Any
+from collections.abc import Sequence
+from typing import Any, ClassVar
 
 from PySide6.QtWidgets import (
     QDialog,
@@ -33,24 +33,33 @@ class EquationDialog(QDialog):
     shortcuts.
     """
 
+    i18n: ClassVar[DialogI18n]
+    """The application's language module; its subclass sets it."""
+
+    @staticmethod
+    def symbol_categories(language: str) -> Sequence[Any]:
+        """Return the LaTeX symbol palette of its owner (ePy Docs).
+
+        The application's subclass overrides this with a ``staticmethod``
+        calling the owner; the palette is never carried here.
+        """
+        raise NotImplementedError(
+            f"no symbol palette is wired for {language!r}: subclass "
+            "EquationDialog and override symbol_categories"
+        )
+
     def __init__(
         self,
-        i18n: DialogI18n,
-        symbol_categories: Callable[[str], Sequence[Any]],
         parent: QWidget | None = None,
         default_id: str = "1",
     ) -> None:
         """Build the dialog widgets.
 
         Args:
-            i18n: The application's language switch.
-            symbol_categories: Returns the LaTeX symbol palette of the
-                owner (ePy Docs) in a language code.
             parent: Optional parent widget.
             default_id: Suffix pre-filled in the Reference ID field.
         """
         super().__init__(parent)
-        self._i18n = i18n
         self.setWindowTitle("Insert equation")
         self.setMinimumSize(720, 540)
         self._default_id = default_id
@@ -68,7 +77,7 @@ class EquationDialog(QDialog):
         form.addRow("Reference ID:", self.id_edit)
 
         self.catalog_tabs = QTabWidget(self)
-        for category in symbol_categories(i18n.current_language()):
+        for category in self.symbol_categories(self.i18n.current_language()):
             self.catalog_tabs.addTab(
                 self._build_catalog_tab(category.symbols), category.name
             )
@@ -85,7 +94,7 @@ class EquationDialog(QDialog):
         layout.addLayout(form)
         layout.addWidget(self.catalog_tabs, stretch=1)
         layout.addWidget(buttons)
-        self._i18n.translate_widget(self)
+        self.i18n.translate_widget(self)
 
     def _build_catalog_tab(self, entries: Sequence[Any]) -> QWidget:
         """Build a scroll-area + grid of insertion buttons for one tab."""
