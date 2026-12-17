@@ -38,3 +38,13 @@ def test_the_layout_and_every_font_role_are_read() -> None:
     assert identity.layout == {"id": "corporate"}
     assert identity.fonts["body"].family == "Sans"
     assert identity.fonts["body"].faces == {"regular": "r.ttf"}
+
+
+def test_docs_asset_asks_the_door_by_id_and_returns_a_path():
+    class Door:
+        def resolve_asset(self, asset_id):
+            return f"/x/{asset_id}.csl"
+
+    from epy_export.epy_suite_connect import docs_asset
+
+    assert docs_asset(Door(), "csl_ieee").name == "csl_ieee.csl"

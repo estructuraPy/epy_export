@@ -9,9 +9,10 @@ result types, which are its own.
 from __future__ import annotations
 
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any, TypeVar
 
-__all__ = ["read_identity"]
+__all__ = ["docs_asset", "read_identity"]
 
 _Identity = TypeVar("_Identity")
 _Fonts = TypeVar("_Fonts")
@@ -43,3 +44,19 @@ def read_identity(
         for role, font in resolved.roles.items()
     }
     return identity_type(layout_id=layout_id, layout=layout, fonts=fonts)
+
+
+def docs_asset(door: Any, asset_id: str) -> Path:
+    """Return one bundled asset of ``epy_docs``, resolved and hash-verified.
+
+    ``epy_docs`` owns the citation styles (``csl_*``) and the Word reference
+    documents (``docx_*``); the family keeps no copy and asks by id.
+
+    Args:
+        door: The loaded door (``resolve_asset``).
+        asset_id: An id of the owner's asset catalogue, e.g. ``csl_ieee``.
+
+    Returns:
+        The absolute path of the file.
+    """
+    return Path(door.resolve_asset(asset_id))
