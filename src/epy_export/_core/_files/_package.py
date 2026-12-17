@@ -28,6 +28,7 @@ __all__ = [
     "PackageError",
     "package_project",
     "read_project_package",
+    "restore_project_package",
     "schema_version",
 ]
 
@@ -281,3 +282,69 @@ def read_project_package(zepy_path: str | Path | None) -> dict[str, Any]:
         "documents": body["documents"],
         "assets": assets,
     }
+
+
+def restore_project_package(
+    zepy_path: str | Path | None,
+    kepy_path: str | Path | None,
+    assets_root: str | Path | None,
+) -> Path:
+    """Rebuild a project ``.kepy`` and its deliverables from a package.
+
+    Every version of every section is committed again, oldest first,
+    through ``epy_kepygit``, so the text, number and digest of each
+    version match the package. The deliverables are extracted under
+    ``assets_root``.
+
+    Args:
+        zepy_path: The project package to read.
+        kepy_path: The new store. It must not exist.
+        assets_root: The folder to extract the deliverables into. No
+            deliverable may already exist there.
+
+    Returns:
+        The new ``.kepy`` path.
+
+    Raises:
+        PackageError: A path was not declared, the target store or a
+            target deliverable already exists, or the package is not a
+            readable project package.
+    """
+    archive = _require(zepy_path, "project .zepy")
+    store = _require(kepy_path, "target .kepy")
+    root = _require(assets_root, "assets_root")
+    content = read_project_package(archive)
+    if store.exists():
+        raise PackageError(
+            f"{store.name} already exists: restore never overwrites a "
+            "project .kepy."
+        )
+    taken = [
+        a["path"] for a in content["assets"] if (root / a["path"]).exists()
+    ]
+    if taken:
+        raise PackageError(
+            f"{root} already holds {taken}: restore never overwrites a "
+            "deliverable."
+        )
+    kepygit = load_backend(BACKEND, why="restore the project .kepy")
+    prefix = str(_config()["assets_prefix"])
+    store.parent.mkdir(parents=True, exist_ok=True)
+    with kepygit.KepyGit(store) as git:
+        for name, document in content["documents"].items():
+            for item in document["versions"]:
+                made = git.commit(name, item["text"])
+                if (made.version, made.sha256) != (
+                    item["version"],
+                    item["sha256"],
+                ):
+                    raise PackageError(
+                        f"section {name!r} version {item['version']} "
+                        "could not be rebuilt identically."
+                    )
+    with zipfile.ZipFile(archive) as handle:
+        for asset in content["assets"]:
+            target = root / asset["path"]
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(handle.read(prefix + asset["path"]))
+    return store
