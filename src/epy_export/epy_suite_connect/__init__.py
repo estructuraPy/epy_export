@@ -38,6 +38,10 @@ from epy_export._core._files._templates import (
     load_template,
     save_template,
 )
+from epy_export._core._files._theme_files import (
+    list_user_theme_files,
+    write_user_theme_json,
+)
 from epy_export._core._files._versions import content as kepy_content
 from epy_export._core._files._versions import diff as kepy_diff
 from epy_export._core._files._versions import restore as kepy_restore
@@ -50,6 +54,12 @@ from epy_export._core._frontmatter import (
     parse_path_list,
     set_metadata_field,
     strip_front_matter,
+)
+from epy_export._core._markdown import Repair as MathRepair
+from epy_export._core._markdown import normalize_math
+from epy_export._core._markdown._components import (
+    collect_fenced_div,
+    simplify_components_for_export,
 )
 from epy_export._core._markdown._diagrams import (
     DiagramBlock,
@@ -68,6 +78,15 @@ from epy_export._core._markdown._diagrams import (
     find_blocks as find_diagram_blocks,
 )
 from epy_export._core._markdown._diagrams import write_image as diagram_image
+from epy_export._core._markdown._html import base_href
+from epy_export._core._markdown._labels import next_label_suffix
+from epy_export._core._markdown._plotly import (
+    expand_plotly,
+    figure_to_markdown,
+    has_plotly,
+    strip_plotly_for_export,
+    uses_plotly,
+)
 from epy_export._core._markdown._snippets import (
     Label,
     SnippetError,
@@ -189,6 +208,7 @@ __all__ = [
     "Handoff",
     "HandoffError",
     "Label",
+    "MathRepair",
     "PackageError",
     "ReconcileDialog",
     "ReconcileError",
@@ -285,6 +305,18 @@ __all__ = [
     "user_theme_tiles",
     "write_markdown",
     "zepy",
+    "base_href",
+    "collect_fenced_div",
+    "expand_plotly",
+    "figure_to_markdown",
+    "has_plotly",
+    "list_user_theme_files",
+    "next_label_suffix",
+    "normalize_math",
+    "simplify_components_for_export",
+    "strip_plotly_for_export",
+    "uses_plotly",
+    "write_user_theme_json",
 ]
 
 #: Qt widgets are published lazily (PEP 562): importing this door must not
