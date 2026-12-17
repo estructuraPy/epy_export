@@ -1,0 +1,181 @@
+"""Running header and footer, page breaks and captions as paged-media CSS.
+
+The owner (``epy_docs``) decides what a header, a footer, a page break and
+a caption are; this module only writes them as CSS for the browser engine.
+Every value is read through the identity door: the slot tokens, the
+templates of the folio (``{page}`` and ``{pages}``), the rules, the inks and
+the caption position. Nothing is declared here.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Mapping, Sequence
+from typing import Any
+
+from epy_export._core._style import _door
+from epy_export._core._style._css import Declarations, num, rule
+
+__all__ = ["page_chrome_css"]
+
+#: Slot tokens whose text depends on the page; the others are fixed text.
+PAGE_TOKENS = ("page", "page_of_total", "sheet_of_total")
+SLOTS = {"left": "left", "center": "center", "right": "right"}
+PLACES = ("top", "bottom")
+_COUNTERS = {"{page}": "counter(page)", "{pages}": "counter(pages)"}
+_SPLIT = re.compile(r"(\{page\}|\{pages\})")
+
+
+def _css_string(text: str) -> str:
+    """Return ``text`` as a quoted CSS string."""
+    escaped = text.replace("\\", "\\\\").replace('"', '\\"')
+    return '"' + escaped.replace("\n", "\\A ") + '"'
+
+
+def _content(template: str) -> str:
+    """Return the CSS ``content`` of a template with page counters."""
+    parts = [part for part in _SPLIT.split(template) if part]
+    return " ".join(_COUNTERS.get(part) or _css_string(part) for part in parts)
+
+
+def _rgb(colour: Sequence[int]) -> str:
+    return "#{:02X}{:02X}{:02X}".format(*colour)
+
+
+def _template(spec: Any, token: str, language: str) -> str | None:
+    """Return the template of a page-dependent slot, or ``None`` if empty."""
+    if token == "":
+        return None
+    if token == "page":
+        return str(spec.folio_format)
+    return _door.label(token, language)
+
+
+def _boxes(
+    style: Mapping[str, Any],
+    spec: Any,
+    place: str,
+    fields: Mapping[str, str],
+    language: str,
+) -> list[tuple[str, Declarations]]:
+    tokens = spec.header if place == "top" else spec.footer
+    rule_mm = spec.header_rule_mm if place == "top" else spec.footer_rule_mm
+    edge = "bottom" if place == "top" else "top"
+    boxes: list[tuple[str, Declarations]] = []
+    for slot, token in zip(SLOTS, tokens, strict=True):
+        if token in PAGE_TOKENS or token == "":
+            template = _template(spec, token, language)
+        else:
+            template = _door.header_footer_text(
+                style, token, fields, language, 1, 1
+            )
+        if template is None and not rule_mm:
+            continue
+        declarations: list[tuple[str, str]] = [
+            ("content", _content(template) if template else '""'),
+            ("font-size", f"{num(spec.font_pt)}pt"),
+            ("color", _rgb(spec.ink)),
+        ]
+        if rule_mm:
+            declarations.append(
+                (
+                    f"border-{edge}",
+                    f"{num(rule_mm)}mm solid {_rgb(spec.rule_color)}",
+                )
+            )
+        boxes.append((f"@{place}-{slot}", declarations))
+    return boxes
+
+
+def _page_rules(
+    style: Mapping[str, Any], fields: Mapping[str, str], language: str
+) -> list[str]:
+    spec = _door.header_footer_spec(style)
+    blocks: list[str] = []
+    inner = ""
+    for place in PLACES:
+        for selector, declarations in _boxes(
+            style, spec, place, fields, language
+        ):
+            inner += "  " + rule(selector, declarations).replace(
+                "\n", "\n  "
+            ) + "\n"
+    blocks.append("@page {\n" + inner + "}")
+    if spec.first_page == "none":
+        silent = "".join(
+            f"  @{place}-{slot} {{ content: none; border: none; }}\n"
+            for place in PLACES
+            for slot in SLOTS
+        )
+        blocks.append("@page :first {\n" + silent + "}")
+    return blocks
+
+
+def _break_rules(style: Mapping[str, Any]) -> list[str]:
+    pagination = _door.pagination_spec(style)
+    rules = [
+        rule(level, [("break-before", "page")])
+        for level in pagination.new_page_before
+    ]
+    if pagination.keep_callouts_whole:
+        rules.append(rule(".callout", [("break-inside", "avoid")]))
+    if pagination.heading_keep_mm is not None:
+        rules.append(
+            rule(
+                "h1, h2, h3, h4",
+                [
+                    ("break-after", "avoid"),
+                    ("orphans", "2"),
+                ],
+            )
+        )
+    return rules
+
+
+def _caption_rules(style: Mapping[str, Any], language: str) -> list[str]:
+    rules: list[str] = []
+    selectors = {"figure": "figcaption", "table": "table > caption"}
+    for kind, selector in selectors.items():
+        spec = _door.caption_spec(style, kind, language)
+        side = "top" if spec.position == "top" else "bottom"
+        rules.append(
+            rule(
+                selector,
+                [
+                    ("caption-side", side),
+                    ("font-size", f"{num(spec.font_pt)}pt"),
+                    ("text-align", spec.align),
+                ],
+            )
+        )
+    return rules
+
+
+def page_chrome_css(
+    identity_id: str,
+    format_id: str,
+    *,
+    language: str,
+    fields: Mapping[str, str],
+) -> str:
+    """Return the running header, footer, page breaks and captions as CSS.
+
+    Args:
+        identity_id: A layout id the owner publishes.
+        format_id: A document profile id the owner publishes.
+        language: ``es`` or ``en``, the language of the fixed words.
+        fields: The values of the slot tokens that are project data
+            (for example ``project_code``); a token without a value is
+            refused by the owner.
+
+    Returns:
+        ``@page`` margin boxes, break rules and caption rules.
+    """
+    layout = _door.load_layout(identity_id)
+    style = _door.compose_style(layout, _door.load_document_profile(format_id))
+    blocks = [
+        *_page_rules(style, fields, language),
+        *_break_rules(style),
+        *_caption_rules(style, language),
+    ]
+    return "\n".join(blocks) + "\n"
