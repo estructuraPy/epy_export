@@ -214,3 +214,65 @@ def test_scalars_are_skipped_and_a_repeated_reference_counts_once(
     )
 
     assert [a["referenced_by"] for a in back["assets"]] == [["s.json"]]
+
+
+def test_package_restore_package_is_stable(
+    project: tuple[Path, Path], tmp_path: Path
+) -> None:
+    kepy, assets = project
+    first = pkg.package_project(kepy, tmp_path / "1.zepy", assets_root=assets)
+    new_assets = tmp_path / "restored_assets"
+
+    rebuilt = pkg.restore_project_package(
+        first, tmp_path / "re" / "case.kepy", new_assets
+    )
+    second = pkg.package_project(
+        rebuilt, tmp_path / "2.zepy", assets_root=new_assets
+    )
+
+    one, two = (pkg.read_project_package(z) for z in (first, second))
+    for name, document in one["documents"].items():
+        other = two["documents"][name]
+        assert document["latest"] == other["latest"]
+        for left, right in zip(
+            document["versions"], other["versions"], strict=True
+        ):
+            for key in ("version", "sha256", "changed", "text"):
+                assert left[key] == right[key]
+    assert one["assets"] == two["assets"]
+    assert (new_assets / "quotes" / "offer.pdf").read_bytes() == (
+        assets / "quotes" / "offer.pdf"
+    ).read_bytes()
+
+
+def test_restore_refuses_overwrites_and_undeclared_paths(
+    project: tuple[Path, Path], tmp_path: Path
+) -> None:
+    kepy, assets = project
+    z = pkg.package_project(kepy, tmp_path / "1.zepy", assets_root=assets)
+    with pytest.raises(pkg.PackageError, match="project .zepy"):
+        pkg.restore_project_package(None, tmp_path / "x.kepy", tmp_path)
+    with pytest.raises(pkg.PackageError, match="target .kepy"):
+        pkg.restore_project_package(z, None, tmp_path)
+    with pytest.raises(pkg.PackageError, match="assets_root"):
+        pkg.restore_project_package(z, tmp_path / "x.kepy", None)
+    with pytest.raises(pkg.PackageError, match="case.kepy already exists"):
+        pkg.restore_project_package(z, kepy, tmp_path / "fresh")
+    with pytest.raises(pkg.PackageError, match="never overwrites a deliv"):
+        pkg.restore_project_package(z, tmp_path / "new.kepy", assets)
+    assert not (tmp_path / "new.kepy").exists()
+
+
+def test_restore_refuses_a_version_it_cannot_rebuild(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    kepy = tmp_path / "v.kepy"
+    with kepygit.KepyGit(kepy) as git:
+        git.commit("a.txt", "one\n")
+    z = pkg.package_project(kepy, tmp_path / "v.zepy")
+    real = pkg.read_project_package(z)
+    real["documents"]["a.txt"]["versions"][0]["version"] = 7
+    monkeypatch.setattr(pkg, "read_project_package", lambda _p: real)
+
+    with pytest.raises(pkg.PackageError, match="'a.txt' version 7"):
+        pkg.restore_project_package(z, tmp_path / "w.kepy", tmp_path / "a")

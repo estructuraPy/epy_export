@@ -30,6 +30,7 @@ from epy_export._core._files._package import (
     PackageError,
     package_project,
     read_project_package,
+    restore_project_package,
 )
 from epy_export._core._files._templates import (
     delete_template,
@@ -263,6 +264,7 @@ __all__ = [
     "read_theme_file",
     "read_user_theme",
     "release_view",
+    "restore_project_package",
     "root_for",
     "save_template",
     "save_user_theme",

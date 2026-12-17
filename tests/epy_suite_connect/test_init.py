@@ -165,6 +165,7 @@ def test_the_project_package_door_names_are_public() -> None:
     assert door.package_project is _package.package_project
     assert door.read_project_package is _package.read_project_package
     assert door.PackageError is _package.PackageError
+    assert door.restore_project_package is _package.restore_project_package
 
 
 def test_the_bibtex_and_file_association_names_are_public() -> None:
