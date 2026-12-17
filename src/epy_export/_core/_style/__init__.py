@@ -28,7 +28,11 @@ from epy_export._core._style._glyphs import (
     wrap_companion_html,
     wrap_companion_text,
 )
-from epy_export._core._style._identity_css import StyleError, identity_css
+from epy_export._core._style._identity_css import (
+    StyleError,
+    identity_css,
+    identity_css_parts,
+)
 from epy_export._core._style._reader import StyleReader
 from epy_export._core._style._registry import (
     Entry,
@@ -60,6 +64,7 @@ __all__ = [
     "font_face_css",
     "font_faces",
     "identity_css",
+    "identity_css_parts",
     "leaf_paths",
     "mark_big_numbers",
     "registry",
