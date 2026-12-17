@@ -5,7 +5,8 @@ from __future__ import annotations
 import pytest
 from PySide6.QtWidgets import QApplication
 
-from epy_export._ui.xref_dialog import CrossRefDialog, kind_plural
+from epy_export._ui.xref_dialog import CrossRefDialog as _CrossRefDialog
+from epy_export._ui.xref_dialog import kind_plural
 from epy_export.epy_suite_connect import Label
 from epy_export.epy_suite_connect import bibtex as bib
 
@@ -28,6 +29,13 @@ class _I18n:
 
 
 I18N = _I18n()
+
+
+class CrossRefDialog(_CrossRefDialog):
+    """The dialog bound to a stand-in language module."""
+
+    i18n = I18N
+
 
 _app: QApplication | None = None
 
@@ -56,19 +64,19 @@ _LABELS = [
 
 def test_dialog_lists_all_labels(qapp):
     """Every label appears as a list row."""
-    dlg = CrossRefDialog(I18N, _LABELS)
+    dlg = CrossRefDialog(_LABELS)
     assert dlg.list_widget.count() == len(_LABELS)
 
 
 def test_first_row_is_selected(qapp):
     """The first label is pre-selected so Enter inserts something."""
-    dlg = CrossRefDialog(I18N, _LABELS)
+    dlg = CrossRefDialog(_LABELS)
     assert dlg.list_widget.currentRow() == 0
 
 
 def test_selected_label_returns_current(qapp):
     """``selected_label`` returns the highlighted Label."""
-    dlg = CrossRefDialog(I18N, _LABELS)
+    dlg = CrossRefDialog(_LABELS)
     dlg.list_widget.setCurrentRow(2)
     selected = dlg.selected_label()
     assert selected is not None
@@ -77,21 +85,21 @@ def test_selected_label_returns_current(qapp):
 
 def test_filter_by_kind_keyword(qapp):
     """Typing a kind keyword narrows to that kind."""
-    dlg = CrossRefDialog(I18N, _LABELS)
+    dlg = CrossRefDialog(_LABELS)
     dlg._refilter("fig")
     assert dlg.list_widget.count() == 1
 
 
 def test_filter_by_substring(qapp):
     """Typing a substring matches any label name containing it."""
-    dlg = CrossRefDialog(I18N, _LABELS)
+    dlg = CrossRefDialog(_LABELS)
     dlg._refilter("euler")
     assert dlg.list_widget.count() == 1
 
 
 def test_empty_filter_shows_everything(qapp):
     """Clearing the filter restores the full list."""
-    dlg = CrossRefDialog(I18N, _LABELS)
+    dlg = CrossRefDialog(_LABELS)
     dlg._refilter("fig")
     dlg._refilter("")
     assert dlg.list_widget.count() == len(_LABELS)
@@ -109,14 +117,14 @@ def test_citation_labels_use_bib_lookup(qapp):
             year="2020",
         )
     }
-    dlg = CrossRefDialog(I18N, labels, bib_lookup=lookup)
+    dlg = CrossRefDialog(labels, bib_lookup=lookup)
     item = dlg.list_widget.item(0)
     assert "smith2020" in item.text()
 
 
 def test_selected_label_none_when_empty(qapp):
     """An empty filter result yields no selection."""
-    dlg = CrossRefDialog(I18N, _LABELS)
+    dlg = CrossRefDialog(_LABELS)
     dlg._refilter("nonexistent-substring-xyz")
     assert dlg.selected_label() is None
 
@@ -149,6 +157,6 @@ def test_a_noun_ending_in_a_consonant_takes_es(monkeypatch):
 
 def test_no_labels_leave_the_list_empty(qapp):
     """Nothing to list means nothing is highlighted."""
-    dlg = CrossRefDialog(I18N, [])
+    dlg = CrossRefDialog([])
     assert dlg.list_widget.count() == 0
     assert dlg.selected_label() is None

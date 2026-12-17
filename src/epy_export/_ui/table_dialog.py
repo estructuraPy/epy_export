@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import ClassVar
+
 from PySide6.QtWidgets import (
     QCheckBox,
     QDialog,
@@ -19,21 +21,21 @@ from epy_export._core._i18n import DialogI18n
 class TableDialog(QDialog):
     """Ask the user for table dimensions, header option, and caption."""
 
+    i18n: ClassVar[DialogI18n]
+    """The application's language module; its subclass sets it."""
+
     def __init__(
         self,
-        i18n: DialogI18n,
         parent: QWidget | None = None,
         default_id: str = "1",
     ) -> None:
         """Build the dialog widgets (spinboxes, header toggle, caption).
 
         Args:
-            i18n: The application's language switch.
             parent: Optional parent widget.
             default_id: Suffix pre-filled in the Reference ID field.
         """
         super().__init__(parent)
-        self._i18n = i18n
         self.setWindowTitle("Insert table")
         self.setMinimumWidth(300)
         self._default_id = default_id
@@ -74,7 +76,7 @@ class TableDialog(QDialog):
         layout = QVBoxLayout(self)
         layout.addLayout(form)
         layout.addWidget(buttons)
-        self._i18n.translate_widget(self)
+        self.i18n.translate_widget(self)
 
     @property
     def columns(self) -> int:

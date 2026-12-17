@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import ClassVar
+
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QDialog,
@@ -39,21 +41,21 @@ def kind_plural(kind: str, language: str) -> str:
 class CrossRefDialog(QDialog):
     """List Quarto labels and return the one selected by the user."""
 
+    i18n: ClassVar[DialogI18n]
+    """The application's language module; its subclass sets it."""
+
     def __init__(
         self,
-        i18n: DialogI18n,
         labels: list[Label],
         parent: QWidget | None = None,
         bib_lookup: dict[str, bib.BibEntry] | None = None,
     ) -> None:
         """Show ``labels`` in a filterable list.
 
-        ``i18n`` is the application's language switch. ``bib_lookup`` maps
-        citation keys to :class:`bib.BibEntry` so the dialog can show the
-        author / year / title next to ``@key``.
+        ``bib_lookup`` maps citation keys to :class:`bib.BibEntry` so the
+        dialog can show the author / year / title next to ``@key``.
         """
         super().__init__(parent)
-        self._i18n = i18n
         self.setWindowTitle("Insert cross-reference")
         self.resize(520, 420)
         self._all_labels = labels
@@ -92,23 +94,23 @@ class CrossRefDialog(QDialog):
         if self.list_widget.count() > 0:
             self.list_widget.setCurrentRow(0)
         self.filter_edit.setFocus()
-        self._i18n.translate_widget(self)
+        self.i18n.translate_widget(self)
 
     def _populate(self, labels: list[Label]) -> None:
         """Refill the list widget with the current filtered labels."""
         self.list_widget.clear()
         for label in labels:
             if label.kind == "cite":
-                kind = self._i18n.tr(CITE_DESCRIPTION)
+                kind = self.i18n.tr(CITE_DESCRIPTION)
                 entry = self._bib_lookup.get(label.name)
                 detail = entry.short_label() if entry else "@" + label.name
             else:
                 kind = kind_description(
-                    label.kind, self._i18n.current_language()
+                    label.kind, self.i18n.current_language()
                 )
                 detail = "@" + label.name
             item = QListWidgetItem(
-                self._i18n.tr("[{kind}]  {detail}").format(
+                self.i18n.tr("[{kind}]  {detail}").format(
                     kind=kind, detail=detail
                 )
             )

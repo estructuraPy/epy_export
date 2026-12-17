@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from PySide6.QtWidgets import QApplication
 
-from epy_export._ui.table_dialog import TableDialog
+from epy_export._ui.table_dialog import TableDialog as _TableDialog
 
 
 class _I18n:
@@ -27,6 +27,13 @@ class _I18n:
 
 I18N = _I18n()
 
+
+class TableDialog(_TableDialog):
+    """The dialog bound to a stand-in language module."""
+
+    i18n = I18N
+
+
 _app: QApplication | None = None
 
 
@@ -46,27 +53,27 @@ def qapp():
 
 def test_default_id_prefilled(qapp):
     """default_id is shown in the Reference ID field."""
-    dlg = TableDialog(I18N, default_id="5")
+    dlg = TableDialog(default_id="5")
     assert dlg.id_edit.text() == "5"
 
 
 def test_reference_id_property(qapp):
     """reference_id property returns the field text."""
-    dlg = TableDialog(I18N, default_id="1")
+    dlg = TableDialog(default_id="1")
     dlg.id_edit.setText("beam-loads")
     assert dlg.reference_id == "beam-loads"
 
 
 def test_reference_id_fallback_to_default(qapp):
     """Empty field falls back to default_id."""
-    dlg = TableDialog(I18N, default_id="3")
+    dlg = TableDialog(default_id="3")
     dlg.id_edit.setText("  ")
     assert dlg.reference_id == "3"
 
 
 def test_build_markdown_uses_reference_id(qapp):
     """build_markdown emits ': caption {#tbl-<id>}'."""
-    dlg = TableDialog(I18N, default_id="7")
+    dlg = TableDialog(default_id="7")
     dlg.caption_edit.setText("Beam properties")
     dlg.id_edit.setText("7")
     md = dlg.build_markdown()
@@ -75,7 +82,7 @@ def test_build_markdown_uses_reference_id(qapp):
 
 def test_id_distinct_from_caption_slug(qapp):
     """The id does not derive from the caption text."""
-    dlg = TableDialog(I18N, default_id="2")
+    dlg = TableDialog(default_id="2")
     dlg.caption_edit.setText("Long descriptive caption text here")
     dlg.id_edit.setText("2")
     md = dlg.build_markdown()
@@ -86,7 +93,7 @@ def test_id_distinct_from_caption_slug(qapp):
 
 def test_caption_and_id_are_independent(qapp):
     """Caption and id fields can differ freely."""
-    dlg = TableDialog(I18N, default_id="1")
+    dlg = TableDialog(default_id="1")
     dlg.caption_edit.setText("Material strengths")
     dlg.id_edit.setText("42")
     md = dlg.build_markdown()
@@ -96,7 +103,7 @@ def test_caption_and_id_are_independent(qapp):
 
 def test_no_caption_omits_caption_line(qapp):
     """When caption is empty, no caption line is emitted."""
-    dlg = TableDialog(I18N, default_id="1")
+    dlg = TableDialog(default_id="1")
     dlg.caption_edit.setText("")
     md = dlg.build_markdown()
     # No caption line means no {#tbl-...} anchor in the output
@@ -105,7 +112,7 @@ def test_no_caption_omits_caption_line(qapp):
 
 def test_explicit_label_overrides_reference_id(qapp):
     """Passing an explicit label to build_markdown takes precedence."""
-    dlg = TableDialog(I18N, default_id="1")
+    dlg = TableDialog(default_id="1")
     dlg.caption_edit.setText("Override test")
     dlg.id_edit.setText("99")
     md = dlg.build_markdown(label="#tbl-explicit")

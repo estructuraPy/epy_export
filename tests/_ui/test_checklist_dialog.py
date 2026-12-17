@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from PySide6.QtWidgets import QApplication
 
-from epy_export._ui.checklist_dialog import ChecklistDialog
+from epy_export._ui.checklist_dialog import ChecklistDialog as _ChecklistDialog
 
 # ---------------------------------------------------------------------------
 # Module-scoped QApplication (required for any QWidget instantiation)
@@ -31,6 +31,13 @@ class _I18n:
 
 I18N = _I18n()
 
+
+class ChecklistDialog(_ChecklistDialog):
+    """The dialog bound to a stand-in language module."""
+
+    i18n = I18N
+
+
 _app: QApplication | None = None
 
 
@@ -55,7 +62,7 @@ def qapp():
 
 def test_default_item_count(qapp):
     """Default build_markdown produces exactly 3 checklist items."""
-    dlg = ChecklistDialog(I18N)
+    dlg = ChecklistDialog()
     md = dlg.build_markdown()
     items = [ln for ln in md.splitlines() if ln.startswith("- [ ]")]
     assert len(items) == 3
@@ -63,7 +70,7 @@ def test_default_item_count(qapp):
 
 def test_item_prefix(qapp):
     """Every item line starts with '- [ ] '."""
-    dlg = ChecklistDialog(I18N)
+    dlg = ChecklistDialog()
     dlg.items_spin.setValue(5)
     md = dlg.build_markdown()
     items = [ln for ln in md.splitlines() if ln.strip()]
@@ -73,7 +80,7 @@ def test_item_prefix(qapp):
 
 def test_item_numbering(qapp):
     """Items are numbered 1..N with 'Item N' placeholder text."""
-    dlg = ChecklistDialog(I18N)
+    dlg = ChecklistDialog()
     dlg.items_spin.setValue(4)
     md = dlg.build_markdown()
     items = [ln for ln in md.splitlines() if ln.startswith("- [ ]")]
@@ -87,7 +94,7 @@ def test_item_numbering(qapp):
 
 def test_leading_blank_line(qapp):
     """build_markdown output starts with a blank line."""
-    dlg = ChecklistDialog(I18N)
+    dlg = ChecklistDialog()
     md = dlg.build_markdown()
     assert md.startswith("\n"), (
         "Expected leading blank line for Markdown separation"
@@ -96,7 +103,7 @@ def test_leading_blank_line(qapp):
 
 def test_optional_title_present(qapp):
     """When a title is set, a bold title line appears before the items."""
-    dlg = ChecklistDialog(I18N)
+    dlg = ChecklistDialog()
     dlg.items_spin.setValue(2)
     dlg.title_edit.setText("My Tasks")
     md = dlg.build_markdown()
@@ -111,7 +118,7 @@ def test_optional_title_present(qapp):
 
 def test_optional_title_absent(qapp):
     """When no title is given, no bold line appears in the output."""
-    dlg = ChecklistDialog(I18N)
+    dlg = ChecklistDialog()
     dlg.title_edit.setText("")
     md = dlg.build_markdown()
     assert "**" not in md
@@ -119,7 +126,7 @@ def test_optional_title_absent(qapp):
 
 def test_custom_item_count(qapp):
     """Spinbox value drives the exact number of output items."""
-    dlg = ChecklistDialog(I18N)
+    dlg = ChecklistDialog()
     dlg.items_spin.setValue(7)
     md = dlg.build_markdown()
     items = [ln for ln in md.splitlines() if ln.startswith("- [ ]")]
@@ -128,6 +135,6 @@ def test_custom_item_count(qapp):
 
 def test_trailing_newline(qapp):
     """build_markdown output ends with a newline character."""
-    dlg = ChecklistDialog(I18N)
+    dlg = ChecklistDialog()
     md = dlg.build_markdown()
     assert md.endswith("\n")

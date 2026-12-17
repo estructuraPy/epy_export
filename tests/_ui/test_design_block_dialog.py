@@ -6,7 +6,9 @@ import pytest
 from PySide6.QtWidgets import QApplication, QDialog, QDialogButtonBox
 
 from epy_export._ui import design_block_dialog as module
-from epy_export._ui.design_block_dialog import DesignBlockDialog
+from epy_export._ui.design_block_dialog import (
+    DesignBlockDialog as _DesignBlockDialog,
+)
 from epy_export.epy_suite_connect import SCHEMATIC_ROLES, schematic_preview
 
 _BLOCKS = ("lead", "badge", "card", "cards", "stat", "stats", "timeline")
@@ -32,55 +34,71 @@ class _I18n:
 I18N = _I18n()
 
 
+class DesignBlockDialog(_DesignBlockDialog):
+    """The dialog bound to a stand-in language module."""
+
+    i18n = I18N
+    blocks = _BLOCKS
+    labels = _LABELS
+
+
+class _Empty(_DesignBlockDialog):
+    """A picker with nothing to offer."""
+
+    i18n = I18N
+    blocks = ()
+    labels = {}
+
+
 @pytest.fixture(scope="module")
 def qapp():
     return QApplication.instance() or QApplication([])
 
 
 def test_lists_every_block_it_is_given(qapp):
-    dlg = DesignBlockDialog(I18N, _BLOCKS, _LABELS)
+    dlg = DesignBlockDialog()
     assert dlg._list.count() == len(_BLOCKS)
 
 
 def test_first_block_preselected(qapp):
-    dlg = DesignBlockDialog(I18N, _BLOCKS, _LABELS)
+    dlg = DesignBlockDialog()
     assert dlg.selected_kind() == _BLOCKS[0]
 
 
 def test_a_block_without_a_label_shows_its_title_case_id(qapp):
-    dlg = DesignBlockDialog(I18N, _BLOCKS, _LABELS)
+    dlg = DesignBlockDialog()
     assert dlg._list.item(3).text() == "Cards"
     assert dlg._list.item(0).text() == "Lead"
 
 
 def test_the_dialog_is_translated_once_built(qapp):
-    dlg = DesignBlockDialog(I18N, _BLOCKS, _LABELS)
+    dlg = DesignBlockDialog()
     assert I18N.translated[-1] is dlg
 
 
 def test_selected_kind_follows_the_current_row(qapp):
-    dlg = DesignBlockDialog(I18N, _BLOCKS, _LABELS)
+    dlg = DesignBlockDialog()
     dlg._list.setCurrentRow(2)
     assert dlg.selected_kind() == "card"
 
 
 def test_selected_kind_is_none_without_a_current_item(qapp):
-    dlg = DesignBlockDialog(I18N, (), {})
+    dlg = _Empty()
     assert dlg.selected_kind() is None
 
 
 def test_accept_and_reject_buttons_close_the_dialog(qapp):
-    dlg = DesignBlockDialog(I18N, _BLOCKS, _LABELS)
+    dlg = DesignBlockDialog()
     box = dlg.findChild(QDialogButtonBox)
     box.accepted.emit()
     assert dlg.result() == QDialog.DialogCode.Accepted
-    dlg = DesignBlockDialog(I18N, _BLOCKS, _LABELS)
+    dlg = DesignBlockDialog()
     dlg.findChild(QDialogButtonBox).rejected.emit()
     assert dlg.result() == QDialog.DialogCode.Rejected
 
 
 def test_double_click_accepts(qapp):
-    dlg = DesignBlockDialog(I18N, _BLOCKS, _LABELS)
+    dlg = DesignBlockDialog()
     dlg._list.itemDoubleClicked.emit(dlg._list.item(0))
     assert dlg.result() == QDialog.DialogCode.Accepted
 
