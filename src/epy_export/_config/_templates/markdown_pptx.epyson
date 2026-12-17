@@ -1,0 +1,17 @@
+{
+  "config_id": "markdown_pptx",
+  "version": "1.0.0",
+  "description": "Presentation values of the PowerPoint writer of the Markdown renderer: which layout of the reference deck each kind of slide uses, code and list look, and how a table or a picture shares the body frame of a slide.",
+  "audit_status": "n_a",
+  "audit_notes": "Presentation choices with no engineering magnitude. Layout names are the seven standard layout names of a PowerPoint template, which the per-theme reference decks of the apps keep; the code font repeats the Word writer's.",
+  "references": {"entries": ["ECMA-376 Office Open XML, PresentationML, slide layout types (title, secHead, obj, twoObj, titleOnly, blank) as named by the default Office theme"]},
+  "layouts": {"title": "Title Slide", "section": "Section Header", "content": "Title and Content", "two_content": "Two Content", "blank": "Blank"},
+  "language": {"en": "en-US", "es": "es-ES"},
+  "notes_title": {"en": "Notes", "es": "Notas"},
+  "code": {"font": "Consolas", "size_pt": 14},
+  "list": {"marker_indent_emu": 342900, "level_step_emu": 457200, "task_open": "☐", "task_done": "☑"},
+  "quote_indent_emu": 457200,
+  "definition_indent_emu": 342900,
+  "table": {"row_height_in": 0.4, "text_share": 0.35},
+  "image": {"caption_pt": 12, "caption_share": 0.1}
+}
