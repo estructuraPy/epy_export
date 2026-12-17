@@ -1,0 +1,216 @@
+"""The one-project .zepy: sections with history, plus their deliverables."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import epy_kepygit as kepygit  # noqa: E402 - the sibling the sections are versioned by
+import pytest
+
+from epy_export import zepy
+from epy_export._core._files import _package as pkg
+
+
+@pytest.fixture
+def project(tmp_path: Path) -> tuple[Path, Path]:
+    """A synthetic project: outreach-like and quoting-like sections."""
+    assets = tmp_path / "deliverables"
+    (assets / "quotes").mkdir(parents=True)
+    (assets / "quotes" / "offer.pdf").write_bytes(b"%PDF synthetic offer")
+    (assets / "answer.md").write_bytes(b"# Synthetic answer\n")
+    kepy = tmp_path / "case.kepy"
+    with kepygit.KepyGit(kepy) as git:
+        git.commit(
+            "outreach.json",
+            json.dumps({"clients": {"c1": {"deliverables": ["answer.md"]}}}),
+        )
+        git.commit(
+            "outreach.json",
+            json.dumps(
+                {"clients": {"c1": {"deliverables": ["answer.md"]}, "c2": {}}}
+            ),
+        )
+        git.commit(
+            "quoting.json",
+            json.dumps(
+                {
+                    "quotes": [
+                        {"assets": "quotes/offer.pdf"},
+                        {"assets": ["answer.md"]},
+                    ]
+                }
+            ),
+        )
+        git.commit("notes.txt", "plain, not JSON\n")
+    return kepy, assets
+
+
+def test_a_round_trip_returns_what_kepygit_holds(
+    project: tuple[Path, Path], tmp_path: Path
+) -> None:
+    kepy, assets = project
+    out = pkg.package_project(
+        kepy, tmp_path / "out" / "case.zepy", assets_root=assets,
+        title="Synthetic", app="test",
+    )
+
+    back = pkg.read_project_package(out)
+
+    with kepygit.KepyGit(kepy) as git:
+        assert sorted(back["documents"]) == git.paths()
+        for name, document in back["documents"].items():
+            held = git.versions(name)
+            assert document["latest"] == held[-1].version
+            assert [v["version"] for v in document["versions"]] == [
+                h.version for h in held
+            ]
+            assert [v["sha256"] for v in document["versions"]] == [
+                h.sha256 for h in held
+            ]
+            assert [v["text"] for v in document["versions"]] == [
+                git.content(name, h.version) for h in held
+            ]
+    assert back["schema_version"] == pkg.schema_version() == 1
+    assert (back["title"], back["app"]) == ("Synthetic", "test")
+    listing = {a["path"]: a for a in back["assets"]}
+    assert sorted(listing) == ["answer.md", "quotes/offer.pdf"]
+    assert listing["answer.md"]["referenced_by"] == [
+        "outreach.json",
+        "quoting.json",
+    ]
+    assert listing["quotes/offer.pdf"]["bytes"] == len(b"%PDF synthetic offer")
+    assert zepy.verify(out) == []
+
+
+def test_sections_can_be_narrowed_and_need_no_assets_root(
+    project: tuple[Path, Path], tmp_path: Path
+) -> None:
+    kepy, _ = project
+    out = pkg.package_project(
+        kepy, tmp_path / "n.zepy", sections=["notes.txt"]
+    )
+
+    back = pkg.read_project_package(out)
+
+    assert list(back["documents"]) == ["notes.txt"]
+    assert back["assets"] == []
+
+
+def test_undeclared_paths_are_refused_by_name(
+    project: tuple[Path, Path], tmp_path: Path
+) -> None:
+    kepy, assets = project
+    with pytest.raises(pkg.PackageError, match="project .kepy"):
+        pkg.package_project(None, tmp_path / "a.zepy")
+    with pytest.raises(pkg.PackageError, match="target .zepy"):
+        pkg.package_project(kepy, "")
+    with pytest.raises(pkg.PackageError, match="assets_root"):
+        pkg.package_project(kepy, tmp_path / "a.zepy")
+    with pytest.raises(pkg.PackageError, match="project .zepy"):
+        pkg.read_project_package(None)
+    assert assets.is_dir()
+
+
+def test_bad_targets_and_sections_are_refused(
+    project: tuple[Path, Path], tmp_path: Path
+) -> None:
+    kepy, assets = project
+    with pytest.raises(pkg.PackageError, match="must end in .zepy"):
+        pkg.package_project(kepy, tmp_path / "a.zip", assets_root=assets)
+    with pytest.raises(pkg.PackageError, match="not found"):
+        pkg.package_project(
+            tmp_path / "none.kepy", tmp_path / "a.zepy", assets_root=assets
+        )
+    with pytest.raises(pkg.PackageError, match="'ghost'"):
+        pkg.package_project(
+            kepy, tmp_path / "a.zepy", assets_root=assets, sections=["ghost"]
+        )
+
+
+def test_a_missing_deliverable_is_refused_by_name(
+    project: tuple[Path, Path], tmp_path: Path
+) -> None:
+    kepy, assets = project
+    (assets / "answer.md").unlink()
+
+    with pytest.raises(pkg.PackageError, match="'answer.md'.*'outreach.json'"):
+        pkg.package_project(kepy, tmp_path / "a.zepy", assets_root=assets)
+
+    assert not (tmp_path / "a.zepy").exists()
+
+
+@pytest.mark.parametrize("bad", ["../x.pdf", "/abs.pdf", "", "\\win.pdf"])
+def test_an_escaping_reference_is_refused(
+    bad: str, tmp_path: Path
+) -> None:
+    kepy = tmp_path / "e.kepy"
+    with kepygit.KepyGit(kepy) as git:
+        git.commit("s.json", json.dumps({"deliverables": [bad]}))
+
+    with pytest.raises(pkg.PackageError, match="relative to assets_root"):
+        pkg.package_project(kepy, tmp_path / "e.zepy", assets_root=tmp_path)
+
+
+def test_a_reference_key_must_hold_paths(tmp_path: Path) -> None:
+    kepy = tmp_path / "e.kepy"
+    with kepygit.KepyGit(kepy) as git:
+        git.commit("s.json", json.dumps({"deliverables": 3}))
+
+    with pytest.raises(pkg.PackageError, match="'deliverables'"):
+        pkg.package_project(kepy, tmp_path / "e.zepy", assets_root=tmp_path)
+
+
+def test_the_reader_refuses_what_is_not_a_project_package(
+    project: tuple[Path, Path], tmp_path: Path
+) -> None:
+    kepy, assets = project
+    plain = tmp_path / "plain"
+    plain.mkdir()
+    (plain / "a.md").write_text("x", encoding="utf-8")
+    report = zepy.pack(plain, tmp_path / "report.zepy")
+    with pytest.raises(pkg.PackageError, match="not a project package"):
+        pkg.read_project_package(report)
+
+    old = zepy.pack(
+        plain, tmp_path / "old.zepy", kind="project",
+        metadata={"schema_version": 99},
+    )
+    with pytest.raises(pkg.PackageError, match="schema 99"):
+        pkg.read_project_package(old)
+
+    junk = tmp_path / "junk.zepy"
+    junk.write_bytes(b"not a zip")
+    with pytest.raises(pkg.PackageError, match="not a readable"):
+        pkg.read_project_package(junk)
+
+    good = pkg.package_project(kepy, tmp_path / "g.zepy", assets_root=assets)
+    import zipfile  # noqa: PLC0415
+
+    tampered = tmp_path / "t.zepy"
+    with zipfile.ZipFile(good) as src, zipfile.ZipFile(tampered, "w") as dst:
+        for info in src.infolist():
+            data = src.read(info.filename)
+            if info.filename == "assets/answer.md":
+                data = b"changed"
+            dst.writestr(info.filename, data)
+    with pytest.raises(pkg.PackageError, match="not intact"):
+        pkg.read_project_package(tampered)
+
+
+def test_scalars_are_skipped_and_a_repeated_reference_counts_once(
+    tmp_path: Path,
+) -> None:
+    (tmp_path / "a.md").write_bytes(b"a")
+    kepy = tmp_path / "r.kepy"
+    with kepygit.KepyGit(kepy) as git:
+        git.commit(
+            "s.json",
+            json.dumps({"n": 5, "deliverables": ["a.md", "a.md"]}),
+        )
+
+    back = pkg.read_project_package(
+        pkg.package_project(kepy, tmp_path / "r.zepy", assets_root=tmp_path)
+    )
+
+    assert [a["referenced_by"] for a in back["assets"]] == [["s.json"]]

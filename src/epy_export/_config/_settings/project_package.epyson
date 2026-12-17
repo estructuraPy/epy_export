@@ -1,0 +1,13 @@
+{
+  "config_id": "project_package",
+  "version": "1.0.0",
+  "description": "Format of the one-project .zepy: the .kepy sections with their version history, plus the rendered deliverables the sections reference.",
+  "audit_status": "n_a",
+  "audit_notes": "A container format owned by this library. No engineering datum: it only names the members of the archive and the section keys that point at deliverables.",
+  "references": {"entries": []},
+  "schema_version": 1,
+  "kind": "project",
+  "sections_member": "sections.json",
+  "assets_prefix": "assets/",
+  "reference_keys": ["deliverables", "assets"]
+}

@@ -26,6 +26,11 @@ from typing import TYPE_CHECKING
 from epy_export import zepy
 from epy_export._core import _provider_prefs as provider_prefs
 from epy_export._core._files import _bib as bibtex
+from epy_export._core._files._package import (
+    PackageError,
+    package_project,
+    read_project_package,
+)
 from epy_export._core._files._templates import (
     delete_template,
     list_templates,
@@ -183,6 +188,7 @@ __all__ = [
     "Handoff",
     "HandoffError",
     "Label",
+    "PackageError",
     "ReconcileDialog",
     "ReconcileError",
     "SchematicError",
@@ -247,11 +253,13 @@ __all__ = [
     "load_template",
     "open_app",
     "open_releases",
+    "package_project",
     "parse_front_matter",
     "parse_header_cells",
     "parse_path_list",
     "primary_placeholder",
     "provider_prefs",
+    "read_project_package",
     "read_theme_file",
     "read_user_theme",
     "release_view",

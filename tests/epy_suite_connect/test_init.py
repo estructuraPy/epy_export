@@ -158,6 +158,15 @@ def test_the_theme_helpers_templates_and_versions_are_public() -> None:
     assert door.kepy_version_diff is _versions.version_diff
 
 
+def test_the_project_package_door_names_are_public() -> None:
+    from epy_export import epy_suite_connect as door
+    from epy_export._core._files import _package
+
+    assert door.package_project is _package.package_project
+    assert door.read_project_package is _package.read_project_package
+    assert door.PackageError is _package.PackageError
+
+
 def test_the_bibtex_and_file_association_names_are_public() -> None:
     from epy_export import epy_suite_connect as door
     from epy_export._core._files import _bib
