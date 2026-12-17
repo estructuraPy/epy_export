@@ -77,3 +77,39 @@ def test_chrome_qss_paints_every_zone_from_the_colours() -> None:
         assert selector in sheet
     assert "#0969DA" in sheet
     assert _chrome.blend("#000000", "#FFFFFF", 0.94) in sheet
+
+
+_PALETTE = {
+    "Window": "#FFFFFF",
+    "WindowText": "#000000",
+    "Base": "#F0F0F0",
+    "Highlight": "#0969DA",
+    "HighlightedText": "#FFFFFF",
+}
+
+
+def test_a_theme_stylesheet_reads_what_the_theme_declares() -> None:
+    sheet = _chrome.themed_qss("t", _PALETTE, {"border": "#CCCCCC"})
+
+    assert sheet == _chrome.chrome_qss(
+        window="#FFFFFF",
+        text="#000000",
+        base="#F0F0F0",
+        highlight="#0969DA",
+        highlight_text="#FFFFFF",
+        border="#CCCCCC",
+    )
+
+
+def test_a_theme_without_a_window_colour_is_refused_by_name() -> None:
+    with pytest.raises(
+        _chrome.ThemeDeclarationError, match="'bare'.*palette role 'Window'"
+    ):
+        _chrome.themed_qss("bare", {}, {})
+
+
+def test_a_theme_without_a_border_is_refused_by_name() -> None:
+    with pytest.raises(
+        _chrome.ThemeDeclarationError, match="'t'.*CSS variable 'border'"
+    ):
+        _chrome.themed_qss("t", _PALETTE, {})

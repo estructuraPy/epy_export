@@ -27,6 +27,7 @@ __all__ = [
     "require_var",
     "rgb_to_hex",
     "root_block",
+    "themed_qss",
 ]
 
 #: The callout kinds every identity colours.
@@ -46,26 +47,33 @@ class ThemeDeclarationError(LookupError):
     """A theme leaves out a value that something cannot be built without."""
 
 
-def require_var(css_vars: Mapping[str, str], key: str, theme_id: str) -> str:
-    """Return the CSS variable ``key`` a theme declares.
+def require_var(
+    declared: Mapping[str, str],
+    key: str,
+    theme_id: str,
+    *,
+    what: str = "CSS variable",
+) -> str:
+    """Return the value ``key`` a theme declares.
 
     Args:
-        css_vars: The theme's variables, name (no dashes) to value.
-        key: The variable wanted.
+        declared: The theme's variables (or palette roles) by name.
+        key: The name wanted.
         theme_id: The theme's id, named in the error.
+        what: What kind of name it is, named in the error.
 
     Returns:
         The value.
 
     Raises:
-        ThemeDeclarationError: Naming the theme and the variable, when the
+        ThemeDeclarationError: Naming the theme and the name, when the
             theme does not declare it.
     """
-    if key not in css_vars:
+    if key not in declared:
         raise ThemeDeclarationError(
-            f"theme {theme_id!r} declares no CSS variable {key!r}"
+            f"theme {theme_id!r} declares no {what} {key!r}"
         )
-    return css_vars[key]
+    return declared[key]
 
 
 def hex_to_rgb(hex_color: str) -> tuple[int, int, int]:
@@ -314,3 +322,36 @@ def chrome_qss(
         border: 1px solid {hairline}; border-radius: 6px; padding: 4px 8px;
     }}
     """
+
+
+def themed_qss(
+    theme_id: str,
+    qt_palette: Mapping[str, str],
+    css_vars: Mapping[str, str],
+) -> str:
+    """Build the Qt stylesheet of a theme from what it declares.
+
+    Args:
+        theme_id: The theme's id, named in the error.
+        qt_palette: The theme's ``QPalette.ColorRole`` name to colour.
+        css_vars: The theme's variables.
+
+    Returns:
+        The stylesheet (see :func:`chrome_qss`).
+
+    Raises:
+        ThemeDeclarationError: Naming the theme and the palette role or
+            variable, when the theme leaves one out.
+    """
+
+    def role(name: str) -> str:
+        return require_var(qt_palette, name, theme_id, what="palette role")
+
+    return chrome_qss(
+        window=role("Window"),
+        text=role("WindowText"),
+        base=role("Base"),
+        highlight=role("Highlight"),
+        highlight_text=role("HighlightedText"),
+        border=require_var(css_vars, "border", theme_id),
+    )

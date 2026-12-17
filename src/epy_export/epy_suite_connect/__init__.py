@@ -146,6 +146,7 @@ from epy_export._core._style._chrome import (
     ThemeDeclarationError,
     callout_colours,
     chrome_qss,
+    themed_qss,
 )
 from epy_export._core._style._chrome import blend as chrome_blend
 from epy_export._core._style._chrome import (
@@ -492,6 +493,7 @@ __all__ = [
     "read_identity",
     "require_css_var",
     "stored_palette",
+    "themed_qss",
     "user_theme_vars",
     "merge_user_themes",
 ]
