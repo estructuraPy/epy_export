@@ -189,7 +189,11 @@ from epy_export._core._style._identity_css import (
     identity_css,
     identity_css_parts,
 )
-from epy_export._core._style._identity_read import docs_asset, read_identity
+from epy_export._core._style._identity_read import (
+    citation_options,
+    docs_asset,
+    read_identity,
+)
 from epy_export._core._style._pick import pick as pick_theme
 from epy_export._core._style._theme_vars import (
     CSS_WEIGHTS,
@@ -522,6 +526,7 @@ __all__ = [
     "design_document_css",
     "disclosure_block",
     "font_stack",
+    "citation_options",
     "docs_asset",
     "identity_colours",
     "identity_theme_vars",
