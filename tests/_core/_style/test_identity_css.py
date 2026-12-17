@@ -14,7 +14,11 @@ import pytest
 from epy_export._core._style import _door
 from epy_export._core._style import _identity_css as module
 from epy_export._core._style._appearance import AppearanceError
-from epy_export._core._style._identity_css import StyleError, identity_css
+from epy_export._core._style._identity_css import (
+    StyleError,
+    identity_css,
+    identity_css_parts,
+)
 
 from ._support import LAYOUT_IDS, declared
 
@@ -152,3 +156,26 @@ def test_a_format_that_numbers_no_heading_removes_the_counters() -> None:
     assert "counter" in numbered
     assert "counter" not in magazine
     assert "counter" in book
+
+
+def test_the_parts_join_into_the_whole_stylesheet() -> None:
+    structure, page = identity_css_parts("corporate", "magazine")
+
+    assert structure + page == identity_css("corporate", "magazine")
+    assert "column-count: 2" in page
+    assert "column-count" not in structure
+
+
+def test_an_identity_alone_has_no_page_part() -> None:
+    structure, page = identity_css_parts("corporate")
+
+    assert structure == identity_css("corporate")
+    assert page == ""
+
+
+def test_the_structure_of_a_format_follows_the_numbering_it_declares() -> None:
+    plain, _ = identity_css_parts("creative")
+    magazine, _ = identity_css_parts("creative", "magazine")
+
+    assert "counter" in plain
+    assert "counter" not in magazine

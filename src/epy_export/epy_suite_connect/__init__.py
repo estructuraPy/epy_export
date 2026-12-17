@@ -184,7 +184,11 @@ from epy_export._core._style._design import (
 from epy_export._core._style._design import (
     document_css as design_document_css,
 )
-from epy_export._core._style._identity_css import StyleError, identity_css
+from epy_export._core._style._identity_css import (
+    StyleError,
+    identity_css,
+    identity_css_parts,
+)
 from epy_export._core._style._identity_read import read_identity
 from epy_export._core._style._pick import pick as pick_theme
 from epy_export._core._style._theme_vars import (
@@ -423,6 +427,7 @@ __all__ = [
     "i18n_translate_widget",
     "icon_writer",
     "identity_css",
+    "identity_css_parts",
     "identity_ids",
     "identity_thumbnail",
     "image_markdown",

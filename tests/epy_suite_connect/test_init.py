@@ -114,6 +114,7 @@ def test_the_stylesheet_compiler_is_public() -> None:
     from epy_export._core._style import _big_number, _identity_css
 
     assert door.identity_css is _identity_css.identity_css
+    assert door.identity_css_parts is _identity_css.identity_css_parts
     assert door.StyleError is _identity_css.StyleError
     assert door.mark_big_numbers is _big_number.mark_big_numbers
     assert issubclass(door.StyleError, ValueError)
