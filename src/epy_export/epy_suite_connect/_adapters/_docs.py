@@ -107,9 +107,7 @@ def refuse_pdf_defects(pdf: Path) -> None:
         return
     try:
         reader = PdfReader(str(pdf))
-        text = "\n".join(
-            (page.extract_text() or "") for page in reader.pages
-        )
+        text = "\n".join((page.extract_text() or "") for page in reader.pages)
     except Exception as exc:
         raise RenderFailedError(
             f"the exported PDF cannot be read: {exc}"
@@ -119,9 +117,8 @@ def refuse_pdf_defects(pdf: Path) -> None:
             "unresolved cross-reference in the exported PDF"
         )
     if any(glyph in text for glyph in "□�"):
-        raise RenderFailedError(
-            "replacement glyph in the exported PDF"
-        )
+        raise RenderFailedError("replacement glyph in the exported PDF")
+
 
 _UNDERSTOOD = (
     "appearance",
@@ -302,22 +299,31 @@ def _job(
         project["project_type"] = opts.project_type
     steps.append(("set_project_info", project))
     if client:
-        steps.append((
-            "set_client_info",
-            {"name": client.get("name", ""),
-             "company": client.get("company", "")},
-        ))
+        steps.append(
+            (
+                "set_client_info",
+                {
+                    "name": client.get("name", ""),
+                    "company": client.get("company", ""),
+                },
+            )
+        )
     if footer:
         steps.append(("add_page_footer", {"content": footer}))
 
     # Explicit, never guessed from the suffix: a Quarto source fed to the
     # Markdown reader leaks its directives into the body as literal text.
     if opts.source_kind == "quarto":
-        steps.append((
-            "add_quarto_file",
-            {"file_path": str(source), "convert_tables": False,
-             "execute_code_blocks": False},
-        ))
+        steps.append(
+            (
+                "add_quarto_file",
+                {
+                    "file_path": str(source),
+                    "convert_tables": False,
+                    "execute_code_blocks": False,
+                },
+            )
+        )
     else:
         # The Markdown reader keeps a leading YAML block as literal text.
         # Strip it in a staged copy so a report's front matter does not
@@ -333,10 +339,12 @@ def _job(
             staged.parent.mkdir(parents=True, exist_ok=True)
             staged.write_text(body, encoding="utf-8", newline="\n")
             source_path = staged
-        steps.append((
-            "add_markdown_file",
-            {"file_path": str(source_path), "convert_tables": False},
-        ))
+        steps.append(
+            (
+                "add_markdown_file",
+                {"file_path": str(source_path), "convert_tables": False},
+            )
+        )
 
     generate: dict[str, Any] = {
         "pdf": "pdf" in formats,
@@ -472,7 +480,10 @@ def emit_all(
     refuse_empty_headings(source)
     source, _repaired = staged_for_latex(source, output_dir)
     job = _job(
-        source, output_dir, formats, opts,
+        source,
+        output_dir,
+        formats,
+        opts,
         document_type=document_type,
         title=title,
         client=client,
