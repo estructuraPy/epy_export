@@ -1,0 +1,156 @@
+{
+  "config_id": "markdown_citation_styles",
+  "version": "1.0.0",
+  "description": "How the citation engine of the Markdown renderer writes in-text citations and bibliography entries for the fourteen bundled citation styles, and the locale terms it needs in English and Spanish.",
+  "audit_status": "unverified",
+  "audit_notes": "Each style summarises the layout of the bundled CSL file of the same name (citation layout prefix, suffix and delimiter, name format, et-al thresholds, entry punctuation) for the four entry shapes the apps use: article, book, chapter and misc. It is NOT a CSL interpreter: punctuation of rare entry types, disambiguation by given name and the CSL-M extensions are not reproduced. The entry templates were written from the CSL files and not compared character by character with citeproc output; only the IEEE article and book entries were compared with Pandoc citeproc output on 2026-12-16. Locale terms were read from the CSL locale files on the date below.",
+  "references": {"entries": [
+    "Citation Style Language 1.0.2 specification, https://docs.citationstyles.org/en/stable/specification.html (consulted 2026-12-16)",
+    "CSL locales en-US, https://raw.githubusercontent.com/citation-style-language/locales/master/locales-en-US.xml (terms and, et-al, in, accessed, available at, online, page short, volume short, issue short, edition short; consulted 2026-12-16)",
+    "CSL locales es-ES, https://raw.githubusercontent.com/citation-style-language/locales/master/locales-es-ES.xml (same terms; consulted 2026-12-16)",
+    "The bundled style files epy_reports/_config/_citations/*.csl (citation and bibliography layouts)"
+  ]},
+  "default_style": "ieee",
+  "family_styles": {"numeric": "ieee", "author-date": "apa", "author": "modern-language-association", "label": "ieee", "note": "chicago-author-date"},
+  "terms": {
+    "en": {"and": "and", "et_al": "et al.", "in": "in", "vol": "vol.", "no": "no.", "pp": "pp.", "p": "p.", "ed": "ed.", "online": "online", "available_at": "available at", "accessed": "accessed", "ordinal_suffixes": ["th", "st", "nd", "rd"]},
+    "es": {"and": "y", "et_al": "et al.", "in": "en", "vol": "vol.", "no": "n.º", "pp": "pp.", "p": "p.", "ed": "ed.", "online": "en línea", "available_at": "disponible en", "accessed": "consultado", "ordinal_suffixes": ["", "", "", ""]}
+  },
+  "entry_kinds": {
+    "article": "article", "book": "book", "booklet": "book", "proceedings": "book", "inbook": "chapter", "incollection": "chapter", "inproceedings": "chapter", "conference": "chapter",
+    "techreport": "misc", "phdthesis": "misc", "mastersthesis": "misc", "misc": "misc", "online": "misc", "manual": "misc", "unpublished": "misc"
+  },
+  "fields": {
+    "container": ["journal", "journaltitle", "booktitle", "howpublished"],
+    "publisher": ["publisher", "institution", "school", "organization"],
+    "place": ["address", "location"]
+  },
+  "styles": {
+    "ieee": {
+      "kind": "numeric", "label": "[{n}]", "sup": false, "collapse": false, "hanging": false, "title_case": "sentence", "place_sep": ": ", "locator_sep": ", ",
+      "cite": {"wrap": ["[", "]"], "each_wrap": true, "sep": ", "},
+      "names": {"given": "initials", "first": "given_family", "rest": "given_family", "inverted_sep": ", ", "sep": ", ", "and2": " and ", "andn": ", and ", "et_al_min": 7, "et_al_use": 1},
+      "article": ["{authors}, ", "“{title},” ", "{container|i}", ", {$vol} {volume}", ", {$no} {number}", ", {$pp} {pages}", ", {year}", ", doi: {doi|doi}", "."],
+      "book": ["{authors}, ", "{title|i}", ", {edition} {$ed}", ". ", "{place_publisher}", ", {year}", "."],
+      "chapter": ["{authors}, ", "“{title},” ", "{$in} {container|i}", ", {place_publisher}", ", {year}", ", {$pp} {pages}", "."],
+      "misc": ["{authors}, ", "“{title},” ", "{container|i}", ", {publisher}", ", {year}", ". [{$online|cap}]. {$available_at|cap}: {url|url}", "."]
+    },
+    "american-chemical-society": {
+      "kind": "numeric", "label": "({n})", "sup": true, "collapse": true, "hanging": false, "title_case": "title", "place_sep": ": ", "locator_sep": ", ",
+      "cite": {"wrap": ["", ""], "each_wrap": false, "sep": ","},
+      "names": {"given": "initials", "first": "family_given", "rest": "family_given", "inverted_sep": ", ", "sep": "; ", "and2": "; ", "andn": "; ", "et_al_min": 11, "et_al_use": 10},
+      "article": ["{authors} ", "{title}. ", "{container|i} ", "{year|b}", ", {volume|i}", " ({number})", ", {pages}", ". {doi|doiurl}", "."],
+      "book": ["{authors} ", "{title|i}", ", {edition} {$ed}", "; ", "{publisher}", ": {place}", ", {year}", "."],
+      "chapter": ["{authors} ", "{title}. In ", "{container|i}", "; ", "{publisher}", ": {place}", ", {year}", "; {$pp} {pages}", "."],
+      "misc": ["{authors} ", "{title|i}", "; ", "{publisher}", ", {year}", ". {url|url}", "."]
+    },
+    "american-medical-association": {
+      "kind": "numeric", "label": "{n}.", "sup": true, "collapse": true, "hanging": false, "title_case": "sentence", "place_sep": ": ", "locator_sep": ", ",
+      "cite": {"wrap": ["", ""], "each_wrap": false, "sep": ","},
+      "names": {"given": "initials_bare", "first": "family_given", "rest": "family_given", "inverted_sep": " ", "sep": ", ", "and2": ", ", "andn": ", ", "et_al_min": 7, "et_al_use": 3},
+      "article": ["{authors}. ", "{title}. ", "{container|i}", ". {year}", ";{volume}", "({number})", ":{pages}", ". doi:{doi}", "."],
+      "book": ["{authors}. ", "{title|i}", ". {edition} {$ed}. ", "{publisher}", "; {year}", "."],
+      "chapter": ["{authors}. ", "{title}. In: ", "{container|i}", ". {publisher}", "; {year}", ":{pages}", "."],
+      "misc": ["{authors}. ", "{title}. ", "{publisher}", "; {year}", ". {url|url}", "."]
+    },
+    "american-political-science-association": {
+      "kind": "author-date", "label": "", "sup": false, "collapse": false, "hanging": true, "title_case": "title", "place_sep": ": ", "locator_sep": ", ",
+      "cite": {"wrap": ["(", ")"], "group_sep": "; ", "year_sep": " ", "names_and": " and ", "et_al_min": 4, "et_al_use": 1},
+      "names": {"given": "full", "first": "family_given", "rest": "given_family", "inverted_sep": ", ", "sep": ", ", "and2": " and ", "andn": ", and ", "et_al_min": 4, "et_al_use": 1},
+      "article": ["{authors}. ", "{year}. ", "“{title}.” ", "{container|i}", " {volume}", " ({number})", ": {pages}", ". {doi|doiurl}", "."],
+      "book": ["{authors}. ", "{year}. ", "{title|i}", ". {edition} {$ed}. ", "{place_publisher}", "."],
+      "chapter": ["{authors}. ", "{year}. ", "“{title}.” In ", "{container|i}", ", {$pp} {pages}", ". {place_publisher}", "."],
+      "misc": ["{authors}. ", "{year}. ", "{title|i}", ". {publisher}", ". {url|url}", "."]
+    },
+    "american-society-of-civil-engineers": {
+      "kind": "author-date", "label": "", "sup": false, "collapse": false, "hanging": true, "title_case": "title", "place_sep": ": ", "locator_sep": ", ",
+      "cite": {"wrap": ["(", ")"], "group_sep": "; ", "year_sep": " ", "names_and": " and ", "et_al_min": 3, "et_al_use": 1},
+      "names": {"given": "initials", "first": "family_given", "rest": "family_given", "inverted_sep": ", ", "sep": ", ", "and2": ", and ", "andn": ", and ", "et_al_min": 7, "et_al_use": 6},
+      "article": ["{authors}. ", "{year}. ", "“{title}.” ", "{container|i}", ", {volume}", " ({number})", ": {pages}", ". {doi|doiurl}", "."],
+      "book": ["{authors}. ", "{year}. ", "{title|i}", ". {edition} {$ed}. ", "{place_publisher}", "."],
+      "chapter": ["{authors}. ", "{year}. ", "“{title}.” ", "{container|i}", ", {$pp} {pages}", ". {place_publisher}", "."],
+      "misc": ["{authors}. ", "{year}. ", "{title|i}", ". {publisher}", ". {url|url}", "."]
+    },
+    "apa": {
+      "kind": "author-date", "label": "", "sup": false, "collapse": false, "hanging": true, "title_case": "sentence", "place_sep": ": ", "locator_sep": ", ",
+      "cite": {"wrap": ["(", ")"], "group_sep": "; ", "year_sep": ", ", "names_and": " & ", "et_al_min": 3, "et_al_use": 1},
+      "names": {"given": "initials", "first": "family_given", "rest": "family_given", "inverted_sep": ", ", "sep": ", ", "and2": ", & ", "andn": ", & ", "et_al_min": 21, "et_al_use": 19},
+      "article": ["{authors} ", "({year}). ", "{title}. ", "{container|i}", ", {volume|i}", "({number})", ", {pages}", ". {doi|doiurl}", "."],
+      "book": ["{authors} ", "({year}). ", "{title|i}", " ({edition} {$ed})", ". {publisher}", ". {url|url}", "."],
+      "chapter": ["{authors} ", "({year}). ", "{title}. {$in} ", "{container|i}", " ({$pp} {pages})", ". {publisher}", "."],
+      "misc": ["{authors} ", "({year}). ", "{title|i}", ". {publisher}", ". {url|url}", "."]
+    },
+    "chicago-author-date": {
+      "kind": "author-date", "label": "", "sup": false, "collapse": false, "hanging": true, "title_case": "title", "place_sep": ": ", "locator_sep": ", ",
+      "cite": {"wrap": ["(", ")"], "group_sep": "; ", "year_sep": " ", "names_and": " and ", "et_al_min": 4, "et_al_use": 1},
+      "names": {"given": "full", "first": "family_given", "rest": "given_family", "inverted_sep": ", ", "sep": ", ", "and2": ", and ", "andn": ", and ", "et_al_min": 11, "et_al_use": 7},
+      "article": ["{authors}. ", "{year}. ", "“{title}.” ", "{container|i}", " {volume}", " ({number})", ": {pages}", ". {doi|doiurl}", "."],
+      "book": ["{authors}. ", "{year}. ", "{title|i}", ". {edition} {$ed}. ", "{place_publisher}", "."],
+      "chapter": ["{authors}. ", "{year}. ", "“{title}.” In ", "{container|i}", ", {$pp} {pages}", ". {place_publisher}", "."],
+      "misc": ["{authors}. ", "{year}. ", "{title|i}", ". {publisher}", ". {url|url}", "."]
+    },
+    "elsevier-harvard": {
+      "kind": "author-date", "label": "", "sup": false, "collapse": false, "hanging": false, "title_case": "sentence", "place_sep": ": ", "locator_sep": ", ",
+      "cite": {"wrap": ["(", ")"], "group_sep": "; ", "year_sep": ", ", "names_and": " and ", "et_al_min": 3, "et_al_use": 1},
+      "names": {"given": "initials_tight", "first": "family_given", "rest": "family_given", "inverted_sep": ", ", "sep": ", ", "and2": ", ", "andn": ", ", "et_al_min": 7, "et_al_use": 6},
+      "article": ["{authors}, ", "{year}. ", "{title}. ", "{container}", " {volume}", ", {pages}", ". {doi|doiurl}", "."],
+      "book": ["{authors}, ", "{year}. ", "{title|i}", ", {edition} {$ed}. ", "{publisher}", ", {place}", "."],
+      "chapter": ["{authors}, ", "{year}. ", "{title}, {$in}: ", "{container|i}", ". {publisher}", ", {place}", ", {$pp} {pages}", "."],
+      "misc": ["{authors}, ", "{year}. ", "{title}. ", "{publisher}", ". {url|url}", "."]
+    },
+    "elsevier-vancouver": {
+      "kind": "numeric", "label": "[{n}]", "sup": false, "collapse": true, "hanging": false, "title_case": "sentence", "place_sep": ": ", "locator_sep": ", ",
+      "cite": {"wrap": ["[", "]"], "each_wrap": false, "sep": ","},
+      "names": {"given": "initials_bare", "first": "family_given", "rest": "family_given", "inverted_sep": " ", "sep": ", ", "and2": ", ", "andn": ", ", "et_al_min": 7, "et_al_use": 6},
+      "article": ["{authors}. ", "{title}. ", "{container|i}", " {year}", ";{volume}", "({number})", ":{pages}", ". {doi|doiurl}", "."],
+      "book": ["{authors}. ", "{title|i}", ". {edition} {$ed}. ", "{place_publisher}", "; {year}", "."],
+      "chapter": ["{authors}. ", "{title}. In: ", "{container|i}", ". {place_publisher}", "; {year}", ". p. {pages}", "."],
+      "misc": ["{authors}. ", "{title}. ", "{publisher}", "; {year}", ". {url|url}", "."]
+    },
+    "harvard-cite-them-right": {
+      "kind": "author-date", "label": "", "sup": false, "collapse": false, "hanging": true, "title_case": "sentence", "place_sep": ": ", "locator_sep": ", ",
+      "cite": {"wrap": ["(", ")"], "group_sep": "; ", "year_sep": ", ", "names_and": " and ", "et_al_min": 4, "et_al_use": 1},
+      "names": {"given": "initials_tight", "first": "family_given", "rest": "family_given", "inverted_sep": ", ", "sep": ", ", "and2": " and ", "andn": " and ", "et_al_min": 4, "et_al_use": 1},
+      "article": ["{authors} ", "({year}) ", "‘{title}’, ", "{container|i}", ", {volume}", "({number})", ", {$pp} {pages}", ". doi: {doi|doi}", "."],
+      "book": ["{authors} ", "({year}) ", "{title|i}", ". {edition} {$ed}. ", "{place_publisher}", "."],
+      "chapter": ["{authors} ", "({year}) ", "‘{title}’, {$in} ", "{container|i}", ". {place_publisher}", ", {$pp} {pages}", "."],
+      "misc": ["{authors} ", "({year}) ", "{title|i}", ". {publisher}", ". Available at: {url|url}", "."]
+    },
+    "modern-language-association": {
+      "kind": "author", "label": "", "sup": false, "collapse": false, "hanging": true, "title_case": "title", "place_sep": ", ", "locator_sep": " ",
+      "cite": {"wrap": ["(", ")"], "group_sep": "; ", "year_sep": "", "names_and": " and ", "et_al_min": 3, "et_al_use": 1},
+      "names": {"given": "full", "first": "family_given", "rest": "given_family", "inverted_sep": ", ", "sep": ", ", "and2": ", and ", "andn": ", and ", "et_al_min": 3, "et_al_use": 1},
+      "article": ["{authors}. ", "“{title}.” ", "{container|i}", ", {$vol} {volume}", ", {$no} {number}", ", {year}", ", {$pp} {pages}", ", https://doi.org/{doi}", "."],
+      "book": ["{authors}. ", "{title|i}", ". {edition} {$ed}, ", "{publisher}", ", {year}", "."],
+      "chapter": ["{authors}. ", "“{title}.” ", "{container|i}", ", {publisher}", ", {year}", ", {$pp} {pages}", "."],
+      "misc": ["{authors}. ", "{title|i}", ". {publisher}", ", {year}", ", {url|url}", "."]
+    },
+    "nature": {
+      "kind": "numeric", "label": "{n}.", "sup": true, "collapse": true, "hanging": false, "title_case": "sentence", "place_sep": ": ", "locator_sep": ", ",
+      "cite": {"wrap": ["", ""], "each_wrap": false, "sep": ","},
+      "names": {"given": "initials", "first": "family_given", "rest": "family_given", "inverted_sep": ", ", "sep": ", ", "and2": " & ", "andn": " & ", "et_al_min": 6, "et_al_use": 1},
+      "article": ["{authors} ", "{title}. ", "{container|i} ", "{volume|b}", ", {pages}", " ({year})", "."],
+      "book": ["{authors} ", "{title|i}", " ({publisher}", ", {year}", ")."],
+      "chapter": ["{authors} ", "{title}. In ", "{container|i}", " {pages}", " ({publisher}", ", {year}", ")."],
+      "misc": ["{authors} ", "{title|i}", " ({publisher}", ", {year}", "). {url|url}"]
+    },
+    "science": {
+      "kind": "numeric", "label": "{n}.", "sup": false, "collapse": false, "hanging": false, "title_case": "sentence", "place_sep": ", ", "locator_sep": ", ",
+      "cite": {"wrap": ["(", ")"], "each_wrap": false, "sep": ", ", "italic": true},
+      "names": {"given": "initials", "first": "given_family", "rest": "given_family", "inverted_sep": ", ", "sep": ", ", "and2": " and ", "andn": ", and ", "et_al_min": 6, "et_al_use": 1},
+      "article": ["{authors}, ", "{container|i}", " {volume|b}", ", {pages}", " ({year})", "."],
+      "book": ["{authors}, ", "{title|i}", " ({place_publisher}", ", {year}", ")."],
+      "chapter": ["{authors}, ", "{title}, {$in} ", "{container|i}", " ({place_publisher}", ", {year}", "), {$pp} {pages}", "."],
+      "misc": ["{authors}, ", "{title}", " ({publisher}", ", {year}", "). {url|url}"]
+    },
+    "springer-basic-author-date": {
+      "kind": "author-date", "label": "", "sup": false, "collapse": false, "hanging": true, "title_case": "sentence", "place_sep": ": ", "locator_sep": ", ",
+      "cite": {"wrap": ["(", ")"], "group_sep": "; ", "year_sep": " ", "names_and": " and ", "et_al_min": 3, "et_al_use": 1},
+      "names": {"given": "initials_bare", "first": "family_given", "rest": "family_given", "inverted_sep": " ", "sep": ", ", "and2": ", ", "andn": ", ", "et_al_min": 5, "et_al_use": 3},
+      "article": ["{authors} ", "({year}) ", "{title}. ", "{container|i}", " {volume}", "({number})", ":{pages}", ". {doi|doiurl}", "."],
+      "book": ["{authors} ", "({year}) ", "{title|i}", ". {edition} {$ed}. ", "{place_publisher}", "."],
+      "chapter": ["{authors} ", "({year}) ", "{title}. In: ", "{container|i}", ". {place_publisher}", ", {$pp} {pages}", "."],
+      "misc": ["{authors} ", "({year}) ", "{title}. ", "{publisher}", ". {url|url}", "."]
+    }
+  }
+}

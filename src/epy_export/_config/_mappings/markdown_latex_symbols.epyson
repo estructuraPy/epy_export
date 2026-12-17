@@ -1,0 +1,20 @@
+{
+  "config_id": "markdown_latex_symbols",
+  "version": "1.0.0",
+  "description": "The LaTeX math commands the Word writer of the Markdown renderer turns into Office Math (OMML): symbols, big operators, function names, accents, spaces and the environments it knows.",
+  "audit_status": "unverified",
+  "audit_notes": "Character mapping only: each command maps to the Unicode character MathJax and TeX give it. The table covers the commands the apps' documents use; a command that is not listed is written as the literal text of the command, as Pandoc does, and is not an error.",
+  "references": {"entries": [
+    "Unicode Standard 15.1 code charts: Greek and Coptic, Mathematical Operators, Arrows, Supplemental Mathematical Operators, https://www.unicode.org/charts/ (consulted 2026-12-16)",
+    "MathJax, Supported TeX/LaTeX commands, https://docs.mathjax.org/en/latest/input/tex/macros/index.html (consulted 2026-12-16)",
+    "ECMA-376 Office Open XML, Part 1, section 22.1 Math (OMML element set)"
+  ]},
+  "symbols": {"alpha": "α", "beta": "β", "gamma": "γ", "delta": "δ", "epsilon": "ϵ", "varepsilon": "ε", "zeta": "ζ", "eta": "η", "theta": "θ", "vartheta": "ϑ", "iota": "ι", "kappa": "κ", "lambda": "λ", "mu": "μ", "nu": "ν", "xi": "ξ", "pi": "π", "varpi": "ϖ", "rho": "ρ", "varrho": "ϱ", "sigma": "σ", "varsigma": "ς", "tau": "τ", "upsilon": "υ", "phi": "ϕ", "varphi": "φ", "chi": "χ", "psi": "ψ", "omega": "ω", "Gamma": "Γ", "Delta": "Δ", "Theta": "Θ", "Lambda": "Λ", "Xi": "Ξ", "Pi": "Π", "Sigma": "Σ", "Upsilon": "Υ", "Phi": "Φ", "Psi": "Ψ", "Omega": "Ω", "times": "×", "div": "÷", "cdot": "⋅", "pm": "±", "mp": "∓", "ast": "∗", "star": "⋆", "circ": "∘", "bullet": "∙", "oplus": "⊕", "otimes": "⊗", "cup": "∪", "cap": "∩", "vee": "∨", "wedge": "∧", "setminus": "∖", "leq": "≤", "le": "≤", "geq": "≥", "ge": "≥", "neq": "≠", "ne": "≠", "approx": "≈", "equiv": "≡", "sim": "∼", "simeq": "≃", "propto": "∝", "ll": "≪", "gg": "≫", "subset": "⊂", "supset": "⊃", "subseteq": "⊆", "supseteq": "⊇", "in": "∈", "notin": "∉", "ni": "∋", "perp": "⊥", "parallel": "∥", "mid": "∣", "cong": "≅", "to": "→", "rightarrow": "→", "leftarrow": "←", "leftrightarrow": "↔", "Rightarrow": "⇒", "Leftarrow": "⇐", "Leftrightarrow": "⇔", "mapsto": "↦", "uparrow": "↑", "downarrow": "↓", "longrightarrow": "⟶", "infty": "∞", "partial": "∂", "nabla": "∇", "forall": "∀", "exists": "∃", "emptyset": "∅", "hbar": "ℏ", "ell": "ℓ", "Re": "ℜ", "Im": "ℑ", "aleph": "ℵ", "prime": "′", "angle": "∠", "degree": "°", "ldots": "…", "cdots": "⋯", "vdots": "⋮", "ddots": "⋱", "dots": "…", "neg": "¬", "lnot": "¬", "lbrace": "{", "rbrace": "}", "langle": "⟨", "rangle": "⟩", "lfloor": "⌊", "rfloor": "⌋", "lceil": "⌈", "rceil": "⌉", "|": "‖", "{": "{", "}": "}", "%": "%", "&": "&", "$": "$", "#": "#", "_": "_", "triangle": "△", "therefore": "∴", "because": "∵", "ominus": "⊖", "odot": "⊙"},
+  "nary": {"sum": "∑", "prod": "∏", "coprod": "∐", "int": "∫", "iint": "∬", "iiint": "∭", "oint": "∮", "bigcup": "⋃", "bigcap": "⋂", "bigoplus": "⨁", "bigvee": "⋁", "bigwedge": "⋀"},
+  "functions": ["sin", "cos", "tan", "cot", "sec", "csc", "arcsin", "arccos", "arctan", "sinh", "cosh", "tanh", "coth", "log", "ln", "lg", "exp", "lim", "limsup", "liminf", "max", "min", "sup", "inf", "det", "dim", "gcd", "ker", "deg", "arg", "Pr"],
+  "accents": {"hat": "̂", "tilde": "̃", "vec": "⃗", "dot": "̇", "ddot": "̈", "bar": "̅", "overline": "̅", "widehat": "̂", "widetilde": "̃"},
+  "spaces": {",": " ", ":": " ", ";": " ", "!": "", "quad": " ", "qquad": "  ", " ": " "},
+  "double_struck": {"R": "ℝ", "N": "ℕ", "Z": "ℤ", "Q": "ℚ", "C": "ℂ", "P": "ℙ"},
+  "styles": {"mathrm": "p", "text": "p", "mathbf": "b", "boldsymbol": "bi", "mathit": "i", "operatorname": "p", "mathsf": "p", "mathtt": "p", "mathcal": "i", "mathbb": "p"},
+  "environments": {"pmatrix": ["(", ")"], "bmatrix": ["[", "]"], "Bmatrix": ["{", "}"], "vmatrix": ["|", "|"], "Vmatrix": ["‖", "‖"], "matrix": ["", ""], "cases": ["{", ""], "aligned": ["", ""], "align": ["", ""], "split": ["", ""], "gather": ["", ""], "array": ["", ""]}
+}

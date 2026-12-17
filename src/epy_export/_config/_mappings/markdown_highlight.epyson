@@ -1,0 +1,20 @@
+{
+  "config_id": "markdown_highlight",
+  "version": "1.0.0",
+  "description": "Maps Pygments token types to the short token classes of Pandoc's syntax highlighter, which the document style sheets colour, and lists the keywords that count as control flow.",
+  "audit_status": "unverified",
+  "audit_notes": "Presentation mapping only. The short classes (kw, cf, dt, dv, bn, fl, ch, st, ss, im, co, do, an, ot, fu, va, cn, op, bu, pp, at, er, sc) were read from the HTML Pandoc 3 writes for highlighted code on 2026-12-16; the Pygments side follows the Pygments token type hierarchy. The Pygments lexers classify more coarsely than Pandoc's, so a few tokens (decorators, exceptions) take the nearest class.",
+  "references": {"entries": [
+    "Pygments, Builtin Tokens, https://pygments.org/docs/tokens/ (consulted 2026-12-16)",
+    "Pandoc User's Guide, Syntax highlighting, https://pandoc.org/MANUAL.html#syntax-highlighting (consulted 2026-12-16)"
+  ]},
+  "token_classes": {
+    "Keyword": "kw", "Keyword.Constant": "kw", "Keyword.Declaration": "kw", "Keyword.Namespace": "im", "Keyword.Pseudo": "kw", "Keyword.Reserved": "kw", "Keyword.Type": "dt",
+    "Name.Builtin": "bu", "Name.Builtin.Pseudo": "va", "Name.Class": "fu", "Name.Constant": "cn", "Name.Decorator": "at", "Name.Exception": "bu", "Name.Function": "fu", "Name.Namespace": "im", "Name.Tag": "kw", "Name.Attribute": "at", "Name.Variable": "va",
+    "Literal.String": "st", "Literal.String.Char": "ch", "Literal.String.Doc": "do", "Literal.String.Escape": "sc", "Literal.String.Interpol": "ss", "Literal.String.Regex": "ss", "Literal.String.Symbol": "ss",
+    "Literal.Number": "dv", "Literal.Number.Float": "fl", "Literal.Number.Hex": "bn", "Literal.Number.Oct": "bn", "Literal.Number.Bin": "bn",
+    "Comment": "co", "Comment.Preproc": "pp", "Comment.PreprocFile": "im", "Comment.Special": "an",
+    "Operator": "op", "Operator.Word": "kw", "Error": "er", "Generic.Error": "er"
+  },
+  "control_flow": ["if", "elif", "else", "for", "while", "return", "break", "continue", "try", "except", "finally", "raise", "with", "yield", "await", "switch", "case", "default", "do", "goto", "match", "then", "fi", "esac", "done", "elseif", "end"]
+}

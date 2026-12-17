@@ -1,0 +1,136 @@
+"""Markdown to HTML and DOCX, in process, for the applications.
+
+This replaces the external Pandoc call the applications used to make.
+The engines live in ``_core/_mdhtml``, ``_core/_mddocx`` and
+``_core/_mdcite``; they need the ``markdown`` extra (markdown-it-py,
+mdit-py-plugins, linkify-it-py, Pygments, python-docx). Each function
+here imports them on first use, so the door itself still loads with
+nothing installed, and a missing package is a named
+:class:`MarkdownEngineError`, not an ``ImportError`` from deep inside.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from pathlib import Path
+
+from ..._core._mdcite._bibtex import BibtexError
+from ..._core._mdcite._style import StyleError as CitationStyleError
+
+__all__ = [
+    "BibtexError",
+    "CitationStyleError",
+    "MarkdownEngineError",
+    "citation_style_names",
+    "markdown_to_docx",
+    "markdown_to_html",
+]
+
+
+class MarkdownEngineError(RuntimeError):
+    """A package of the ``markdown`` extra is not installed."""
+
+
+def _missing(error: ImportError) -> MarkdownEngineError:
+    return MarkdownEngineError(
+        "the Markdown engine needs the 'markdown' extra of epy_export "
+        f"(pip install epy_export[markdown]): {error}"
+    )
+
+
+def citation_style_names() -> tuple[str, ...]:
+    """Return the ids of the citation styles the engine formats."""
+    from ..._core._mdcite._style import load_styles  # noqa: PLC0415
+
+    return load_styles().names
+
+
+def markdown_to_html(
+    source: str,
+    *,
+    bibliography: Path | None = None,
+    csl: str | Path | None = None,
+    lang: str = "en",
+    section_divs: bool = True,
+) -> str:
+    """Render Pandoc-flavoured Markdown to an HTML body.
+
+    Args:
+        source: The Markdown text, without front matter.
+        bibliography: A BibTeX file to resolve ``@key`` citations from,
+            or ``None`` for no citations.
+        csl: A citation style id (see :func:`citation_style_names`) or
+            the path of a ``.csl`` file, whose citation family selects
+            the nearest declared style; ``None`` uses the default.
+        lang: Language of the generated citation terms (``en``/``es``).
+        section_divs: Wrap each heading and its content in a
+            ``<section>`` as Pandoc's ``--section-divs`` does.
+
+    Returns:
+        The HTML body, with no ``<html>`` wrapper.
+
+    Raises:
+        MarkdownEngineError: The ``markdown`` extra is not installed.
+        BibtexError: The bibliography is not valid BibTeX.
+        OSError: The bibliography file cannot be read.
+        CitationStyleError: ``csl`` names no style.
+    """
+    try:
+        from ..._core._mdhtml import (  # noqa: PLC0415
+            citation_setup,
+        )
+        from ..._core._mdhtml import (
+            markdown_to_html as render,
+        )
+    except ImportError as error:
+        raise _missing(error) from error
+    setup = citation_setup(bibliography, csl, lang)
+    return render(source, setup, section_divs=section_divs)
+
+
+def markdown_to_docx(
+    source: str,
+    target: Path,
+    *,
+    bibliography: Path | None = None,
+    csl: str | Path | None = None,
+    lang: str = "en",
+    base_dir: Path | None = None,
+    reference_doc: Path | None = None,
+    metadata: Mapping[str, str] | None = None,
+) -> None:
+    """Write Pandoc-flavoured Markdown to a Word document.
+
+    Args:
+        source: The Markdown text, without front matter.
+        target: The ``.docx`` to write.
+        bibliography: A BibTeX file for ``@key`` citations, or ``None``.
+        csl: A citation style id or a ``.csl`` path, as for
+            :func:`markdown_to_html`.
+        lang: Language of the generated citation terms.
+        base_dir: Where relative image paths resolve.
+        reference_doc: A ``.docx`` whose styles and page setup the
+            output uses; ``None`` uses python-docx's default template.
+        metadata: ``title``, ``subtitle``, ``author`` and ``date`` for
+            the title block and the document properties.
+
+    Raises:
+        MarkdownEngineError: The ``markdown`` extra is not installed.
+        BibtexError: The bibliography is not valid BibTeX.
+        OSError: The bibliography file cannot be read.
+        CitationStyleError: ``csl`` names no style.
+        ValueError: An image is in a format Word cannot embed.
+    """
+    try:
+        from ..._core._mddocx import markdown_to_docx as write  # noqa: PLC0415
+        from ..._core._mdhtml import citation_setup  # noqa: PLC0415
+    except ImportError as error:
+        raise _missing(error) from error
+    write(
+        source,
+        target,
+        citations=citation_setup(bibliography, csl, lang),
+        base_dir=base_dir,
+        reference_doc=reference_doc,
+        metadata=metadata,
+    )
