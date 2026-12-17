@@ -1,0 +1,21 @@
+{
+  "config_id": "markdown_docx",
+  "version": "1.0.0",
+  "description": "Presentation values of the Word writer of the Markdown renderer: callout colours, code block look, list and table geometry used when the reference document does not define a style.",
+  "audit_status": "n_a",
+  "audit_notes": "Presentation choices with no engineering magnitude. Callout and code colours repeat the ones the HTML style sheet (epy_reports style.css, --callout-* and --code-bg variables) gives the same elements, so a callout looks alike in the preview and in Word.",
+  "references": {"entries": ["epy_reports/_config/_templates/style.css, custom properties --callout-note-bg ... --callout-caution-border and --code-bg (GitHub Primer light palette)"]},
+  "callouts": {
+    "note": {"fill": "DDF4FF", "border": "0969DA"},
+    "tip": {"fill": "DAFBE1", "border": "1A7F37"},
+    "warning": {"fill": "FFF8C5", "border": "BF8700"},
+    "important": {"fill": "FBEFFF", "border": "8250DF"},
+    "caution": {"fill": "FFEBE9", "border": "D1242F"}
+  },
+  "callout_border_eighths_pt": 24,
+  "code": {"font": "Consolas", "size_pt": 9, "fill": "F6F8FA", "pygments_style": "tango"},
+  "list": {"indent_in": 0.3, "hanging_in": 0.25, "bullet": "•", "task_open": "☐", "task_done": "☑"},
+  "table": {"border_color": "BFBFBF", "border_eighths_pt": 4, "header_border_eighths_pt": 8},
+  "image": {"pixel_to_emu": 9525},
+  "footnote_separators": {"separator": -1, "continuation": 0}
+}

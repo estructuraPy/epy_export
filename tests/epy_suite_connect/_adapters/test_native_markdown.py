@@ -1,0 +1,82 @@
+"""The door's in-process Markdown functions."""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import pytest
+from docx import Document
+
+from epy_export.epy_suite_connect import (
+    BibtexError,
+    CitationStyleError,
+    MarkdownEngineError,
+    citation_style_names,
+    markdown_to_docx,
+    markdown_to_html,
+)
+
+BIB = (
+    "@article{k1, author={Doe, Jane}, title={Some Title}, journal={J}, "
+    "year={2020}}\n"
+)
+
+
+def test_styles_are_listed() -> None:
+    names = citation_style_names()
+    assert "ieee" in names
+    assert "apa" in names
+
+
+def test_html_with_citations(tmp_path: Path) -> None:
+    bib = tmp_path / "r.bib"
+    bib.write_text(BIB, encoding="utf-8")
+    html = markdown_to_html(
+        "# Head\n\nSee [@k1].\n", bibliography=bib, csl="ieee", lang="en"
+    )
+    assert "<section" in html
+    assert 'class="citation"' in html
+    assert 'id="refs"' in html
+
+
+def test_html_without_citations_or_sections() -> None:
+    html = markdown_to_html("# Head\n\ntext\n", section_divs=False)
+    assert "<section" not in html
+    assert "<h1" in html
+
+
+def test_docx_round_trip(tmp_path: Path) -> None:
+    bib = tmp_path / "r.bib"
+    bib.write_text(BIB, encoding="utf-8")
+    target = tmp_path / "o.docx"
+    markdown_to_docx(
+        "See [@k1].\n",
+        target,
+        bibliography=bib,
+        csl="apa",
+        metadata={"title": "T"},
+    )
+    assert "T" in [p.text for p in Document(str(target)).paragraphs]
+
+
+def test_errors_are_named(tmp_path: Path) -> None:
+    broken = tmp_path / "broken.bib"
+    broken.write_text("@article{k, title={unbalanced", encoding="utf-8")
+    with pytest.raises(BibtexError):
+        markdown_to_html("x\n", bibliography=broken)
+    bib = tmp_path / "r.bib"
+    bib.write_text(BIB, encoding="utf-8")
+    with pytest.raises(CitationStyleError):
+        markdown_to_html("x\n", bibliography=bib, csl="no-such-style")
+
+
+def test_a_missing_extra_is_a_named_error(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setitem(sys.modules, "epy_export._core._mdhtml", None)
+    monkeypatch.setitem(sys.modules, "epy_export._core._mddocx", None)
+    with pytest.raises(MarkdownEngineError, match="markdown"):
+        markdown_to_html("x\n")
+    with pytest.raises(MarkdownEngineError, match="markdown"):
+        markdown_to_docx("x\n", tmp_path / "o.docx")
