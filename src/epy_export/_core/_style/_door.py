@@ -33,12 +33,17 @@ __all__ = [
     "resolve_fonts",
     "resolve_opening",
     "role_rgb",
+    "caption_spec",
     "compose_style",
     "document_profile_display_name",
     "document_types",
     "layout_display_name",
     "page_size_mm",
     "column_rects",
+    "header_footer_spec",
+    "header_footer_text",
+    "label",
+    "pagination_spec",
 ]
 
 DOOR = "epy_docs.epy_suite_connect"
@@ -186,3 +191,37 @@ def resolve_folio(
 ) -> tuple[Any, ...]:
     """Resolve the per-page art of a composed style for page ``page_index``."""
     return door().resolve_folio(style, canvas_mm, language, page_index)
+
+
+def caption_spec(style: Mapping[str, Any], kind: str, language: str) -> Any:
+    """Return the caption treatment of ``kind`` (``figure`` or ``table``)."""
+    return door().caption_spec(style, kind, language)
+
+
+def header_footer_spec(style: Mapping[str, Any]) -> Any:
+    """Return the running header and footer of a composed style."""
+    return door().header_footer_spec(style)
+
+
+def header_footer_text(
+    style: Mapping[str, Any],
+    token: str,
+    fields: Mapping[str, str],
+    language: str,
+    page: int,
+    pages: int,
+) -> str:
+    """Return the text one header or footer slot token resolves to."""
+    return str(
+        door().header_footer_text(style, token, fields, language, page, pages)
+    )
+
+
+def label(key: str, language: str) -> str:
+    """Return one translated label of the owner's catalogue."""
+    return str(door().label(key, language))
+
+
+def pagination_spec(style: Mapping[str, Any]) -> Any:
+    """Return the sheet, margins and page-break policy of a composed style."""
+    return door().pagination_spec(style)

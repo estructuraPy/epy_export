@@ -194,6 +194,7 @@ from epy_export._core._style._identity_read import (
     docs_asset,
     read_identity,
 )
+from epy_export._core._style._page_chrome import page_chrome_css
 from epy_export._core._style._pick import pick as pick_theme
 from epy_export._core._style._theme_vars import (
     CSS_WEIGHTS,
@@ -460,6 +461,7 @@ __all__ = [
     "parse_front_matter",
     "parse_header_cells",
     "parse_path_list",
+    "page_chrome_css",
     "pick_theme",
     "primary_placeholder",
     "provider_prefs",
