@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Protocol
 
 from epy_export._core._style._chrome import (
     callout_colours,
@@ -27,6 +27,15 @@ __all__ = [
     "identity_theme_vars",
     "user_theme_vars",
 ]
+
+class _HasFamily(Protocol):
+    """A resolved font: only its CSS family name is read here."""
+
+    @property
+    def family(self) -> str:
+        """The CSS family name."""
+        ...
+
 
 #: Layout weight name to CSS ``font-weight``.
 CSS_WEIGHTS: dict[str, str] = {"regular": "400", "bold": "700"}
@@ -61,7 +70,7 @@ def identity_colours(layout: Mapping[str, Any]) -> dict[str, str]:
 
 def identity_theme_vars(
     layout: Mapping[str, Any],
-    families: Mapping[str, str],
+    fonts: Mapping[str, _HasFamily],
     weights: Mapping[str, str],
 ) -> ThemeVars:
     """Build the variables and the Qt palette of one identity.
@@ -69,8 +78,8 @@ def identity_theme_vars(
     Args:
         layout: The identity's layout (palette, type scale, headings,
             callouts).
-        families: Font role (``body``, ``heading``, ``table``, ``code``) to
-            the family name resolved for it.
+        fonts: Font role (``body``, ``heading``, ``table``, ``code``) to
+            the font resolved for it (anything with a ``family``).
         weights: Layout weight name (``regular``, ``bold``) to CSS weight.
 
     Returns:
@@ -100,10 +109,10 @@ def identity_theme_vars(
         "table-header-text": c["table_head_ink"],
         "code-bg": c["code_fill"],
         "code-fg": c["code_ink"],
-        "font-family-text": f'"{families["body"]}"',
-        "font-family-headings": f'"{families["heading"]}"',
-        "font-family-table": f'"{families["table"]}"',
-        "font-family-code": f'"{families["code"]}"',
+        "font-family-text": f'"{fonts["body"].family}"',
+        "font-family-headings": f'"{fonts["heading"].family}"',
+        "font-family-table": f'"{fonts["table"].family}"',
+        "font-family-code": f'"{fonts["code"].family}"',
         "body-size": f"{float(scale['body']['size_pt']):g}pt",
         "body-weight": weights["regular"],
         "caption-size": f"{float(scale['caption']['size_pt']):g}pt",

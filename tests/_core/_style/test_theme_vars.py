@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import pytest
 
 from epy_export._core._style import _theme_vars
@@ -50,10 +52,13 @@ _LAYOUT = {
     },
 }
 _FAMILIES = {
-    "body": "Body Sans",
-    "heading": "Head Serif",
-    "table": "Table Sans",
-    "code": "Mono",
+    role: SimpleNamespace(family=family)
+    for role, family in (
+        ("body", "Body Sans"),
+        ("heading", "Head Serif"),
+        ("table", "Table Sans"),
+        ("code", "Mono"),
+    )
 }
 
 
