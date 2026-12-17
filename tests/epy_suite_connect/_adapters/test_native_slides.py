@@ -31,7 +31,7 @@ def test_slides_html_has_slide_sections_and_citations(tmp_path: Path) -> None:
         slide_level=2,
         incremental=False,
     )
-    assert html.count('<section id=') == 2
+    assert html.count("<section id=") == 2
     assert 'class="slide level2"' in html
     assert '<li class="fragment">a</li>' in html
     assert 'class="csl-entry"' in html
@@ -63,7 +63,9 @@ def test_pptx_round_trip(tmp_path: Path) -> None:
 def test_a_missing_extra_is_a_named_error(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    monkeypatch.setitem(sys.modules, "epy_export._core._mdhtml", None)
+    monkeypatch.setitem(
+        sys.modules, "epy_export._core._markdown._html_reader", None
+    )
     with pytest.raises(MarkdownEngineError, match="markdown"):
         markdown_to_slides_html("## A\n")
     with pytest.raises(MarkdownEngineError, match="markdown"):

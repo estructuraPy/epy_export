@@ -55,12 +55,7 @@ def test_verdict_banner_is_unwrapped():
 
 
 def test_checklist_is_unwrapped():
-    src = (
-        "::: {.checklist}\n"
-        "- [x] Item one\n"
-        "- [ ] Item two\n"
-        ":::\n"
-    )
+    src = "::: {.checklist}\n- [x] Item one\n- [ ] Item two\n:::\n"
     out = simplify_components_for_export(src)
     assert "{.checklist}" not in out
     assert "- [x] Item one" in out
@@ -74,11 +69,7 @@ def test_checklist_is_unwrapped():
 
 def test_timeline_wrapper_is_unwrapped():
     """A timeline component keeps its list but drops the wrapper."""
-    src = (
-        "::: {.timeline}\n"
-        "- First\n- Second\n"
-        ":::\n"
-    )
+    src = "::: {.timeline}\n- First\n- Second\n:::\n"
     out = simplify_components_for_export(src)
     assert "- First" in out
     assert ".timeline" not in out
@@ -135,11 +126,7 @@ def test_stats_label_falls_back_to_plain_text_line():
     Counter-example to STATS in test_media_export.py, which always uses
     the explicit .stat-label span.
     """
-    src = (
-        ":::: {.stats}\n"
-        "::: {.stat}\n**99%**\n\npass rate\n:::\n"
-        "::::\n"
-    )
+    src = ":::: {.stats}\n::: {.stat}\n**99%**\n\npass rate\n:::\n::::\n"
     out = simplify_components_for_export(src)
     assert "| **99%** |" in out
     assert "| pass rate |" in out

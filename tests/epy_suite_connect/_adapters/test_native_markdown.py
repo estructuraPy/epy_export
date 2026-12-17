@@ -76,9 +76,11 @@ def test_errors_are_named(tmp_path: Path) -> None:
 def test_a_missing_extra_is_a_named_error(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    monkeypatch.setitem(sys.modules, "epy_export._core._mdhtml", None)
-    monkeypatch.setitem(sys.modules, "epy_export._core._mddocx", None)
-    monkeypatch.setitem(sys.modules, "epy_export._core._mdlatex", None)
+    monkeypatch.setitem(
+        sys.modules, "epy_export._core._markdown._html_reader", None
+    )
+    monkeypatch.setitem(sys.modules, "epy_export._core._markdown._docx", None)
+    monkeypatch.setitem(sys.modules, "epy_export._core._markdown._latex", None)
     with pytest.raises(MarkdownEngineError, match="markdown"):
         markdown_to_html("x\n")
     with pytest.raises(MarkdownEngineError, match="markdown"):

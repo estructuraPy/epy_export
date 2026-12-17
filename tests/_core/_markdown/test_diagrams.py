@@ -163,6 +163,7 @@ def test_expand_as_images_refuses_an_unknown_format(tmp_path) -> None:
 
 def test_expand_as_images_leaves_plain_text_unchanged(tmp_path) -> None:
     text = "# T\n\n```python\nx\n```\n"
-    assert dg.expand_blocks_as_images(
-        text, ImageOwner(), "x", "en", tmp_path
-    ) == text
+    assert (
+        dg.expand_blocks_as_images(text, ImageOwner(), "x", "en", tmp_path)
+        == text
+    )

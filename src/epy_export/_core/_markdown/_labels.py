@@ -24,8 +24,8 @@ def next_label_suffix(text: str, kind: str) -> str:
     """
     prefix = f"{kind}-"
     ints = [
-        int(label.name[len(prefix):])
+        int(label.name[len(prefix) :])
         for label in find_labels(text)
-        if label.kind == kind and label.name[len(prefix):].isdigit()
+        if label.kind == kind and label.name[len(prefix) :].isdigit()
     ]
     return str(max(ints) + 1) if ints else "1"
