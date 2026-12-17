@@ -11,6 +11,7 @@ from epy_export._core._style._page_chrome import (
     _content,
     _css_string,
     page_chrome_css,
+    page_sheet_mm,
 )
 
 FIELDS = {
@@ -81,3 +82,25 @@ def test_a_first_page_the_owner_keeps_is_not_silenced(monkeypatch):
 
     monkeypatch.setattr(_door, "header_footer_spec", kept)
     assert "@page :first" not in _css()
+
+
+def test_the_sheet_and_margins_are_the_owners():
+    css = _css()
+    assert "size: 215.9mm 279.4mm;" in css
+    assert "margin: 25mm 20mm 22mm 25mm;" in css  # top outer bottom inner
+
+
+def test_a_two_sided_document_swaps_inner_and_outer_margins(monkeypatch):
+    real = _door.pagination_spec
+
+    def two_sided(style):
+        return dataclasses.replace(real(style), two_sided=True)
+
+    monkeypatch.setattr(_door, "pagination_spec", two_sided)
+    css = _css()
+    assert "@page :right { margin: 25mm 20mm 22mm 25mm; }" in css
+    assert "@page :left { margin: 25mm 25mm 22mm 20mm; }" in css
+
+
+def test_the_sheet_size_is_published_without_the_css():
+    assert page_sheet_mm("corporate", "report") == (215.9, 279.4)
