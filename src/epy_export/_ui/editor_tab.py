@@ -10,7 +10,6 @@ dialogs it opens).
 
 from __future__ import annotations
 
-import html
 import shutil
 import tempfile
 import weakref
@@ -82,7 +81,7 @@ class PreviewView(QWebEngineView):
 
 def error_page(label: str, error: Exception) -> str:
     """Return a small HTML page that shows ``error`` under ``label``."""
-    msg = html.escape(str(error), quote=False)
+    msg = str(error).replace("&", "&amp;").replace("<", "&lt;")
     return (
         "<!doctype html><html><head><meta charset='utf-8'></head>"
         "<body style='font-family:monospace;padding:1em;color:#c00'>"
