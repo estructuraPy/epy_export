@@ -20,6 +20,7 @@ __all__ = [
     "tar_add_data",
     "tar_add_dir",
     "tar_add_tree",
+    "verify_deb",
     "write_ar",
 ]
 
@@ -80,6 +81,20 @@ def describe_deb(path: Path) -> list[tuple[str, int]]:
             members.append((name, size))
             fh.read(size + (size % 2))  # skip content and its padding
     return members
+
+
+def verify_deb(path: Path) -> str:
+    """Return a printable report of the members of the ar archive at ``path``.
+
+    Raises:
+        ValueError: The magic is wrong or a header is truncated.
+    """
+    lines = [f"\nVerification \u2014 ar members in {path.name}:"]
+    lines.extend(
+        f"  {name:<20} {size:>10,} bytes" for name, size in describe_deb(path)
+    )
+    lines.append("  (structure OK)")
+    return "\n".join(lines)
 
 
 def tar_add_data(

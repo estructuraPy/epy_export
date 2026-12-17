@@ -83,3 +83,20 @@ def test_a_tree_skips_caches_and_the_tooling_folder(tmp_path: Path) -> None:
         "./usr/lib/app/sub",
         "./usr/lib/app/sub/mod.py",
     ]
+
+
+def test_the_report_names_every_member(tmp_path: Path) -> None:
+    deb = tmp_path / "x.deb"
+    _deb.write_ar(deb, [("debian-binary", b"2.0\n"), ("data.tar.gz", b"abcd")])
+    report = _deb.verify_deb(deb)
+    assert "ar members in x.deb" in report
+    assert "debian-binary" in report
+    assert "data.tar.gz" in report
+    assert report.endswith("(structure OK)")
+
+
+def test_the_report_refuses_a_bad_archive(tmp_path: Path) -> None:
+    bad = tmp_path / "bad.deb"
+    bad.write_bytes(b"nope")
+    with pytest.raises(ValueError, match="Bad ar magic"):
+        _deb.verify_deb(bad)
