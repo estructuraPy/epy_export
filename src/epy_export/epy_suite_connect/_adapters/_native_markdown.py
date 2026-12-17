@@ -22,8 +22,10 @@ __all__ = [
     "CitationStyleError",
     "MarkdownEngineError",
     "citation_style_names",
+    "latex_support_preamble",
     "markdown_to_docx",
     "markdown_to_html",
+    "markdown_to_latex",
 ]
 
 
@@ -52,6 +54,7 @@ def markdown_to_html(
     csl: str | Path | None = None,
     lang: str = "en",
     section_divs: bool = True,
+    number_sections: bool = False,
 ) -> str:
     """Render Pandoc-flavoured Markdown to an HTML body.
 
@@ -65,6 +68,9 @@ def markdown_to_html(
         lang: Language of the generated citation terms (``en``/``es``).
         section_divs: Wrap each heading and its content in a
             ``<section>`` as Pandoc's ``--section-divs`` does.
+        number_sections: Prefix every heading with its section number in
+            a ``header-section-number`` span, as Pandoc's
+            ``--number-sections`` does.
 
     Returns:
         The HTML body, with no ``<html>`` wrapper.
@@ -85,7 +91,10 @@ def markdown_to_html(
     except ImportError as error:
         raise _missing(error) from error
     setup = citation_setup(bibliography, csl, lang)
-    return render(source, setup, section_divs=section_divs)
+    return render(
+        source, setup, section_divs=section_divs,
+        number_sections=number_sections,
+    )
 
 
 def markdown_to_docx(
@@ -133,4 +142,66 @@ def markdown_to_docx(
         base_dir=base_dir,
         reference_doc=reference_doc,
         metadata=metadata,
+    )
+
+
+def latex_support_preamble() -> str:
+    """Return the preamble lines the :func:`markdown_to_latex` body needs.
+
+    They load the packages the body uses (math, graphics, tables, links,
+    strike-through) and define the ``epyreferences`` list of the
+    bibliography. A document class that already loads one of them is
+    unaffected by the repeat as long as the caller guards its own load.
+
+    Raises:
+        MarkdownEngineError: The ``markdown`` extra is not installed.
+    """
+    try:
+        from ..._core._mdlatex import SUPPORT_PREAMBLE  # noqa: PLC0415
+    except ImportError as error:
+        raise _missing(error) from error
+    return SUPPORT_PREAMBLE
+
+
+def markdown_to_latex(
+    source: str,
+    *,
+    bibliography: Path | None = None,
+    csl: str | Path | None = None,
+    lang: str = "en",
+    base_dir: Path | None = None,
+) -> str:
+    r"""Render Pandoc-flavoured Markdown to the body of a LaTeX document.
+
+    The body has no ``\documentclass``: the caller owns the class, the
+    title block and the packages (see :func:`latex_support_preamble`).
+    Citations are written as their formatted text and the bibliography
+    as an ``epyreferences`` list, so no BibTeX run is needed.
+
+    Args:
+        source: The Markdown text, without front matter.
+        bibliography: A BibTeX file for ``@key`` citations, or ``None``.
+        csl: A citation style id or a ``.csl`` path, as for
+            :func:`markdown_to_html`.
+        lang: Language of the generated citation terms.
+        base_dir: Where relative image paths resolve.
+
+    Returns:
+        The LaTeX body.
+
+    Raises:
+        MarkdownEngineError: The ``markdown`` extra is not installed.
+        BibtexError: The bibliography is not valid BibTeX.
+        OSError: The bibliography file cannot be read.
+        CitationStyleError: ``csl`` names no style.
+    """
+    try:
+        from ..._core._mdhtml import citation_setup  # noqa: PLC0415
+        from ..._core._mdlatex import (  # noqa: PLC0415
+            markdown_to_latex as write,
+        )
+    except ImportError as error:
+        raise _missing(error) from error
+    return write(
+        source, citation_setup(bibliography, csl, lang), base_dir=base_dir
     )
