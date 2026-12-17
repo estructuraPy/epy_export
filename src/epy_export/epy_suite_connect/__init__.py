@@ -240,8 +240,10 @@ from epy_export.epy_suite_connect._adapters._native_markdown import (
     CitationStyleError,
     MarkdownEngineError,
     citation_style_names,
+    latex_support_preamble,
     markdown_to_docx,
     markdown_to_html,
+    markdown_to_latex,
 )
 from epy_export.epy_suite_connect._contract._handoff import (
     CONTRACT_VERSION,
@@ -382,10 +384,12 @@ __all__ = [
     "dispatch_cli",
     "ensure_utf8_streams",
     "error_page",
+    "latex_support_preamble",
     "load_manual_text",
     "localize_asset",
     "markdown_to_docx",
     "markdown_to_html",
+    "markdown_to_latex",
     "run_register",
     "run_unregister",
     "document_layout",

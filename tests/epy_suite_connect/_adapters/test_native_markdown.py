@@ -13,8 +13,10 @@ from epy_export.epy_suite_connect import (
     CitationStyleError,
     MarkdownEngineError,
     citation_style_names,
+    latex_support_preamble,
     markdown_to_docx,
     markdown_to_html,
+    markdown_to_latex,
 )
 
 BIB = (
@@ -76,7 +78,34 @@ def test_a_missing_extra_is_a_named_error(
 ) -> None:
     monkeypatch.setitem(sys.modules, "epy_export._core._mdhtml", None)
     monkeypatch.setitem(sys.modules, "epy_export._core._mddocx", None)
+    monkeypatch.setitem(sys.modules, "epy_export._core._mdlatex", None)
     with pytest.raises(MarkdownEngineError, match="markdown"):
         markdown_to_html("x\n")
     with pytest.raises(MarkdownEngineError, match="markdown"):
         markdown_to_docx("x\n", tmp_path / "o.docx")
+    with pytest.raises(MarkdownEngineError, match="markdown"):
+        markdown_to_latex("x\n")
+    with pytest.raises(MarkdownEngineError, match="markdown"):
+        latex_support_preamble()
+
+
+def test_html_numbers_sections_on_request() -> None:
+    html = markdown_to_html(
+        "# Head\n", section_divs=False, number_sections=True
+    )
+    assert 'class="header-section-number">1</span>' in html
+
+
+def test_latex_body_with_citations(tmp_path: Path) -> None:
+    bib = tmp_path / "r.bib"
+    bib.write_text(BIB, encoding="utf-8")
+    body = markdown_to_latex(
+        "# Head\n\nSee [@k1].\n",
+        bibliography=bib,
+        csl="ieee",
+        base_dir=tmp_path,
+    )
+    assert "\\section{Head}" in body
+    assert "See [1]." in body
+    assert "\\begin{epyreferences}" in body
+    assert "epyreferences" in latex_support_preamble()

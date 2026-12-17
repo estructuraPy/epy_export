@@ -31,7 +31,7 @@ from mdit_py_plugins.footnote import footnote_plugin
 from epy_export._core._mdcite._bibtex import BibEntry, parse_bibtex
 from epy_export._core._mdcite._formatter import Bibliography
 from epy_export._core._mdcite._style import StyleError, load_styles
-from epy_export._core._mdhtml import _block, _inline, _render, _rules
+from epy_export._core._mdhtml import _block, _inline, _number, _render, _rules
 
 __all__ = [
     "CitationSetup",
@@ -93,7 +93,10 @@ def read_bibliography(path: Path) -> dict[str, BibEntry]:
 
 
 def build_parser(
-    citations: CitationSetup | None = None, *, section_divs: bool = True
+    citations: CitationSetup | None = None,
+    *,
+    section_divs: bool = True,
+    number_sections: bool = False,
 ) -> MarkdownIt:
     """Return a parser for the Pandoc dialect.
 
@@ -102,6 +105,8 @@ def build_parser(
             them as written.
         section_divs: Wrap each heading and its content in a
             ``<section>`` (Pandoc's ``--section-divs``).
+        number_sections: Prefix each heading with its section number in a
+            ``header-section-number`` span (Pandoc's ``--number-sections``).
     """
     md = MarkdownIt(
         "commonmark", {"html": True, "typographer": True, "linkify": True}
@@ -117,6 +122,8 @@ def build_parser(
     _block.install(md)
     bibliography = citations.bibliography() if citations else None
     _rules.install(md, bibliography, section_divs=section_divs)
+    if number_sections:
+        _number.install(md)
     _render.install(md)
     return md
 
@@ -138,6 +145,7 @@ def markdown_to_html(
     citations: CitationSetup | None = None,
     *,
     section_divs: bool = True,
+    number_sections: bool = False,
 ) -> str:
     """Render ``source`` to an HTML body.
 
@@ -145,8 +153,12 @@ def markdown_to_html(
         source: Pandoc-flavoured Markdown without front matter.
         citations: Where citations are resolved, or ``None``.
         section_divs: Wrap headings in ``<section>`` elements.
+        number_sections: Number the headings (``1``, ``1.1``, ...).
 
     Returns:
         The HTML of the body (no ``<html>`` or ``<head>``).
     """
-    return build_parser(citations, section_divs=section_divs).render(source)
+    parser = build_parser(
+        citations, section_divs=section_divs, number_sections=number_sections
+    )
+    return parser.render(source)
