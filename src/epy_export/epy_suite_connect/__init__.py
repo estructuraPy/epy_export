@@ -108,6 +108,15 @@ from epy_export._core._markdown._snippets import (
 from epy_export._core._markdown._snippets import template as snippet_template
 from epy_export._core._qt_print import application, release_view
 from epy_export._core._runtime import _winreg_assoc as file_association
+from epy_export._core._runtime._editor_cli import (
+    dispatch as dispatch_cli,
+)
+from epy_export._core._runtime._editor_cli import (
+    ensure_utf8_streams,
+    load_manual_text,
+    run_register,
+    run_unregister,
+)
 from epy_export._core._runtime._studio import (
     StudioEntry,
     registration_lines,
@@ -251,6 +260,13 @@ if TYPE_CHECKING:
     from epy_export._ui.checklist_dialog import ChecklistDialog
     from epy_export._ui.design_block_dialog import DesignBlockDialog
     from epy_export._ui.diagram_insert import DiagramInsertDialog
+    from epy_export._ui.editor_tab import (
+        EditorTabMixin,
+        ExternalOpenPage,
+        PreviewView,
+        error_page,
+    )
+    from epy_export._ui.editor_window import EditorWindowMixin, localize_asset
     from epy_export._ui.equation_dialog import EquationDialog
     from epy_export._ui.figure_dialog import FigureDialog
     from epy_export._ui.reconcile_dialog import ReconcileDialog, ReconcileError
@@ -283,6 +299,10 @@ __all__ = [
     "SCHEMATIC_ROLES",
     "AppHeader",
     "AppearanceError",
+    "EditorTabMixin",
+    "EditorWindowMixin",
+    "ExternalOpenPage",
+    "PreviewView",
     "AppearanceGallery",
     "AssistantUnavailableError",
     "BibEntryDialog",
@@ -346,6 +366,13 @@ __all__ = [
     "diagram_image",
     "diagram_image_owner",
     "diagram_owner",
+    "dispatch_cli",
+    "ensure_utf8_streams",
+    "error_page",
+    "load_manual_text",
+    "localize_asset",
+    "run_register",
+    "run_unregister",
     "document_layout",
     "dump_theme",
     "expand_diagram_blocks",
@@ -489,6 +516,12 @@ _QT_EXPORTS = {
     "DoorThemeStore": "theme_store",
     "ThemeStore": "theme_store",
     "WorkflowGuide": "workflow_guide",
+    "EditorTabMixin": "editor_tab",
+    "EditorWindowMixin": "editor_window",
+    "ExternalOpenPage": "editor_tab",
+    "PreviewView": "editor_tab",
+    "error_page": "editor_tab",
+    "localize_asset": "editor_window",
     "initial_theme": "theme_manager",
     "theme_swatch": "theme_manager",
     "theme_thumbnail": "theme_manager",
