@@ -245,6 +245,10 @@ from epy_export.epy_suite_connect._adapters._native_markdown import (
     markdown_to_html,
     markdown_to_latex,
 )
+from epy_export.epy_suite_connect._adapters._native_slides import (
+    markdown_to_pptx,
+    markdown_to_slides_html,
+)
 from epy_export.epy_suite_connect._contract._handoff import (
     CONTRACT_VERSION,
     Handoff,
@@ -390,6 +394,8 @@ __all__ = [
     "markdown_to_docx",
     "markdown_to_html",
     "markdown_to_latex",
+    "markdown_to_pptx",
+    "markdown_to_slides_html",
     "run_register",
     "run_unregister",
     "document_layout",

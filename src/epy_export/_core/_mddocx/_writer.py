@@ -13,7 +13,6 @@ Office Math for equations, images. What is approximated is stated in
 
 from __future__ import annotations
 
-import base64
 import io
 import json
 import re
@@ -51,6 +50,8 @@ from pygments.util import ClassNotFound
 from epy_export._core._mdcite._formatter import BibliographyRow
 from epy_export._core._mdcite._formatter import Run as CiteRun
 from epy_export._core._mddocx._omml import latex_to_omml
+from epy_export._core._mdmedia import image_alt, image_source
+from epy_export._core._mdmedia._table import read_table
 
 __all__ = ["DocxWriter", "ensure_style"]
 
@@ -579,40 +580,17 @@ class DocxWriter:
         self, tokens: Sequence[Token], index: int, sink: _Sink
     ) -> int:
         end = _end(tokens, index)
-        body = tokens[index + 1 : end]
-        caption = [
-            t for k, t in enumerate(body)
-            if k > 0 and body[k - 1].type == "caption_open"
-        ]
-        rows: list[list[tuple[Token, bool, str]]] = []
-        position = 0
-        in_head = False
-        while position < len(body):
-            token = body[position]
-            if token.type == "thead_open":
-                in_head = True
-            elif token.type == "thead_close":
-                in_head = False
-            elif token.type == "tr_open":
-                row: list[tuple[Token, bool, str]] = []
-                close = _end(body, position)
-                cell = position + 1
-                while cell < close:
-                    cell_end = _end(body, cell)
-                    align = str(body[cell].attrs.get("style", ""))
-                    row.append((body[cell + 1], in_head, align))
-                    cell = cell_end + 1
-                rows.append(row)
-                position = close
-            position += 1
-        if caption:
+        data = read_table(tokens[index + 1 : end])
+        rows = data.rows
+        if data.caption is not None:
             holder = sink.new("Table Caption")
-            self._inline(holder, caption[0].children or [])
+            self._inline(holder, data.caption.children or [])
         table = self.document.add_table(rows=len(rows), cols=len(rows[0]))
         table.style = ensure_style(self.document, "Table")
         self._table_look(table)
         for r, row in enumerate(rows):
-            for c, (inline, header, align) in enumerate(row):
+            for c, item in enumerate(row):
+                inline, header, align = item.inline, item.header, item.align
                 cell = table.cell(r, c)
                 paragraph = _CellSink(self.document, cell).new("Compact")
                 if "right" in align:
@@ -624,7 +602,7 @@ class DocxWriter:
                 )
                 if header:
                     self._header_border(cell)
-        if any(h for _, h, _ in rows[0]):
+        if any(item.header for item in rows[0]):
             row_props = table.rows[0]._tr.get_or_add_trPr()
             row_props.append(OxmlElement("w:tblHeader"))
         self.document.add_paragraph(
@@ -828,16 +806,8 @@ class DocxWriter:
         self, paragraph: Paragraph, token: Token, container: Any = None,
     ) -> None:
         src = unquote(str(token.attrs.get("src", "")))
-        alt = "".join(c.content for c in token.children or [])
-        source: Any = None
-        if src.startswith("data:") and ";base64," in src:
-            source = io.BytesIO(base64.b64decode(src.split(",", 1)[1]))
-        elif src and not re.match(r"^[a-z][a-z0-9+.-]*://", src):
-            path = Path(src)
-            if not path.is_absolute() and self.base_dir is not None:
-                path = self.base_dir / path
-            if path.is_file():
-                source = str(path)
+        alt = image_alt(token)
+        source = image_source(str(token.attrs.get("src", "")), self.base_dir)
         target = container if container is not None else paragraph._p
         if source is None:
             self._run(paragraph, target, f"[{alt}]" if alt else "",
