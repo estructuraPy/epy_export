@@ -9,7 +9,7 @@ here once; an app passes its table, language and observers in.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping
 from typing import Any, Protocol
 
 __all__ = [
@@ -56,7 +56,9 @@ def lookup(text: str, language: str, table: Mapping[str, str]) -> str:
     return table.get(text, text)
 
 
-def is_change(requested: str, current: str, languages: Sequence[str]) -> bool:
+def is_change(
+    requested: str, current: str, languages: Collection[str]
+) -> bool:
     """Return whether ``requested`` is a known language, not ``current``."""
     return requested in languages and requested != current
 
