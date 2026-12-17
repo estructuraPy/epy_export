@@ -55,6 +55,11 @@ from epy_export._core._frontmatter import (
     set_metadata_field,
     strip_front_matter,
 )
+from epy_export._core._i18n import DialogI18n
+from epy_export._core._i18n import is_change as i18n_is_change
+from epy_export._core._i18n import lookup as i18n_lookup
+from epy_export._core._i18n import notify_observers as i18n_notify_observers
+from epy_export._core._i18n import translate_widget as i18n_translate_widget
 from epy_export._core._markdown import Repair as MathRepair
 from epy_export._core._markdown import normalize_math
 from epy_export._core._markdown._components import (
@@ -101,8 +106,21 @@ from epy_export._core._markdown._snippets import (
 from epy_export._core._markdown._snippets import template as snippet_template
 from epy_export._core._qt_print import application, release_view
 from epy_export._core._runtime import _winreg_assoc as file_association
+from epy_export._core._runtime._studio import (
+    StudioEntry,
+    registration_lines,
+    unregistration_lines,
+)
+from epy_export._core._runtime._studio import launch_hint as studio_launch_hint
 from epy_export._core._runtime._winreg_assoc import (
     Association as FileAssociation,
+)
+from epy_export._core._siblings._assistant import AssistantUnavailableError
+from epy_export._core._siblings._assistant import (
+    available as assistant_available,
+)
+from epy_export._core._siblings._assistant import (
+    create_panel as create_assistant_panel,
 )
 from epy_export._core._style._appearance import (
     AppearanceError,
@@ -113,6 +131,7 @@ from epy_export._core._style._appearance import (
 from epy_export._core._style._appearance import label as appearance_label
 from epy_export._core._style._big_number import mark_big_numbers
 from epy_export._core._style._identity_css import StyleError, identity_css
+from epy_export._core._style._pick import pick as pick_theme
 from epy_export._core._workspace import (
     WorkspaceError,
     allocate_folder,
@@ -156,8 +175,12 @@ from epy_export.epy_suite_connect._contract._handoff import (
     handoff,
     open_app,
 )
+from epy_export._core._files import _deb as debian_package
+from epy_export._core._files import _icon as icon_writer
 
 if TYPE_CHECKING:
+    from epy_export._ui._branding import load_branding_pixmap
+    from epy_export._ui._screenshot import grab_widget, pump
     from epy_export._ui._theme_preview import ThemePreview
     from epy_export._ui._thumbnails import (
         custom_thumbnail,
@@ -166,7 +189,12 @@ if TYPE_CHECKING:
     )
     from epy_export._ui.app_header import AppHeader, install_header
     from epy_export._ui.appearance_gallery import AppearanceGallery
+    from epy_export._ui.bib_dialog import BibEntryDialog
+    from epy_export._ui.checklist_dialog import ChecklistDialog
+    from epy_export._ui.design_block_dialog import DesignBlockDialog
     from epy_export._ui.diagram_insert import DiagramInsertDialog
+    from epy_export._ui.equation_dialog import EquationDialog
+    from epy_export._ui.figure_dialog import FigureDialog
     from epy_export._ui.reconcile_dialog import ReconcileDialog, ReconcileError
     from epy_export._ui.schematic import (
         SCHEMATIC_ROLES,
@@ -174,6 +202,7 @@ if TYPE_CHECKING:
         SchematicRegion,
         schematic_preview,
     )
+    from epy_export._ui.table_dialog import TableDialog
     from epy_export._ui.theme_manager import (
         ThemeController,
         ThemeEditorDialog,
@@ -188,6 +217,7 @@ if TYPE_CHECKING:
         ThemeStore,
     )
     from epy_export._ui.workflow_guide import WorkflowGuide
+    from epy_export._ui.xref_dialog import CrossRefDialog, kind_plural
 
 __all__ = [
     "CONTRACT_VERSION",
@@ -196,14 +226,22 @@ __all__ = [
     "AppHeader",
     "AppearanceError",
     "AppearanceGallery",
+    "AssistantUnavailableError",
+    "BibEntryDialog",
+    "ChecklistDialog",
+    "CrossRefDialog",
     "CustomTile",
+    "DefaultsOwner",
+    "DesignBlockDialog",
     "DiagramBlock",
     "DiagramError",
     "DiagramImageOwner",
     "DiagramInsertDialog",
-    "DefaultsOwner",
     "DiagramOwner",
+    "DialogI18n",
     "DoorThemeStore",
+    "EquationDialog",
+    "FigureDialog",
     "FileAssociation",
     "Handoff",
     "HandoffError",
@@ -215,7 +253,9 @@ __all__ = [
     "SchematicError",
     "SchematicRegion",
     "SnippetError",
+    "StudioEntry",
     "StyleError",
+    "TableDialog",
     "ThemeController",
     "ThemeEditorDialog",
     "ThemeError",
@@ -227,16 +267,21 @@ __all__ = [
     "WorkspaceError",
     "allocate_folder",
     "appearance_label",
-    "apply_theme",
     "application",
+    "apply_theme",
+    "assistant_available",
     "available",
+    "base_href",
     "bibtex",
     "callout_kinds",
     "callout_template",
     "chrome_theme_tiles",
+    "collect_fenced_div",
     "command",
     "contrast",
+    "create_assistant_panel",
     "custom_thumbnail",
+    "debian_package",
     "delete_template",
     "delete_user_theme",
     "diagram_fence",
@@ -247,15 +292,23 @@ __all__ = [
     "dump_theme",
     "expand_diagram_blocks",
     "expand_diagram_blocks_as_images",
+    "expand_plotly",
+    "figure_to_markdown",
     "file_association",
-    "format_ids",
     "find_diagram_blocks",
     "find_labels",
+    "format_ids",
     "format_thumbnail",
     "get_suite_info",
+    "grab_widget",
     "handoff",
+    "has_plotly",
+    "i18n_is_change",
+    "i18n_lookup",
+    "i18n_notify_observers",
+    "i18n_translate_widget",
+    "icon_writer",
     "identity_css",
-    "mark_big_numbers",
     "identity_ids",
     "identity_thumbnail",
     "image_markdown",
@@ -269,20 +322,29 @@ __all__ = [
     "kepy_version_diff",
     "kepy_versions",
     "kind_description",
+    "kind_plural",
     "label_kinds",
     "list_templates",
+    "list_user_theme_files",
+    "load_branding_pixmap",
     "load_template",
+    "mark_big_numbers",
+    "next_label_suffix",
+    "normalize_math",
     "open_app",
     "open_releases",
     "package_project",
     "parse_front_matter",
     "parse_header_cells",
     "parse_path_list",
+    "pick_theme",
     "primary_placeholder",
     "provider_prefs",
+    "pump",
     "read_project_package",
     "read_theme_file",
     "read_user_theme",
+    "registration_lines",
     "release_view",
     "restore_project_package",
     "root_for",
@@ -291,32 +353,26 @@ __all__ = [
     "schematic_preview",
     "set_metadata_field",
     "set_root",
+    "simplify_components_for_export",
     "snippet_template",
     "strip_front_matter",
+    "strip_plotly_for_export",
+    "studio_launch_hint",
     "theme_css",
-    "theme_names",
     "theme_display_name",
+    "theme_names",
     "theme_palette",
     "theme_swatch",
     "theme_thumbnail",
     "theme_tile",
+    "unregistration_lines",
     "use_namespace",
     "user_theme_ids",
     "user_theme_tiles",
-    "write_markdown",
-    "zepy",
-    "base_href",
-    "collect_fenced_div",
-    "expand_plotly",
-    "figure_to_markdown",
-    "has_plotly",
-    "list_user_theme_files",
-    "next_label_suffix",
-    "normalize_math",
-    "simplify_components_for_export",
-    "strip_plotly_for_export",
     "uses_plotly",
+    "write_markdown",
     "write_user_theme_json",
+    "zepy",
 ]
 
 #: Qt widgets are published lazily (PEP 562): importing this door must not
@@ -346,6 +402,17 @@ _QT_EXPORTS = {
     "SchematicError": "schematic",
     "SchematicRegion": "schematic",
     "schematic_preview": "schematic",
+    "TableDialog": "table_dialog",
+    "ChecklistDialog": "checklist_dialog",
+    "FigureDialog": "figure_dialog",
+    "CrossRefDialog": "xref_dialog",
+    "kind_plural": "xref_dialog",
+    "EquationDialog": "equation_dialog",
+    "BibEntryDialog": "bib_dialog",
+    "DesignBlockDialog": "design_block_dialog",
+    "load_branding_pixmap": "_branding",
+    "grab_widget": "_screenshot",
+    "pump": "_screenshot",
 }
 
 
