@@ -16,7 +16,22 @@ from typing import Any, Protocol, runtime_checkable
 from . import _theme
 from ._theme_style import ThemeError, UserTheme
 
-__all__ = ["DefaultsOwner", "DoorThemeStore", "ThemeStore"]
+__all__ = ["DefaultsOwner", "DoorThemeStore", "ThemeStore", "stored_palette"]
+
+
+def stored_palette(stored: UserTheme | None, theme_id: str) -> dict[str, str]:
+    """Return the eight colours of ``theme_id``.
+
+    Args:
+        stored: The stored user theme, or ``None`` for a bundled one.
+        theme_id: The theme.
+
+    Returns:
+        A custom theme's own colours, or the bundled theme's.
+    """
+    if stored is not None:
+        return dict(stored.palette)
+    return dict(_theme.theme_palette(theme_id))
 
 
 class ThemeStore(Protocol):
