@@ -14,6 +14,7 @@ from epy_export._ui.app_header import (  # noqa: E402
     AppHeader,
     _labels,
     install_header,
+    studio_launcher,
 )
 
 
@@ -214,3 +215,45 @@ def test_install_header_stacks_above_an_existing_widget(
         assert window.windowIcon().isNull()
     finally:
         window.deleteLater()
+
+
+def test_studio_launcher_opens_studio(
+    qt_app: object, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from PySide6.QtWidgets import QWidget
+
+    from epy_export._ui import app_header
+
+    opened: list[str] = []
+    monkeypatch.setattr(app_header, "open_app", opened.append)
+    window = QWidget()
+    try:
+        studio_launcher(window)()
+    finally:
+        window.deleteLater()
+    assert opened == ["epy_studio"]
+
+
+def test_studio_launcher_warns_with_the_failure(
+    qt_app: object, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from PySide6.QtWidgets import QMessageBox, QWidget
+
+    from epy_export._ui import app_header
+
+    def refuse(app_id: str) -> None:
+        raise app_header.HandoffError(f"{app_id} is not installed")
+
+    shown: list[tuple[str, str]] = []
+    monkeypatch.setattr(app_header, "open_app", refuse)
+    monkeypatch.setattr(
+        QMessageBox,
+        "warning",
+        lambda parent, title, text: shown.append((title, text)),
+    )
+    window = QWidget()
+    try:
+        studio_launcher(window)()
+    finally:
+        window.deleteLater()
+    assert shown == [("ePy Studio", "epy_studio is not installed")]
