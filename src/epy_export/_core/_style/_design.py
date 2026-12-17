@@ -298,10 +298,14 @@ class _Colours:
     fail_bg: str = ""
     warn_color: str = ""
     warn_bg: str = ""
+    stat_scale: float | None = None
 
 
 def _colours(
-    css_vars: Mapping[str, str], theme_id: str, sections: tuple[str, ...]
+    css_vars: Mapping[str, str],
+    theme_id: str,
+    sections: tuple[str, ...],
+    stat_scale: float | None,
 ) -> _Colours:
     """Read what ``sections`` need from the theme, refusing what it lacks."""
     unknown = [name for name in sections if name not in SECTIONS]
@@ -324,9 +328,10 @@ def _colours(
         "font_head": var("font-family-headings"),
     }
     if "status" not in sections:
-        return _Colours(**base)
+        return _Colours(**base, stat_scale=stat_scale)
     return _Colours(
         **base,
+        stat_scale=stat_scale,
         pass_color=var("callout-tip-border"),
         pass_bg=var("callout-tip-bg"),
         fail_color=var("callout-caution-border"),
@@ -336,10 +341,20 @@ def _colours(
     )
 
 
+def _stat_size(size: float, scale: float | None) -> str:
+    """Return a big-stat font size, scaled when the caller scales figures."""
+    if scale is None:
+        return f"{size}em"
+    return f"calc({size}em * {scale})"
+
+
 def _components(c: _Colours, s: str) -> str:
     """The lead, accent, badge, card, stat, timeline and agenda rules."""
     bg, heading, primary = c.bg, c.heading, c.primary
     border, soft, font_head = c.border, c.soft, c.font_head
+    stat, stat_4, stat_5 = (
+        _stat_size(size, c.stat_scale) for size in (2.2, 1.8, 1.5)
+    )
     return f"""
 /* lead / accents */
 {s}.lead {{ font-size: 1.15em; opacity: 0.9; }}
@@ -378,13 +393,13 @@ def _components(c: _Colours, s: str) -> str:
 {s}.stat {{ text-align: center; min-width: 0; }}
 {s}.stat p {{ margin: 0.1em 0; }}
 {s}.stat strong {{
-  display: block; font-size: 2.2em; font-weight: 800; line-height: 1;
+  display: block; font-size: {stat}; font-weight: 800; line-height: 1;
   color: {primary}; font-family: {font_head}; white-space: nowrap;
 }}
 {s}.stat .stat-label {{ display: block; font-size: 0.68em; opacity: 0.8; }}
 /* shrink the figures as more stats share the row so they keep fitting */
-{s}.stats:has(.stat:nth-child(4)) .stat strong {{ font-size: 1.8em; }}
-{s}.stats:has(.stat:nth-child(5)) .stat strong {{ font-size: 1.5em; }}
+{s}.stats:has(.stat:nth-child(4)) .stat strong {{ font-size: {stat_4}; }}
+{s}.stats:has(.stat:nth-child(5)) .stat strong {{ font-size: {stat_5}; }}
 
 /* timeline */
 {s}.timeline ul {{
@@ -521,6 +536,7 @@ def design_css(
     *,
     scope: str,
     sections: tuple[str, ...],
+    stat_scale: float | None = None,
 ) -> str:
     """Return theme-driven component CSS, every selector prefixed by ``scope``.
 
@@ -532,13 +548,15 @@ def design_css(
             a document, so the same components style both targets.
         sections: The CSS sections to emit (see :data:`SECTIONS`); they are
             written in that order whatever the order given.
+        stat_scale: The factor a deck applies to its big figures; ``None``
+            leaves them at their plain size.
 
     Raises:
         ThemeDeclarationError: Naming the theme and the variable, when the
             theme leaves out a value the sections need.
         DesignBlockError: Naming the section, when one is not published.
     """
-    colours = _colours(css_vars, theme_id, sections)
+    colours = _colours(css_vars, theme_id, sections, stat_scale)
     return "".join(
         _WRITERS[name](colours, scope) for name in SECTIONS if name in sections
     )

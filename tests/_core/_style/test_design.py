@@ -108,3 +108,18 @@ def test_the_document_stylesheet_wraps_components_with_root_vars() -> None:
     assert "--epy-pass" not in plain
     assert "--epy-pass: var(--callout-tip-border);" in status
     assert ".card {" in plain
+
+
+def test_a_deck_scales_its_big_figures() -> None:
+    plain = _design.design_css(
+        _VARS, "t", scope="", sections=("components",)
+    )
+    scaled = _design.design_css(
+        _VARS, "t", scope="", sections=("components",), stat_scale=0.8
+    )
+
+    assert "font-size: 2.2em;" in plain
+    assert "font-size: 1.8em;" in plain
+    assert "calc(" not in plain
+    assert "font-size: calc(2.2em * 0.8);" in scaled
+    assert "font-size: calc(1.5em * 0.8);" in scaled
