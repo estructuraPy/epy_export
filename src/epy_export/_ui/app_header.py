@@ -17,12 +17,31 @@ from PySide6.QtWidgets import (
     QDockWidget,
     QHBoxLayout,
     QLabel,
+    QMessageBox,
     QPushButton,
     QVBoxLayout,
     QWidget,
 )
 
-__all__ = ["AppHeader", "install_header"]
+from ..epy_suite_connect._contract._handoff import HandoffError, open_app
+
+__all__ = ["AppHeader", "install_header", "studio_launcher"]
+
+
+def studio_launcher(window: QWidget) -> Callable[[], None]:
+    """Return the click handler that opens ePy Studio from ``window``.
+
+    A failed hand-off is shown as a warning that names the failure, so
+    every application reports it the same way; nothing is swallowed.
+    """
+
+    def _open_studio() -> None:
+        try:
+            open_app("epy_studio")
+        except HandoffError as exc:
+            QMessageBox.warning(window, "ePy Studio", str(exc))
+
+    return _open_studio
 
 
 class AppHeader(QWidget):

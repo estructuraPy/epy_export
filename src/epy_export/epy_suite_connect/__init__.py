@@ -269,7 +269,11 @@ if TYPE_CHECKING:
         format_thumbnail,
         identity_thumbnail,
     )
-    from epy_export._ui.app_header import AppHeader, install_header
+    from epy_export._ui.app_header import (
+        AppHeader,
+        install_header,
+        studio_launcher,
+    )
     from epy_export._ui.appearance_gallery import AppearanceGallery
     from epy_export._ui.bib_dialog import BibEntryDialog
     from epy_export._ui.checklist_dialog import ChecklistDialog
@@ -552,6 +556,7 @@ _QT_EXPORTS = {
     "theme_swatch": "theme_manager",
     "theme_thumbnail": "theme_manager",
     "install_header": "app_header",
+    "studio_launcher": "app_header",
     "SCHEMATIC_ROLES": "schematic",
     "SchematicError": "schematic",
     "SchematicRegion": "schematic",
