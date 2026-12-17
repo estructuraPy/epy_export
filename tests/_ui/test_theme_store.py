@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from epy_export._ui import _theme
-from epy_export._ui.theme_store import DoorThemeStore
+from epy_export._ui.theme_store import DoorThemeStore, stored_palette
 
 
 @pytest.fixture(autouse=True)
@@ -79,3 +79,12 @@ def test_it_saves_reads_and_deletes_a_custom_theme() -> None:
 def test_deleting_a_built_in_theme_is_refused_by_name() -> None:
     with pytest.raises(_theme.ThemeError, match="built-in"):
         DoorThemeStore().delete("craft")
+
+
+def test_stored_palette_prefers_the_stored_theme_over_bundled() -> None:
+    colours = {**_theme.palette("technical"), "primary": "#123456"}
+    saved = _theme.save_user_theme("Mine", colours)
+    stored = _theme.read_user_theme(saved)
+
+    assert stored_palette(stored, saved) == dict(stored.palette)
+    assert stored_palette(None, "technical") == _theme.palette("technical")

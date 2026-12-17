@@ -26,6 +26,8 @@ from typing import TYPE_CHECKING
 from epy_export import zepy
 from epy_export._core import _provider_prefs as provider_prefs
 from epy_export._core._files import _bib as bibtex
+from epy_export._core._files import _deb as debian_package
+from epy_export._core._files import _icon as icon_writer
 from epy_export._core._files._package import (
     PackageError,
     package_project,
@@ -130,8 +132,59 @@ from epy_export._core._style._appearance import (
 )
 from epy_export._core._style._appearance import label as appearance_label
 from epy_export._core._style._big_number import mark_big_numbers
+from epy_export._core._style._chrome import (
+    CALLOUT_KINDS,
+    ThemeDeclarationError,
+    callout_colours,
+    chrome_qss,
+)
+from epy_export._core._style._chrome import blend as chrome_blend
+from epy_export._core._style._chrome import (
+    contrast_text as chrome_contrast_text,
+)
+from epy_export._core._style._chrome import darken as chrome_darken
+from epy_export._core._style._chrome import hex_to_rgb as chrome_hex_to_rgb
+from epy_export._core._style._chrome import is_dark as chrome_is_dark
+from epy_export._core._style._chrome import lighten as chrome_lighten
+from epy_export._core._style._chrome import (
+    require_var as require_css_var,
+)
+from epy_export._core._style._chrome import rgb_to_hex as chrome_rgb_to_hex
+from epy_export._core._style._chrome import (
+    root_block as css_root_block,
+)
+from epy_export._core._style._design import (
+    BASE_BLOCKS as BASE_DESIGN_BLOCKS,
+)
+from epy_export._core._style._design import (
+    DESIGN_BLOCK_LABELS,
+    DISCLOSURE_KINDS,
+    DISCLOSURE_PRESETS,
+    DesignBlockError,
+    design_block,
+    design_css,
+    disclosure_block,
+)
+from epy_export._core._style._design import (
+    STATUS_BLOCKS as STATUS_DESIGN_BLOCKS,
+)
+from epy_export._core._style._design import (
+    block_labels as design_block_labels,
+)
+from epy_export._core._style._design import (
+    document_css as design_document_css,
+)
 from epy_export._core._style._identity_css import StyleError, identity_css
+from epy_export._core._style._identity_read import read_identity
 from epy_export._core._style._pick import pick as pick_theme
+from epy_export._core._style._theme_vars import (
+    CSS_WEIGHTS,
+    ThemeVars,
+    font_stack,
+    identity_colours,
+    identity_theme_vars,
+    user_theme_vars,
+)
 from epy_export._core._workspace import (
     WorkspaceError,
     allocate_folder,
@@ -162,6 +215,12 @@ from epy_export._ui._theme import apply as apply_theme
 from epy_export._ui._theme import names as theme_names
 from epy_export._ui._theme_style import contrast, dump_theme
 from epy_export._ui._updates import open_releases
+from epy_export._ui.design_insert import DesignInsertMixin
+from epy_export._ui.theme_store import stored_palette
+from epy_export._ui.user_theme_catalogue import (
+    UserThemeCatalogue,
+    merge_user_themes,
+)
 from epy_export.epy_suite_connect._adapters._diagrams import (
     diagram_image_owner,
     diagram_owner,
@@ -175,11 +234,10 @@ from epy_export.epy_suite_connect._contract._handoff import (
     handoff,
     open_app,
 )
-from epy_export._core._files import _deb as debian_package
-from epy_export._core._files import _icon as icon_writer
 
 if TYPE_CHECKING:
     from epy_export._ui._branding import load_branding_pixmap
+    from epy_export._ui._chrome_palette import apply_qt_palette
     from epy_export._ui._screenshot import grab_widget, pump
     from epy_export._ui._theme_preview import ThemePreview
     from epy_export._ui._thumbnails import (
@@ -373,11 +431,48 @@ __all__ = [
     "write_markdown",
     "write_user_theme_json",
     "zepy",
+    "BASE_DESIGN_BLOCKS",
+    "CALLOUT_KINDS",
+    "CSS_WEIGHTS",
+    "DESIGN_BLOCK_LABELS",
+    "DISCLOSURE_KINDS",
+    "DISCLOSURE_PRESETS",
+    "DesignBlockError",
+    "DesignInsertMixin",
+    "STATUS_DESIGN_BLOCKS",
+    "ThemeDeclarationError",
+    "ThemeVars",
+    "UserThemeCatalogue",
+    "apply_qt_palette",
+    "callout_colours",
+    "chrome_blend",
+    "chrome_contrast_text",
+    "chrome_darken",
+    "chrome_hex_to_rgb",
+    "chrome_is_dark",
+    "chrome_lighten",
+    "chrome_qss",
+    "chrome_rgb_to_hex",
+    "css_root_block",
+    "design_block",
+    "design_block_labels",
+    "design_css",
+    "design_document_css",
+    "disclosure_block",
+    "font_stack",
+    "identity_colours",
+    "identity_theme_vars",
+    "read_identity",
+    "require_css_var",
+    "stored_palette",
+    "user_theme_vars",
+    "merge_user_themes",
 ]
 
 #: Qt widgets are published lazily (PEP 562): importing this door must not
 #: load Qt, because every library pins the system ICU before Qt loads.
 _QT_EXPORTS = {
+    "apply_qt_palette": "_chrome_palette",
     "AppHeader": "app_header",
     "AppearanceGallery": "appearance_gallery",
     "DiagramInsertDialog": "diagram_insert",
