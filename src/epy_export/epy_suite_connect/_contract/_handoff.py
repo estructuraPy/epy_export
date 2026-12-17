@@ -62,9 +62,7 @@ def command(app_id: str) -> list[str]:
     if getattr(sys, "frozen", False):
         sibling = Path(sys.executable).with_name(app_id + suffix)
         if not sibling.is_file():
-            raise HandoffError(
-                f"{app_id} is not beside {sys.executable}."
-            )
+            raise HandoffError(f"{app_id} is not beside {sys.executable}.")
         return [str(sibling)]
     found = shutil.which(app_id)
     if found:
@@ -107,9 +105,7 @@ def open_app(
     try:
         return subprocess.Popen([*command(app_id), *args])
     except OSError as exc:
-        raise HandoffError(
-            f"{app_id} could not be started: {exc}"
-        ) from exc
+        raise HandoffError(f"{app_id} could not be started: {exc}") from exc
 
 
 def handoff(

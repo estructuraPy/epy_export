@@ -23,6 +23,7 @@ __all__ = [
     "appearances",
 ]
 
+
 def appearances() -> tuple[str, ...]:
     """Return the layout vocabulary shared across the family.
 

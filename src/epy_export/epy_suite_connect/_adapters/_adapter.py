@@ -84,9 +84,7 @@ def _refuse_foreign_options(spec: Engine, opts: RenderOptions) -> None:
             journal draft received a report and no signal.
     """
     understood = set(understood_by(spec.engine_id))
-    foreign = [
-        name for name in opts.named_fields() if name not in understood
-    ]
+    foreign = [name for name in opts.named_fields() if name not in understood]
     if not foreign:
         return
     elsewhere = {
@@ -164,7 +162,11 @@ def render(
     adapter = _ADAPTERS[spec.engine_id]
     if adapter is _docs:
         return _docs.emit_all(
-            spec, source, output_dir, formats, opts,
+            spec,
+            source,
+            output_dir,
+            formats,
+            opts,
             document_type=opts.document_type,
         )
     produced: list[Path] = []
