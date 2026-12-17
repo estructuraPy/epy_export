@@ -16,7 +16,7 @@ from typing import Any
 from epy_export._core._style import _door
 from epy_export._core._style._css import Declarations, num, rule
 
-__all__ = ["page_chrome_css"]
+__all__ = ["page_chrome_css", "page_sheet_mm"]
 
 #: Slot tokens whose text depends on the page; the others are fixed text.
 PAGE_TOKENS = ("page", "page_of_total", "sheet_of_total")
@@ -91,7 +91,7 @@ def _page_rules(
     style: Mapping[str, Any], fields: Mapping[str, str], language: str
 ) -> list[str]:
     spec = _door.header_footer_spec(style)
-    blocks: list[str] = []
+    blocks: list[str] = [*_sheet_rules(style)]
     inner = ""
     for place in PLACES:
         for selector, declarations in _boxes(
@@ -109,6 +109,31 @@ def _page_rules(
         )
         blocks.append("@page :first {\n" + silent + "}")
     return blocks
+
+
+def _sheet_rules(style: Mapping[str, Any]) -> list[str]:
+    """Return the sheet size and margins the owner declares as ``@page``."""
+    pagination = _door.pagination_spec(style)
+    width, height = pagination.sheet_mm
+    top, bottom, inner, outer = pagination.margins_mm
+
+    def margin(left: float, right: float) -> str:
+        return " ".join(
+            f"{num(value)}mm" for value in (top, right, bottom, left)
+        )
+
+    size = f"{num(width)}mm {num(height)}mm"
+    if not pagination.two_sided:
+        return [
+            "@page {\n"
+            f"  size: {size};\n  margin: {margin(inner, outer)};\n"
+            "}"
+        ]
+    return [
+        f"@page {{ size: {size}; }}",
+        f"@page :right {{ margin: {margin(inner, outer)}; }}",
+        f"@page :left {{ margin: {margin(outer, inner)}; }}",
+    ]
 
 
 def _break_rules(style: Mapping[str, Any]) -> list[str]:
@@ -179,3 +204,20 @@ def page_chrome_css(
         *_caption_rules(style, language),
     ]
     return "\n".join(blocks) + "\n"
+
+
+def page_sheet_mm(identity_id: str, format_id: str) -> tuple[float, float]:
+    """Return the sheet ``(width, height)`` in millimetres the owner declares.
+
+    Args:
+        identity_id: A layout id the owner publishes.
+        format_id: A document profile id the owner publishes.
+
+    Returns:
+        The page the printed document is laid out on, the one
+        :func:`page_chrome_css` writes as ``@page { size }``.
+    """
+    layout = _door.load_layout(identity_id)
+    style = _door.compose_style(layout, _door.load_document_profile(format_id))
+    width, height = _door.pagination_spec(style).sheet_mm
+    return (float(width), float(height))
