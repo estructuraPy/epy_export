@@ -1,6 +1,6 @@
 """Markdown to reveal.js slides and PowerPoint, in process.
 
-The slide writers live in ``_core/_mdslides`` and ``_core/_mdpptx`` and
+The slide writers live in ``_core/_slides`` and ``_core/_pptx`` and
 need the ``markdown`` extra, like the document writers in
 :mod:`._native_markdown`; a missing package is the same named
 :class:`MarkdownEngineError`.
@@ -52,8 +52,10 @@ def markdown_to_slides_html(
         CitationStyleError: ``csl`` names no style.
     """
     try:
-        from ..._core._mdhtml import citation_setup  # noqa: PLC0415
-        from ..._core._mdslides import (  # noqa: PLC0415
+        from ..._core._markdown._html_reader import (
+            citation_setup,  # noqa: PLC0415
+        )
+        from ..._core._markdown._slides import (  # noqa: PLC0415
             markdown_to_slides_html as render,
         )
     except ImportError as error:
@@ -103,8 +105,10 @@ def markdown_to_pptx(
             an image is in a format PowerPoint cannot embed.
     """
     try:
-        from ..._core._mdhtml import citation_setup  # noqa: PLC0415
-        from ..._core._mdpptx import (  # noqa: PLC0415
+        from ..._core._markdown._html_reader import (
+            citation_setup,  # noqa: PLC0415
+        )
+        from ..._core._markdown._pptx import (  # noqa: PLC0415
             markdown_to_pptx as write,
         )
     except ImportError as error:

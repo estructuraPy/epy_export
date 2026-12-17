@@ -1,7 +1,7 @@
 """Markdown to HTML and DOCX, in process, for the applications.
 
 This replaces the external Pandoc call the applications used to make.
-The engines live in ``_core/_mdhtml``, ``_core/_mddocx`` and
+The engines live in ``_core/_html_reader``, ``_core/_docx`` and
 ``_core/_mdcite``; they need the ``markdown`` extra (markdown-it-py,
 mdit-py-plugins, linkify-it-py, Pygments, python-docx). Each function
 here imports them on first use, so the door itself still loads with
@@ -14,8 +14,8 @@ from __future__ import annotations
 from collections.abc import Mapping
 from pathlib import Path
 
-from ..._core._mdcite._bibtex import BibtexError
-from ..._core._mdcite._style import StyleError as CitationStyleError
+from ..._core._markdown._cite_bibtex import BibtexError
+from ..._core._markdown._cite_style import StyleError as CitationStyleError
 
 __all__ = [
     "BibtexError",
@@ -42,7 +42,7 @@ def _missing(error: ImportError) -> MarkdownEngineError:
 
 def citation_style_names() -> tuple[str, ...]:
     """Return the ids of the citation styles the engine formats."""
-    from ..._core._mdcite._style import load_styles  # noqa: PLC0415
+    from ..._core._markdown._cite_style import load_styles  # noqa: PLC0415
 
     return load_styles().names
 
@@ -82,17 +82,19 @@ def markdown_to_html(
         CitationStyleError: ``csl`` names no style.
     """
     try:
-        from ..._core._mdhtml import (  # noqa: PLC0415
+        from ..._core._markdown._html_reader import (  # noqa: PLC0415
             citation_setup,
         )
-        from ..._core._mdhtml import (
+        from ..._core._markdown._html_reader import (
             markdown_to_html as render,
         )
     except ImportError as error:
         raise _missing(error) from error
     setup = citation_setup(bibliography, csl, lang)
     return render(
-        source, setup, section_divs=section_divs,
+        source,
+        setup,
+        section_divs=section_divs,
         number_sections=number_sections,
     )
 
@@ -131,8 +133,12 @@ def markdown_to_docx(
         ValueError: An image is in a format Word cannot embed.
     """
     try:
-        from ..._core._mddocx import markdown_to_docx as write  # noqa: PLC0415
-        from ..._core._mdhtml import citation_setup  # noqa: PLC0415
+        from ..._core._markdown._docx import (
+            markdown_to_docx as write,  # noqa: PLC0415
+        )
+        from ..._core._markdown._html_reader import (
+            citation_setup,  # noqa: PLC0415
+        )
     except ImportError as error:
         raise _missing(error) from error
     write(
@@ -157,7 +163,7 @@ def latex_support_preamble() -> str:
         MarkdownEngineError: The ``markdown`` extra is not installed.
     """
     try:
-        from ..._core._mdlatex import SUPPORT_PREAMBLE  # noqa: PLC0415
+        from ..._core._markdown._latex import SUPPORT_PREAMBLE  # noqa: PLC0415
     except ImportError as error:
         raise _missing(error) from error
     return SUPPORT_PREAMBLE
@@ -196,8 +202,10 @@ def markdown_to_latex(
         CitationStyleError: ``csl`` names no style.
     """
     try:
-        from ..._core._mdhtml import citation_setup  # noqa: PLC0415
-        from ..._core._mdlatex import (  # noqa: PLC0415
+        from ..._core._markdown._html_reader import (
+            citation_setup,  # noqa: PLC0415
+        )
+        from ..._core._markdown._latex import (  # noqa: PLC0415
             markdown_to_latex as write,
         )
     except ImportError as error:

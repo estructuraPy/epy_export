@@ -11,10 +11,7 @@ from epy_export._core._markdown._plotly import (
 )
 
 _SPEC = '{"data": [{"type": "bar", "y": [1, 2, 3]}], "layout": {}}'
-_FENCE = (
-    "```{.plotly fallback=figs/drift.png height=300px}\n"
-    f"{_SPEC}\n```\n"
-)
+_FENCE = f"```{{.plotly fallback=figs/drift.png height=300px}}\n{_SPEC}\n```\n"
 _FENCE_NO_FALLBACK = f"```plotly\n{_SPEC}\n```\n"
 
 
@@ -24,8 +21,7 @@ def test_expand_plotly_interactive_produces_div_and_script():
     assert '<div class="epy-plotly" id="epy-plotly-0"' in out
     assert 'style="height: 300px;"' in out
     assert (
-        '<script type="application/json" '
-        'data-plotly-for="epy-plotly-0">'
+        '<script type="application/json" data-plotly-for="epy-plotly-0">'
     ) in out
     assert '"type": "bar"' in out
 

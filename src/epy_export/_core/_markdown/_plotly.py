@@ -132,9 +132,10 @@ def uses_plotly(source: str) -> bool:
 def strip_plotly_for_export(source: str) -> str:
     """Replace every plotly fence with a DOCX/PPTX-friendly substitute.
 
-    Word and PowerPoint have no WebGL/Plotly renderer, so each fence becomes its declared
-    ``fallback=`` image, or -- when no fallback was given -- a short italic
-    note so the reader knows an interactive figure was omitted.
+    Word and PowerPoint have no WebGL/Plotly renderer, so each fence
+    becomes its declared ``fallback=`` image, or -- when no fallback was
+    given -- a short italic note so the reader knows an interactive
+    figure was omitted.
     """
 
     def repl(match: re.Match[str]) -> str:
