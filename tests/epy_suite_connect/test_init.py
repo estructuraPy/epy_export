@@ -235,3 +235,35 @@ def test_the_theme_application_and_release_names_are_public() -> None:
     assert door.theme_names is _theme.names
     assert door.open_releases is _updates.open_releases
     assert door.zepy is epy_export.zepy
+
+
+def test_the_document_component_helpers_are_public() -> None:
+    from epy_export import epy_suite_connect as door
+    from epy_export._core._files import _theme_files
+    from epy_export._core._markdown import _components, _html, _labels, _plotly
+    from epy_export.epy_suite_connect import MathRepair
+
+    assert door.base_href is _html.base_href
+    assert door.next_label_suffix is _labels.next_label_suffix
+    assert door.collect_fenced_div is _components.collect_fenced_div
+    assert (
+        door.simplify_components_for_export
+        is _components.simplify_components_for_export
+    )
+    assert door.expand_plotly is _plotly.expand_plotly
+    assert door.has_plotly is _plotly.has_plotly
+    assert door.uses_plotly is _plotly.uses_plotly
+    assert door.figure_to_markdown is _plotly.figure_to_markdown
+    assert door.strip_plotly_for_export is _plotly.strip_plotly_for_export
+    assert door.write_user_theme_json is _theme_files.write_user_theme_json
+    assert door.list_user_theme_files is _theme_files.list_user_theme_files
+    assert door.normalize_math("\\(x\\)").text == "$x$"
+    assert MathRepair(text="", math_delimiters=0).math_delimiters == 0
+    for name in (
+        "base_href", "collect_fenced_div", "expand_plotly", "has_plotly",
+        "figure_to_markdown", "list_user_theme_files", "MathRepair",
+        "next_label_suffix", "normalize_math", "uses_plotly",
+        "simplify_components_for_export", "strip_plotly_for_export",
+        "write_user_theme_json",
+    ):
+        assert name in door.__all__
