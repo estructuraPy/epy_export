@@ -13,11 +13,10 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+from .._backends import load_backend
 from .._files import write_text_atomic
 
 __all__ = [
-    "DEFAULT_MODEL",
-    "DEFAULT_PROVIDER",
     "ProviderPreference",
     "config_home",
     "ensure_default",
@@ -25,16 +24,16 @@ __all__ = [
     "save",
 ]
 
-DEFAULT_PROVIDER = "deepseek"
-DEFAULT_MODEL = "deepseek-v4-flash"
+AGENT_DOOR = "epy_agent.epy_suite_connect"
+"""The door that owns the default provider: local first, never hosted."""
 
 
 @dataclass(frozen=True)
 class ProviderPreference:
     """The provider and model every assistant should start with."""
 
-    provider: str = DEFAULT_PROVIDER
-    model: str = DEFAULT_MODEL
+    provider: str
+    model: str
 
 
 def config_home() -> Path:
@@ -57,28 +56,43 @@ def _path() -> Path:
     return config_home() / "provider.json"
 
 
+def _agent_default() -> ProviderPreference:
+    """Return the default the agent door declares (the local provider)."""
+    door = load_backend(AGENT_DOOR, why="read the default AI provider")
+    return ProviderPreference(
+        door.preferred_provider(), door.preferred_model()
+    )
+
+
 def load() -> ProviderPreference:
-    """Return the stored provider preference, or the DeepSeek default."""
+    """Return the stored choice, or the agent's default when none is stored.
+
+    Raises:
+        ValueError: The stored file is not a provider choice.
+    """
     path = _path()
     if not path.is_file():
-        return ProviderPreference()
+        return _agent_default()
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return ProviderPreference()
-    provider = str(data.get("provider") or DEFAULT_PROVIDER).strip()
-    model = str(data.get("model") or DEFAULT_MODEL).strip()
-    return ProviderPreference(
-        provider or DEFAULT_PROVIDER, model or DEFAULT_MODEL
-    )
+        provider = str(data["provider"]).strip()
+        model = str(data["model"]).strip()
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise ValueError(f"{path} is not a provider choice: {exc}") from exc
+    if not provider:
+        raise ValueError(f"{path} names no provider.")
+    return ProviderPreference(provider, model)
 
 
 def save(provider: str, model: str) -> ProviderPreference:
-    """Persist one provider/model choice for the whole suite."""
-    pref = ProviderPreference(
-        provider.strip() or DEFAULT_PROVIDER,
-        model.strip() or DEFAULT_MODEL,
-    )
+    """Persist one provider/model choice for the whole suite.
+
+    Raises:
+        ValueError: ``provider`` is empty; a choice names its provider.
+    """
+    if not provider.strip():
+        raise ValueError("A provider choice needs a provider.")
+    pref = ProviderPreference(provider.strip(), model.strip())
     path = _path()
     path.parent.mkdir(parents=True, exist_ok=True)
     write_text_atomic(
@@ -95,7 +109,9 @@ def save(provider: str, model: str) -> ProviderPreference:
 
 
 def ensure_default() -> ProviderPreference:
-    """Seed DeepSeek once, without overwriting a later choice."""
-    if not _path().is_file():
-        return save(DEFAULT_PROVIDER, DEFAULT_MODEL)
+    """Return the effective choice; a stored one is never overwritten.
+
+    Nothing is written when none is stored: the default belongs to the agent
+    door and is read each time, so it can never go stale in a seeded file.
+    """
     return load()
