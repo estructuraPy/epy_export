@@ -472,6 +472,7 @@ __all__ = [
     "strip_front_matter",
     "strip_plotly_for_export",
     "studio_launch_hint",
+    "studio_launcher",
     "theme_css",
     "theme_display_name",
     "theme_names",
