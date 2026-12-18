@@ -198,6 +198,11 @@ def caption_spec(style: Mapping[str, Any], kind: str, language: str) -> Any:
     return door().caption_spec(style, kind, language)
 
 
+def table_spec(style: Mapping[str, Any]) -> Any:
+    """Return the resolved table style of an identity."""
+    return door().table_spec(style)
+
+
 def header_footer_spec(style: Mapping[str, Any]) -> Any:
     """Return the running header and footer of a composed style."""
     return door().header_footer_spec(style)

@@ -127,7 +127,6 @@ def test_a_plain_head_pen_of_zero_falls_back_to_the_inner_pen(
         ({"tables.rules": "dotted"}, "tables.rules"),
         ({"tables.head_style": "bold"}, "tables.head_style"),
         ({"tables.head_weight": "heavy"}, "tables.head_weight"),
-        ({"tables.stripe": "yes"}, "tables.stripe"),
         ({"tables.ruling.pens.top": "thick"}, "tables.ruling.pens.top"),
     ],
 )

@@ -96,3 +96,24 @@ def test_boolean_accepts_booleans_and_names_anything_else() -> None:
 def test_a_style_without_an_id_is_refused(style: dict) -> None:
     with pytest.raises(door().LayoutError, match="layout_id: required"):
         StyleReader(style)
+
+
+def test_the_recording_view_counts_only_consumed_leaves() -> None:
+    layout = door().load_layout("classic")
+    reader = StyleReader(layout)
+    view = reader.recorded()
+
+    tables = view["tables"]
+    assert "stripe" in tables and "nope" not in tables
+    assert set(iter(tables)) == set(layout["tables"])
+    assert len(tables) == len(layout["tables"])
+    tables["stripe"]  # consumed by the stylesheet
+    tables["units"]  # read, but left to a later stage by the registry
+    assert reader.paths == {"tables.stripe"}
+
+
+def test_the_recording_view_refuses_a_missing_key_by_its_path() -> None:
+    reader = StyleReader(STYLE)
+
+    with pytest.raises(door().LayoutError, match="a.b.zzz"):
+        reader.recorded()["a"]["b"]["zzz"]
