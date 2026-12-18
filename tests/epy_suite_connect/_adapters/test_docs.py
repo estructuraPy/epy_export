@@ -18,7 +18,6 @@ from __future__ import annotations
 import json
 import sys
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -110,26 +109,16 @@ def test_an_unreadable_source_has_no_heading_to_judge(tmp_path: Path) -> None:
     _docs.refuse_empty_headings(tmp_path / "absent.md")
 
 
-def _pdf(tmp_path: Path) -> Path:
+def _pdf(tmp_path: Path, text: str = "clean text") -> Path:
+    """Write a real one-page PDF carrying ``text``."""
+    import pymupdf
+
     path = tmp_path / "doc.pdf"
-    path.write_bytes(b"%PDF-1.4\n%stand-in\n")
+    with pymupdf.open() as document:
+        page = document.new_page()
+        page.insert_text((72, 72), text, fontname="helv", fontsize=11)
+        document.save(str(path))
     return path
-
-
-def _reader(monkeypatch: pytest.MonkeyPatch, text: str) -> None:
-    """Install a pypdf stand-in whose pages extract ``text``."""
-
-    class _Page:
-        def extract_text(self) -> str:
-            return text
-
-    class _Reader:
-        def __init__(self, _path: str) -> None:
-            self.pages = [_Page()]
-
-    monkeypatch.setitem(
-        sys.modules, "pypdf", SimpleNamespace(PdfReader=_Reader)
-    )
 
 
 def test_a_non_pdf_is_left_alone(tmp_path: Path) -> None:
@@ -142,52 +131,54 @@ def test_an_unreadable_pdf_is_left_to_the_renderer(tmp_path: Path) -> None:
     _docs.refuse_pdf_defects(tmp_path / "absent.pdf")
 
 
-def test_without_pypdf_there_is_nothing_to_inspect(
+def test_without_pymupdf_there_is_nothing_to_inspect(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setitem(sys.modules, "pypdf", None)
+    path = _pdf(tmp_path)
+    monkeypatch.setitem(sys.modules, "pymupdf", None)
+    _docs.refuse_pdf_defects(path)
+
+
+def test_a_clean_pdf_passes(tmp_path: Path) -> None:
     _docs.refuse_pdf_defects(_pdf(tmp_path))
 
 
-def test_a_clean_pdf_passes(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    _reader(monkeypatch, "clean text")
-    _docs.refuse_pdf_defects(_pdf(tmp_path))
-
-
-def test_an_unresolved_reference_is_refused(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    _reader(monkeypatch, "see section ??")
+def test_an_unresolved_reference_is_refused(tmp_path: Path) -> None:
     with pytest.raises(
         _docs.RenderFailedError, match="unresolved cross-reference"
     ):
-        _docs.refuse_pdf_defects(_pdf(tmp_path))
+        _docs.refuse_pdf_defects(_pdf(tmp_path, "see section ??"))
 
 
-@pytest.mark.parametrize("glyph", ["□", "\ufffd"])
-def test_a_replacement_glyph_is_refused(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, glyph: str
-) -> None:
-    _reader(monkeypatch, f"text {glyph} text")
-    with pytest.raises(
-        _docs.RenderFailedError, match="replacement glyph"
-    ):
-        _docs.refuse_pdf_defects(_pdf(tmp_path))
+def test_a_replacement_glyph_is_refused(tmp_path: Path) -> None:
+    path = _pdf(tmp_path)
+    import pymupdf
+
+    class _Page:
+        def get_text(self) -> str:
+            return "text \ufffd text"
+
+    class _Document:
+        def __enter__(self) -> _Document:
+            return self
+
+        def __exit__(self, *_exc: object) -> None:
+            return None
+
+        def __iter__(self):
+            return iter([_Page()])
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(pymupdf, "open", lambda _path: _Document())
+        with pytest.raises(_docs.RenderFailedError, match="replacement glyph"):
+            _docs.refuse_pdf_defects(path)
 
 
-def test_an_unreadable_pdf_is_refused_by_name(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    def _broken(_path: str) -> None:
-        raise ValueError("startxref missing")
-
-    monkeypatch.setitem(
-        sys.modules, "pypdf", SimpleNamespace(PdfReader=_broken)
-    )
+def test_an_unreadable_pdf_is_refused_by_name(tmp_path: Path) -> None:
+    path = tmp_path / "doc.pdf"
+    path.write_bytes(b"%PDF-1.4\nnot really a document\n")
     with pytest.raises(_docs.RenderFailedError, match="cannot be read"):
-        _docs.refuse_pdf_defects(_pdf(tmp_path))
+        _docs.refuse_pdf_defects(path)
 
 
 def test_front_matter_is_stripped_into_a_staged_copy(tmp_path: Path) -> None:

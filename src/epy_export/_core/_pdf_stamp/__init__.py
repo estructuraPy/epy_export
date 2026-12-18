@@ -9,45 +9,41 @@ other, which is the whole reason this module exists here instead.
 Named ``_pdf_stamp`` and not ``_pdf_footer``: it stamps five things and
 the footer is one of them. The name was misleading in both copies.
 
-The PDF is rewritten in place: every page gets an overlay canvas (drawn
-with :mod:`reportlab`) merged on top of it (via :mod:`pypdf`). Both are
-BSD-licensed and so compatible with this suite's MIT license.
-PyMuPDF/fitz is deliberately avoided because of its AGPL licensing.
-
-**Every stamper clones the source document** (``PdfWriter(clone_from=)``)
-and merges its overlay onto the cloned pages. A fresh ``PdfWriter()`` fed
-page-by-page would drop the document catalog -- including the named
-destinations Chromium emits for every anchored heading, figure and table
--- leaving the TOC, index and cross-reference link annotations pointing
-at destinations that no longer exist. The links stay visible and stop
-working, which is why a test asserts the destinations survive rather
-than asserting the file opens.
+The PDF is rewritten in place with PyMuPDF: every stamper draws straight
+onto the pages of the opened document (under the page content for the
+background, over it for everything else). Nothing is cloned or rebuilt,
+so the document catalog -- the named destinations Chromium emits for
+every anchored heading, figure and table, and the outline -- is never
+touched, and the links that resolve through it keep working. A test
+asserts the destinations and the outline survive each stamper.
 
 **Order is not commutative and is the caller's to choose.**
-:func:`add_page_background` merges UNDER the page; :func:`add_watermark`
-merges over it. A watermark stamped before a background disappears
+:func:`add_page_background` draws UNDER the page; :func:`add_watermark`
+draws over it. A watermark stamped before a background disappears
 behind it, and the PDF still opens with the right page count. The two
 apps genuinely differ here -- reports stamps background, watermark,
 header, footer, metadata; slides stamps watermark and metadata only --
 so this module does not impose an order. It only refuses to hide that
 one exists.
 
-The heavy dependencies are imported lazily inside each function, so this
-module imports cleanly without them; a named :class:`RuntimeError` is
-raised only when a function that needs them is actually called.
+PyMuPDF (and Pillow for the watermark) are imported lazily inside each
+function, so this module imports cleanly without them; a named
+:class:`RuntimeError` is raised only when a function that needs them is
+actually called.
 """
 
 from __future__ import annotations
 
-import contextlib
 import io
+import os
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 
 # Footer geometry / styling.
 _MARGIN_MM = 15.0
 _MM_TO_PT = 72.0 / 25.4
-_FONT_NAME = "Helvetica"
+_FONT_NAME = "helv"  # PyMuPDF base-14 Helvetica
 _FONT_SIZE = 8.0
 _GRAY = 0.45  # muted gray (0 = black, 1 = white)
 
@@ -56,6 +52,33 @@ _PAGE_LABELS: dict[str, str] = {
     "en": "Page {current} of {total}",
     "es": "Pág. {current} de {total}",
 }
+
+
+def _pymupdf() -> Any:
+    """Return the PyMuPDF module, or refuse naming what is missing."""
+    try:
+        import pymupdf  # noqa: PLC0415
+    except ImportError as exc:  # pragma: no cover - env guard
+        raise RuntimeError(
+            "PDF stamping requires the 'PyMuPDF' package. "
+            "Install it with: pip install PyMuPDF"
+        ) from exc
+    return pymupdf
+
+
+def _save(document: Any, pdf_path: Path) -> None:
+    """Write ``document`` over ``pdf_path`` and close it.
+
+    The file is written beside the original and swapped in, so a failed
+    write leaves the original intact.
+    """
+    scratch = pdf_path.with_name(pdf_path.name + ".stamp")
+    try:
+        document.save(str(scratch), deflate=True)
+        document.close()
+        os.replace(scratch, pdf_path)
+    finally:
+        scratch.unlink(missing_ok=True)
 
 
 def _page_label(lang: str, current: int, total: int) -> str:
@@ -93,35 +116,25 @@ def extract_anchor_pages(pdf_path: Path) -> dict[str, int]:
     destinations), so every entry here points into the document body —
     ``min(result.values())`` is therefore the first content page.
 
-    Returns an empty dict when :mod:`pypdf` is missing or the PDF has no
-    named destinations (older Qt), so the caller can skip the second pass
+    Returns an empty dict when the PDF has no named destinations (older
+    Qt) or cannot be read, so the caller can skip the second pass
     gracefully.
     """
+    pymupdf = _pymupdf()
     try:
-        from pypdf import PdfReader  # noqa: PLC0415
-    except ImportError:  # pragma: no cover - env guard
-        return {}
-    try:
-        reader = PdfReader(str(pdf_path))
-        result: dict[str, int] = {}
-        for name, dest in reader.named_destinations.items():
-            # Individual destinations may reference a missing page —
-            # suppress only the specific lookup errors pypdf raises.
-            with contextlib.suppress(KeyError, IndexError, TypeError):
-                # pypdf answers None for a destination it cannot place;
-                # the anchor is simply unusable, and the caller's second
-                # pass is built to work from whatever survives here.
-                page = reader.get_destination_page_number(dest)
-                if page is None:
-                    continue
-                result[name.lstrip("/")] = page + 1
-        return result
+        with pymupdf.open(str(pdf_path)) as document:
+            names = document.resolve_names()
     except Exception:  # noqa: BLE001
-        # pypdf.PdfReadError (and other internal parse exceptions) are
-        # raised for structurally corrupt or truncated PDFs. We cannot
-        # enumerate all pypdf-internal exception subclasses here, so
-        # Exception is intentional: a bad PDF must not crash the export.
+        # PyMuPDF raises its own error classes for structurally corrupt or
+        # truncated PDFs; a bad PDF must not crash the export.
         return {}
+    # A destination the document cannot place (page -1) is unusable; the
+    # caller's second pass is built to work from whatever survives here.
+    return {
+        name.lstrip("/"): int(dest["page"]) + 1
+        for name, dest in names.items()
+        if int(dest["page"]) >= 0
+    }
 
 
 def add_page_background(
@@ -138,7 +151,7 @@ def add_page_background(
     rectangle covering the whole media box *below* the existing page
     content, so the theme background reaches the paper edges without
     touching the already-laid-out body, footnotes or overlays. The page
-    keeps its links because the backdrop is merged under it (``over=False``).
+    keeps its links because the backdrop is drawn under it.
 
     Args:
         pdf_path: Path to an existing PDF; overwritten with the result.
@@ -148,44 +161,36 @@ def add_page_background(
             cover and index pages included).
 
     Raises:
-        RuntimeError: When :mod:`pypdf` or :mod:`reportlab` is not installed.
+        RuntimeError: When PyMuPDF is not installed.
     """
     if not color:
         return
-    try:
-        from pypdf import PdfReader, PdfWriter  # noqa: PLC0415
-        from reportlab.lib.colors import HexColor  # noqa: PLC0415
-        from reportlab.pdfgen import canvas  # noqa: PLC0415
-    except ImportError as exc:  # pragma: no cover - env guard
-        raise RuntimeError(
-            "PDF backgrounds require the 'pypdf' and 'reportlab' packages. "
-            "Install them with: pip install pypdf reportlab"
-        ) from exc
-
-    try:
-        fill = HexColor(color)
-    except (ValueError, TypeError):
+    pymupdf = _pymupdf()
+    fill = _hex_rgb(color)
+    if fill is None:
         return  # unparseable color → leave the PDF as-is
-
-    writer = PdfWriter(clone_from=str(pdf_path))
-    for index, page in enumerate(writer.pages, start=1):
+    document = pymupdf.open(str(pdf_path))
+    for index, page in enumerate(document, start=1):
         if index >= start_page:
-            width = float(page.mediabox.width)
-            height = float(page.mediabox.height)
-            buffer = io.BytesIO()
-            backdrop_canvas = canvas.Canvas(buffer, pagesize=(width, height))
-            backdrop_canvas.setFillColor(fill)
-            backdrop_canvas.rect(0, 0, width, height, fill=1, stroke=0)
-            backdrop_canvas.showPage()
-            backdrop_canvas.save()
-            buffer.seek(0)
-            backdrop = PdfReader(buffer).pages[0]
-            # over=False → backdrop goes underneath, page content (and its
-            # link annotations) stay on top.
-            page.merge_page(backdrop, over=False)
+            page.draw_rect(
+                page.mediabox, color=None, fill=fill, overlay=False
+            )
+    _save(document, pdf_path)
 
-    with pdf_path.open("wb") as handle:
-        writer.write(handle)
+
+def _hex_rgb(color: str) -> tuple[float, float, float] | None:
+    """Return ``#RRGGBB`` as unit-range RGB, or ``None`` when it is not one."""
+    text = color.strip().lstrip("#")
+    if len(text) != 6:
+        return None
+    try:
+        return (
+            int(text[0:2], 16) / 255.0,
+            int(text[2:4], 16) / 255.0,
+            int(text[4:6], 16) / 255.0,
+        )
+    except ValueError:
+        return None
 
 
 def add_watermark(
@@ -209,7 +214,7 @@ def add_watermark(
         width_ratio: Watermark width as a fraction of the page width.
 
     Raises:
-        RuntimeError: When Pillow, pypdf or reportlab is not installed.
+        RuntimeError: When Pillow or PyMuPDF is not installed.
     """
     try:
         from PIL import Image  # noqa: PLC0415
@@ -218,15 +223,7 @@ def add_watermark(
             "Watermarks require the 'Pillow' package. "
             "Install it with: pip install Pillow"
         ) from exc
-    try:
-        from pypdf import PdfReader, PdfWriter  # noqa: PLC0415
-        from reportlab.lib.utils import ImageReader  # noqa: PLC0415
-        from reportlab.pdfgen import canvas  # noqa: PLC0415
-    except ImportError as exc:  # pragma: no cover - env guard
-        raise RuntimeError(
-            "Watermarks require the 'pypdf' and 'reportlab' packages. "
-            "Install them with: pip install pypdf reportlab"
-        ) from exc
+    pymupdf = _pymupdf()
 
     if not Path(image_path).is_file():
         return  # nothing to stamp
@@ -241,27 +238,23 @@ def add_watermark(
     )
     faint.putalpha(alpha.point(lambda v: int(v * opacity)))
     img_w, img_h = faint.size
-    writer = PdfWriter(clone_from=str(pdf_path))
-    for page in writer.pages:
-        page_w = float(page.mediabox.width)
-        page_h = float(page.mediabox.height)
-        draw_w = page_w * width_ratio
-        draw_h = draw_w * img_h / img_w
-        x = (page_w - draw_w) / 2.0
-        y = (page_h - draw_h) / 2.0
-        buffer = io.BytesIO()
-        wm_canvas = canvas.Canvas(buffer, pagesize=(page_w, page_h))
-        wm_canvas.drawImage(
-            ImageReader(faint), x, y, draw_w, draw_h, mask="auto"
-        )
-        wm_canvas.showPage()
-        wm_canvas.save()
-        buffer.seek(0)
-        overlay = PdfReader(buffer).pages[0]
-        page.merge_page(overlay)
+    encoded = io.BytesIO()
+    faint.save(encoded, format="PNG")
+    png = encoded.getvalue()
 
-    with pdf_path.open("wb") as handle:
-        writer.write(handle)
+    document = pymupdf.open(str(pdf_path))
+    for page in document:
+        box = page.mediabox
+        draw_w = box.width * width_ratio
+        draw_h = draw_w * img_h / img_w
+        left = box.x0 + (box.width - draw_w) / 2.0
+        top = box.y0 + (box.height - draw_h) / 2.0
+        page.insert_image(
+            pymupdf.Rect(left, top, left + draw_w, top + draw_h),
+            stream=png,
+            overlay=True,
+        )
+    _save(document, pdf_path)
 
 
 def _page_stamp(
@@ -339,54 +332,52 @@ def add_footer(
             (``i``/``1``) is drawn instead of "Page X of Y".
 
     Raises:
-        RuntimeError: When :mod:`pypdf` or :mod:`reportlab` is not installed.
+        RuntimeError: When PyMuPDF is not installed.
     """
-    try:
-        from pypdf import PdfReader, PdfWriter  # noqa: PLC0415
-        from reportlab.pdfgen import canvas  # noqa: PLC0415
-    except ImportError as exc:  # pragma: no cover - env guard
-        raise RuntimeError(
-            "PDF footers require the 'pypdf' and 'reportlab' packages. "
-            "Install them with: pip install pypdf reportlab"
-        ) from exc
+    pymupdf = _pymupdf()
 
     if not footer_text and not page_numbers:
         return  # nothing to stamp
 
     sorted_segments = sorted(segments) if segments else None
 
-    writer = PdfWriter(clone_from=str(pdf_path))
-    total = len(writer.pages)
+    document = pymupdf.open(str(pdf_path))
+    total = len(document)
     # Page numbers restart at 1 on the first stamped (content) page and the
     # "of Y" total counts only those pages, so cover + index front matter
     # stays unnumbered instead of forcing the body to start at "Page N".
     content_total = max(total - start_page + 1, 0)
     margin = _MARGIN_MM * _MM_TO_PT
+    gray = (_GRAY, _GRAY, _GRAY)
 
-    for index, page in enumerate(writer.pages, start=1):
+    for index, page in enumerate(document, start=1):
         stamp, label = _page_stamp(
             index, start_page, content_total, lang,
             sorted_segments, page_numbers,
         )
         if stamp and (footer_text or label):
-            width = float(page.mediabox.width)
-            height = float(page.mediabox.height)
-            buffer = io.BytesIO()
-            pdf = canvas.Canvas(buffer, pagesize=(width, height))
-            pdf.setFont(_FONT_NAME, _FONT_SIZE)
-            pdf.setFillGray(_GRAY)
+            box = page.mediabox
+            baseline = box.y1 - margin
             if footer_text:
-                pdf.drawString(margin, margin, footer_text)
+                page.insert_text(
+                    (box.x0 + margin, baseline),
+                    footer_text,
+                    fontname=_FONT_NAME,
+                    fontsize=_FONT_SIZE,
+                    color=gray,
+                )
             if label:
-                pdf.drawRightString(width - margin, margin, label)
-            pdf.showPage()
-            pdf.save()
-            buffer.seek(0)
-            overlay = PdfReader(buffer).pages[0]
-            page.merge_page(overlay)
-
-    with pdf_path.open("wb") as handle:
-        writer.write(handle)
+                label_w = pymupdf.get_text_length(
+                    label, fontname=_FONT_NAME, fontsize=_FONT_SIZE
+                )
+                page.insert_text(
+                    (box.x1 - margin - label_w, baseline),
+                    label,
+                    fontname=_FONT_NAME,
+                    fontsize=_FONT_SIZE,
+                    color=gray,
+                )
+    _save(document, pdf_path)
 
 
 # Header geometry
@@ -424,87 +415,75 @@ def add_header(
             (e.g. a cover page) are passed through unchanged.
 
     Raises:
-        RuntimeError: When :mod:`pypdf` or :mod:`reportlab` is not installed.
+        RuntimeError: When PyMuPDF is not installed.
     """
     cells = list(cells or [])
     if not any(cells):
         return
 
-    try:
-        from pypdf import PdfReader, PdfWriter  # noqa: PLC0415
-        from reportlab.pdfgen import canvas as rl_canvas  # noqa: PLC0415
-    except ImportError as exc:  # pragma: no cover
-        raise RuntimeError(
-            "PDF headers require the 'pypdf' and 'reportlab' packages. "
-            "Install them with: pip install pypdf reportlab"
-        ) from exc
+    pymupdf = _pymupdf()
 
     # Pad / truncate to exactly 6 cells
     cells = (cells + [""] * 6)[:6]
     has_row2 = any(cells[3:])
     n_rows = 2 if has_row2 else 1
 
-    writer = PdfWriter(clone_from=str(pdf_path))
+    document = pymupdf.open(str(pdf_path))
     margin = _MARGIN_MM * _MM_TO_PT
     row_h = _HEADER_ROW_H_PT
+    stroke = (_STROKE_GRAY, _STROKE_GRAY, _STROKE_GRAY)
+    ink = (_GRAY, _GRAY, _GRAY)
+    pad = 3  # inner horizontal padding in points
 
-    for page_index, page in enumerate(writer.pages, start=1):
+    for page_index, page in enumerate(document, start=1):
         if page_index < start_page:
             continue
-        width = float(page.mediabox.width)
-        height = float(page.mediabox.height)
-        buffer = io.BytesIO()
-        c = rl_canvas.Canvas(buffer, pagesize=(width, height))
-        c.setFont(_FONT_NAME, _FONT_SIZE)
-
-        grid_x = margin
-        grid_w = width - 2 * margin
+        box = page.mediabox
+        grid_x = box.x0 + margin
+        grid_w = box.width - 2 * margin
         col_w = grid_w / _HEADER_COLS
-        grid_top = height - margin          # top edge of grid (near paper top)
+        grid_top = box.y0 + margin  # top edge of the grid (page y grows down)
         grid_h = n_rows * row_h
-        grid_bot = grid_top - grid_h
+        grid_bot = grid_top + grid_h
 
-        # Border
-        c.setStrokeGray(_STROKE_GRAY)
-        c.setLineWidth(0.5)
-        c.rect(grid_x, grid_bot, grid_w, grid_h, fill=0, stroke=1)
-
-        # Column dividers
+        shape = page.new_shape()
+        shape.draw_rect(
+            pymupdf.Rect(grid_x, grid_top, grid_x + grid_w, grid_bot)
+        )
         for col in range(1, _HEADER_COLS):
             x = grid_x + col * col_w
-            c.line(x, grid_bot, x, grid_top)
-
-        # Row divider (only when 2 rows)
+            shape.draw_line((x, grid_top), (x, grid_bot))
         if n_rows == 2:
-            mid_y = grid_bot + row_h
-            c.line(grid_x, mid_y, grid_x + grid_w, mid_y)
+            shape.draw_line(
+                (grid_x, grid_top + row_h), (grid_x + grid_w, grid_top + row_h)
+            )
+        shape.finish(color=stroke, fill=None, width=0.5)
+        shape.commit()
 
-        # Cell text
-        c.setFillGray(_GRAY)
         for i, text in enumerate(cells[: n_rows * _HEADER_COLS]):
             if not text:
                 continue
             row = i // _HEADER_COLS
             col = i % _HEADER_COLS
-            y_top = grid_top - row * row_h
-            y_base = y_top - row_h / 2 - _FONT_SIZE / 4
+            y_base = grid_top + row * row_h + row_h / 2 + _FONT_SIZE / 4
             x_left = grid_x + col * col_w
-            pad = 3  # inner horizontal padding in points
+            text_w = pymupdf.get_text_length(
+                text, fontname=_FONT_NAME, fontsize=_FONT_SIZE
+            )
             if col == 0:
-                c.drawString(x_left + pad, y_base, text)
+                x = x_left + pad
             elif col == 1:
-                c.drawCentredString(x_left + col_w / 2, y_base, text)
+                x = x_left + col_w / 2 - text_w / 2
             else:
-                c.drawRightString(x_left + col_w - pad, y_base, text)
-
-        c.showPage()
-        c.save()
-        buffer.seek(0)
-        overlay = PdfReader(buffer).pages[0]
-        page.merge_page(overlay)
-
-    with pdf_path.open("wb") as handle:
-        writer.write(handle)
+                x = x_left + col_w - pad - text_w
+            page.insert_text(
+                (x, y_base),
+                text,
+                fontname=_FONT_NAME,
+                fontsize=_FONT_SIZE,
+                color=ink,
+            )
+    _save(document, pdf_path)
 
 
 def add_metadata(
@@ -527,8 +506,8 @@ def add_metadata(
     travels with the file. Empty values are skipped; ``creator`` and
     ``producer`` are always set.
 
-    The document is cloned (pages, links, named destinations and outline are
-    preserved) and only its metadata dictionary is updated.
+    Only the metadata dictionary is updated (pages, links, named
+    destinations and outline are untouched).
 
     Args:
         pdf_path: Path to an existing PDF; overwritten with the result.
@@ -546,32 +525,57 @@ def add_metadata(
             for the same reason.
 
     Raises:
-        RuntimeError: When :mod:`pypdf` is not installed.
+        RuntimeError: When PyMuPDF is not installed.
     """
-    try:
-        from pypdf import PdfWriter  # noqa: PLC0415
-    except ImportError as exc:  # pragma: no cover - env guard
-        raise RuntimeError(
-            "PDF metadata requires the 'pypdf' package. "
-            "Install it with: pip install pypdf"
-        ) from exc
+    pymupdf = _pymupdf()
 
-    info: dict[str, str] = {"/Creator": creator, "/Producer": producer}
-    if title:
-        info["/Title"] = title
-    if author:
-        info["/Author"] = author
-    if subject:
-        info["/Subject"] = subject
-    if keywords:
-        info["/Keywords"] = keywords
+    given = {
+        "title": title,
+        "author": author,
+        "subject": subject,
+        "keywords": keywords,
+        "creator": creator,
+        "producer": producer,
+    }
+    document = pymupdf.open(str(pdf_path))
+    info = {
+        key: value
+        for key, value in document.metadata.items()
+        if key in given or key in ("creationDate", "modDate", "trapped")
+    }
+    info.update({key: value for key, value in given.items() if value})
+    document.set_metadata(info)
     if rights:
-        info["/Copyright"] = rights
+        info_xref = int(document.xref_get_key(-1, "Info")[1].split()[0])
+        document.xref_set_key(
+            info_xref, "Copyright", pymupdf.get_pdf_str(rights)
+        )
+    _save(document, pdf_path)
 
-    writer = PdfWriter(clone_from=str(pdf_path))
-    writer.add_metadata(info)
-    with pdf_path.open("wb") as handle:
-        writer.write(handle)
+
+def _scale_page(page: Any, factor: float) -> None:
+    """Scale one page's drawing, its sheet and its links by ``factor``."""
+    pymupdf = _pymupdf()
+    document = page.parent
+    links = page.get_links()
+    page.clean_contents()
+    xref = page.get_contents()[0]
+    content = document.xref_stream(xref)
+    wrapped = (
+        f"q {factor:.6f} 0 0 {factor:.6f} 0 0 cm\n".encode("ascii")
+        + content
+        + b"\nQ"
+    )
+    document.update_stream(xref, wrapped)
+    box = page.mediabox
+    page.set_mediabox(
+        pymupdf.Rect(
+            box.x0 * factor, box.y0 * factor, box.x1 * factor, box.y1 * factor
+        )
+    )
+    for link in links:
+        link["from"] = pymupdf.Rect(link["from"]) * factor
+        page.update_link(link)
 
 
 def scale_pages_to_width(
@@ -584,59 +588,63 @@ def scale_pages_to_width(
     percent from the requested page layout. Scaling the finished *vector* PDF
     to the target width (computed per page from its real media box, so the
     drift is absorbed) keeps the text crisp and gives the deck the larger
-    widescreen sheet. The aspect ratio is preserved (one uniform scale).
+    widescreen sheet. The aspect ratio is preserved (one uniform scale), and
+    the links are scaled with the page.
     """
-    from pypdf import PdfWriter  # noqa: PLC0415
-
+    pymupdf = _pymupdf()
     target_pt = target_width_in * 72.0
-    # Clone (not reader -> fresh writer): a fresh PdfWriter drops the
-    # document catalog, killing link annotations' named destinations.
-    writer = PdfWriter(clone_from=str(pdf_path))
-    for page in writer.pages:
-        width_pt = float(page.mediabox.width)
-        if width_pt > 0:
-            page.scale_by(target_pt / width_pt)
-    with pdf_path.open("wb") as handle:
-        writer.write(handle)
+    document = pymupdf.open(str(pdf_path))
+    for page in document:
+        _scale_page(page, target_pt / float(page.mediabox.width))
+    _save(document, pdf_path)
 
 
-def _fit_to(pages: list[object], width_pt: float, height_pt: float) -> None:
-    """Scale pages that do not match the document's sheet.
+def _fit_to(
+    source: Any, width_pt: float, height_pt: float
+) -> Any:
+    """Return ``source`` with the pages that do not match the sheet scaled.
 
     A cover drawn on A4 dropped into a Letter document is visibly the
     wrong size, and a reader who supplied a template did not ask for
     one page of their report to be a different shape from the rest.
     The scale is uniform, so nothing is stretched; a page already the
-    right size is left untouched rather than resampled.
+    right size is copied untouched rather than resampled.
 
     Args:
-        pages: The pages to fit, modified in place.
+        source: The opened PDF whose pages are to be fitted.
         width_pt: The document's page width, in points.
         height_pt: The document's page height, in points.
+
+    Returns:
+        A new document with one page per page of ``source``.
     """
-    for page in pages:
-        own_width = float(page.mediabox.width)  # type: ignore[attr-defined]
-        own_height = float(page.mediabox.height)  # type: ignore[attr-defined]
-        if own_width <= 0 or own_height <= 0:
-            continue
+    pymupdf = _pymupdf()
+    fitted = pymupdf.open()
+    for number, page in enumerate(source):
+        own_width = float(page.mediabox.width)
+        own_height = float(page.mediabox.height)
         if (
             abs(own_width - width_pt) < 1.0
             and abs(own_height - height_pt) < 1.0
         ):
+            fitted.insert_pdf(source, from_page=number, to_page=number)
             continue
         # The smaller of the two ratios: the page must FIT the sheet,
         # and scaling to the wider one would crop the other edge.
-        page.scale_by(  # type: ignore[attr-defined]
-            min(width_pt / own_width, height_pt / own_height)
+        factor = min(width_pt / own_width, height_pt / own_height)
+        sheet = fitted.new_page(
+            width=own_width * factor, height=own_height * factor
         )
+        sheet.show_pdf_page(sheet.rect, source, number)
+    return fitted
 
 
 def _sheet(pdf_path: Path) -> tuple[float, float]:
     """Return the first page's size in points, as (width, height)."""
-    from pypdf import PdfReader  # noqa: PLC0415
-
-    first = PdfReader(str(pdf_path)).pages[0]
-    return float(first.mediabox.width), float(first.mediabox.height)
+    pymupdf = _pymupdf()
+    with pymupdf.open(str(pdf_path)) as document:
+        first = document[0].mediabox
+        return float(first.width), float(first.height)
 
 
 def require_pdfs(items: Sequence[Path]) -> None:
@@ -676,25 +684,21 @@ def _joined(pdf_path: Path, others: Sequence[Path], *, before: bool) -> None:
     Raises:
         FileNotFoundError: Naming every file that is not there.
     """
-    from pypdf import PdfWriter  # noqa: PLC0415
-
+    pymupdf = _pymupdf()
     require_pdfs(others)
     width_pt, height_pt = _sheet(pdf_path)
-    # Clone rather than a fresh writer: a fresh one drops the document
-    # catalog, and with it the named destinations the index links to.
-    writer = PdfWriter(clone_from=str(pdf_path))
+    # The document is opened and extended, never rebuilt: its catalog, and
+    # with it the named destinations the index links to, stays as it is.
+    document = pymupdf.open(str(pdf_path))
     at = 0
     for item in others:
-        joined = PdfWriter(clone_from=str(item))
-        _fit_to(list(joined.pages), width_pt, height_pt)
-        for page in joined.pages:
-            if before:
-                writer.insert_page(page, at)
-                at += 1
-            else:
-                writer.add_page(page)
-    with pdf_path.open("wb") as handle:
-        writer.write(handle)
+        with pymupdf.open(str(item)) as joined:
+            fitted = _fit_to(joined, width_pt, height_pt)
+        position = at if before else len(document)
+        document.insert_pdf(fitted, start_at=position)
+        at += len(fitted)
+        fitted.close()
+    _save(document, pdf_path)
 
 
 def prepend_pdf(pdf_path: Path, cover: Path | Sequence[Path]) -> None:

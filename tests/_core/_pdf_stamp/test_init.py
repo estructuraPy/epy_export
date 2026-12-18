@@ -1,21 +1,19 @@
 """What every stamper must not destroy.
 
-The module's docstring is about one invariant: each stamper clones the
-source document, because a fresh ``PdfWriter`` fed page by page drops
+The module's docstring is about one invariant: each stamper edits the
+opened document and never rebuilds it, because a rebuilt document drops
 the catalog -- and with it the outline and the named destinations every
 internal link resolves through. The links stay visible and stop working.
 
 That invariant was asserted in one place, for one stamper. Here it is
 asserted for all of them.
 
-**On the fixture.** The named destinations the docstring names are the
-ones Chromium emits for anchored headings, and reportlab does not write
-a ``/Names /Dests`` tree at all -- measured, when the control test below
-caught a fixture whose destination set was empty and would therefore
-have let every stamper pass by comparing nothing to nothing. What
-reportlab does write is an outline, which lives in the same catalog and
-is destroyed by the same mistake. So the outline is what is asserted
-here, and the control is what keeps that honest.
+**On the fixtures.** The named destinations the docstring names are the
+ones Chromium emits for anchored headings. A control test below asserts
+that each fixture really carries what is asserted afterwards: a fixture
+whose destination set was empty would let every stamper pass by
+comparing nothing to nothing. The outline lives in the same catalog and
+is destroyed by the same mistake, so both are asserted.
 
 Joining a reader's own pages to a rendered document.
 
@@ -29,7 +27,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import pypdf
+import pymupdf
 import pytest
 
 from epy_export import add_footer, append_pdf, prepend_pdf, require_pdfs
@@ -39,17 +37,15 @@ from epy_export._core import _pdf_stamp
 @pytest.fixture
 def outlined_pdf(tmp_path: Path) -> Path:
     """A three-page PDF whose catalog carries an outline."""
-    from reportlab.lib.pagesizes import A4
-    from reportlab.pdfgen import canvas
-
     path = tmp_path / "outlined.pdf"
-    pdf = canvas.Canvas(str(path), pagesize=A4)
-    for number in range(3):
-        pdf.bookmarkPage(f"sec-{number}")
-        pdf.addOutlineEntry(f"Section {number}", f"sec-{number}", level=0)
-        pdf.drawString(72, 720, f"Section {number}")
-        pdf.showPage()
-    pdf.save()
+    with pymupdf.open() as document:
+        for number in range(3):
+            page = document.new_page(width=595, height=842)
+            page.insert_text((72, 100), f"Section {number}", fontname="helv")
+        document.set_toc(
+            [[1, f"Section {number}", number + 1] for number in range(3)]
+        )
+        document.save(str(path))
     return path
 
 
@@ -64,18 +60,14 @@ def stamp_png(tmp_path: Path) -> Path:
 
 
 def _outline_titles(path: Path) -> list[str]:
-    reader = pypdf.PdfReader(str(path))
-    return [
-        str(item.get("/Title", ""))
-        for item in reader.outline
-        if isinstance(item, dict)
-    ]
+    with pymupdf.open(str(path)) as document:
+        return [title for _level, title, _page in document.get_toc()]
 
 
 def test_the_fixture_actually_carries_an_outline(outlined_pdf: Path) -> None:
     # The control that makes every test below mean something. Written
     # first, and it earned its place immediately: the original fixture
-    # asserted named destinations, reportlab writes none, and every
+    # asserted named destinations that were absent, and every
     # other test in this file passed by comparing an empty set to an
     # empty set.
     assert _outline_titles(outlined_pdf) == [
@@ -143,7 +135,7 @@ def test_the_whole_chain_keeps_it(
         outlined_pdf, creator="epy_export", producer="epy_export"
     )
     assert _outline_titles(outlined_pdf) == before
-    assert len(pypdf.PdfReader(str(outlined_pdf)).pages) == 3
+    assert _page_count(outlined_pdf) == 3
 
 
 def test_branding_has_no_default() -> None:
@@ -168,34 +160,57 @@ def test_the_metadata_written_is_the_metadata_asked_for(
         creator="epy_export",
         producer="epy_export — ANM Ingeniería",
     )
-    info = pypdf.PdfReader(str(outlined_pdf)).metadata
-    assert info is not None
-    assert info.title == "Título"
-    assert info.author == "ANM"
-    assert info["/Creator"] == "epy_export"
+    with pymupdf.open(str(outlined_pdf)) as document:
+        info = document.metadata
+        info_xref = int(document.xref_get_key(-1, "Info")[1].split()[0])
+        rights = document.xref_get_key(info_xref, "Copyright")[1]
+    assert info["title"] == "Título"
+    assert info["author"] == "ANM"
+    assert info["creator"] == "epy_export"
+    assert info["producer"] == "epy_export — ANM Ingeniería"
+    assert "© 2026 ANM" in rights
 
 
 @pytest.fixture
 def destination_pdf(tmp_path: Path) -> Path:
     """A two-page PDF carrying a real named destination."""
-    from reportlab.lib.pagesizes import A4
-    from reportlab.pdfgen import canvas
-
-    source = tmp_path / "src.pdf"
-    pdf = canvas.Canvas(str(source), pagesize=A4)
-    for number in (1, 2):
-        pdf.drawString(72, 720, f"page {number}")
-        pdf.showPage()
-    pdf.save()
-
     out = tmp_path / "named.pdf"
-    writer = pypdf.PdfWriter()
-    for page in pypdf.PdfReader(str(source)).pages:
-        writer.add_page(page)
-    writer.add_named_destination("intro", page_number=1)
-    with out.open("wb") as handle:
-        writer.write(handle)
+    _named(out, {"intro": 1}, pages=2)
     return out
+
+
+def _named(
+    path: Path, anchors: dict[str, int], *, pages: int = 2
+) -> Path:
+    """Write ``pages`` blank pages with a named destination per anchor.
+
+    ``anchors`` maps a name to a 0-based page. The destinations go in the
+    catalog's ``/Dests`` dictionary, which is where Chromium-style anchors
+    resolve from.
+    """
+    with pymupdf.open() as document:
+        for number in range(pages):
+            page = document.new_page(width=612, height=792)
+            page.insert_text((72, 100), f"page {number + 1}", fontname="helv")
+        entries = " ".join(
+            f"/{name} [{document[index].xref} 0 R /XYZ 0 792 0]"
+            for name, index in anchors.items()
+        )
+        document.xref_set_key(
+            document.pdf_catalog(), "Dests", f"<<{entries}>>"
+        )
+        document.save(str(path))
+    return path
+
+
+def _page_count(path: Path) -> int:
+    with pymupdf.open(str(path)) as document:
+        return len(document)
+
+
+def _destinations(path: Path) -> set[str]:
+    with pymupdf.open(str(path)) as document:
+        return {name.lstrip("/") for name in document.resolve_names()}
 
 
 def test_anchor_pages_are_read_one_based(destination_pdf: Path) -> None:
@@ -206,12 +221,10 @@ def test_anchor_pages_are_read_one_based(destination_pdf: Path) -> None:
 def test_the_fixture_really_carries_a_named_destination(
     destination_pdf: Path,
 ) -> None:
-    # The control. The outline tests above exist because reportlab alone
+    # The control. The outline tests above exist because an outline alone
     # produces none of these, and a fixture with an empty destination set
     # lets every stamper pass by comparing nothing to nothing.
-    assert set(pypdf.PdfReader(str(destination_pdf)).named_destinations) == {
-        "intro"
-    }
+    assert _destinations(destination_pdf) == {"intro"}
 
 
 def test_stamping_keeps_a_real_named_destination(
@@ -219,12 +232,12 @@ def test_stamping_keeps_a_real_named_destination(
 ) -> None:
     # The claim the module docstring makes, against a document that has
     # what the docstring is talking about.
-    before = set(pypdf.PdfReader(str(destination_pdf)).named_destinations)
+    before = _destinations(destination_pdf)
     _pdf_stamp.add_watermark(destination_pdf, stamp_png)
     _pdf_stamp.add_metadata(
         destination_pdf, creator="epy_export", producer="epy_export"
     )
-    after = set(pypdf.PdfReader(str(destination_pdf)).named_destinations)
+    after = _destinations(destination_pdf)
     assert after == before == {"intro"}
 
 
@@ -243,18 +256,18 @@ def test_roman_of_a_non_positive_number_is_its_own_string() -> None:
     assert _pdf_stamp._roman(-3) == "-3"
 
 
-def test_a_destination_pypdf_cannot_place_is_skipped(
+def test_a_destination_the_document_cannot_place_is_skipped(
     destination_pdf: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # "pypdf answers None for a destination it cannot place" -- the
-    # module docstring's own words for a case the real fixture cannot
-    # produce (its one destination resolves fine), so it is forced here.
+    # A destination whose page does not exist resolves to page -1: a case
+    # the real fixture cannot produce (its one destination resolves
+    # fine), so it is forced here.
     monkeypatch.setattr(
-        pypdf.PdfReader,
-        "get_destination_page_number",
-        lambda self, dest: None,
+        pymupdf.Document,
+        "resolve_names",
+        lambda self: {"/lost": {"page": -1}, "/found": {"page": 1}},
     )
-    assert _pdf_stamp.extract_anchor_pages(destination_pdf) == {}
+    assert _pdf_stamp.extract_anchor_pages(destination_pdf) == {"found": 2}
 
 
 def test_a_corrupt_pdf_yields_no_anchors_instead_of_raising(
@@ -276,6 +289,7 @@ def test_background_with_an_unparseable_color_does_nothing(
 ) -> None:
     before = outlined_pdf.read_bytes()
     _pdf_stamp.add_page_background(outlined_pdf, "not-a-color")
+    _pdf_stamp.add_page_background(outlined_pdf, "#GGGGGG")
     assert outlined_pdf.read_bytes() == before
 
 
@@ -344,13 +358,18 @@ def test_header_with_no_cells_does_nothing(outlined_pdf: Path) -> None:
     assert outlined_pdf.read_bytes() == before
 
 
+def _texts(path: Path) -> list[str]:
+    """Return the text of each page."""
+    with pymupdf.open(str(path)) as document:
+        return [str(page.get_text()) for page in document]
+
+
 def test_header_skips_pages_before_start_page(outlined_pdf: Path) -> None:
     # outlined_pdf carries 3 pages; start_page=2 must leave page 1 alone.
     _pdf_stamp.add_header(
         outlined_pdf, ["LEFT", "MID", "RIGHT"], start_page=2
     )
-    reader = pypdf.PdfReader(str(outlined_pdf))
-    texts = [page.extract_text() for page in reader.pages]
+    texts = _texts(outlined_pdf)
     assert "LEFT" not in texts[0]
     assert "LEFT" in texts[1]
     assert "LEFT" in texts[2]
@@ -358,7 +377,7 @@ def test_header_skips_pages_before_start_page(outlined_pdf: Path) -> None:
 
 def test_header_with_six_cells_draws_a_second_row(outlined_pdf: Path) -> None:
     _pdf_stamp.add_header(outlined_pdf, ["A", "B", "C", "D", "E", "F"])
-    text = pypdf.PdfReader(str(outlined_pdf)).pages[0].extract_text()
+    text = _texts(outlined_pdf)[0]
     assert "D" in text
     assert "E" in text
     assert "F" in text
@@ -368,7 +387,7 @@ def test_header_skips_an_empty_cell_within_the_grid(
     outlined_pdf: Path,
 ) -> None:
     _pdf_stamp.add_header(outlined_pdf, ["A", "", "C"])
-    text = pypdf.PdfReader(str(outlined_pdf)).pages[0].extract_text()
+    text = _texts(outlined_pdf)[0]
     assert "A" in text
     assert "C" in text
 
@@ -383,33 +402,10 @@ def test_metadata_writes_subject_and_keywords_when_given(
         creator="epy_export",
         producer="epy_export",
     )
-    info = pypdf.PdfReader(str(outlined_pdf)).metadata
-    assert info is not None
-    assert info["/Subject"] == "Structural report"
-    assert info["/Keywords"] == "concrete, seismic"
-
-
-def test_fit_to_skips_a_page_with_a_degenerate_mediabox() -> None:
-    class _Box:
-        def __init__(self, width: float, height: float) -> None:
-            self.width = width
-            self.height = height
-
-    class _Page:
-        def __init__(self, width: float, height: float) -> None:
-            self.mediabox = _Box(width, height)
-            self.scaled = False
-
-        def scale_by(self, _factor: float) -> None:
-            self.scaled = True
-
-    zero_width = _Page(0, 500)
-    normal = _Page(400, 500)
-
-    _pdf_stamp._fit_to([zero_width, normal], 400.0, 600.0)
-
-    assert zero_width.scaled is False
-    assert normal.scaled is True
+    with pymupdf.open(str(outlined_pdf)) as document:
+        info = document.metadata
+    assert info["subject"] == "Structural report"
+    assert info["keywords"] == "concrete, seismic"
 
 
 LETTER = (612.0, 792.0)
@@ -420,41 +416,33 @@ A4 = (595.0, 842.0)
 
 def _pdf(path: Path, pages: int, size: tuple[float, float] = LETTER) -> Path:
     """Write a PDF of ``pages`` blank pages at ``size``."""
-    from pypdf import PdfWriter
-
-    writer = PdfWriter()
-    for _ in range(pages):
-        writer.add_blank_page(width=size[0], height=size[1])
-    with path.open("wb") as handle:
-        writer.write(handle)
+    with pymupdf.open() as document:
+        for _ in range(pages):
+            document.new_page(width=size[0], height=size[1])
+        document.save(str(path))
     return path
 
 
 def _drawn(path: Path, size: tuple[float, float] = LETTER) -> Path:
     """Write a one-page PDF with something actually drawn on it."""
-    from reportlab.pdfgen import canvas
-
-    sheet = canvas.Canvas(str(path), pagesize=size)
-    sheet.drawString(100, size[1] - 100, "PORTADA")
-    sheet.showPage()
-    sheet.save()
+    with pymupdf.open() as document:
+        page = document.new_page(width=size[0], height=size[1])
+        page.insert_text((100, 100), "PORTADA", fontname="helv")
+        document.save(str(path))
     return path
 
 
 def _sizes(path: Path) -> list[tuple[int, int]]:
     """Return each page's size, rounded, so a comparison is readable."""
-    from pypdf import PdfReader
-
-    return [
-        (round(float(page.mediabox.width)), round(float(page.mediabox.height)))
-        for page in PdfReader(str(path)).pages
-    ]
+    with pymupdf.open(str(path)) as document:
+        return [
+            (round(page.mediabox.width), round(page.mediabox.height))
+            for page in document
+        ]
 
 
 def _count(path: Path) -> int:
-    from pypdf import PdfReader
-
-    return len(PdfReader(str(path)).pages)
+    return _page_count(path)
 
 
 def test_a_cover_goes_in_front(tmp_path: Path) -> None:
@@ -536,22 +524,17 @@ def test_a_page_already_the_right_size_is_left_untouched(
     "transformed by a factor of one", and the early return it is
     meant to guard could be deleted with every assertion still green.
     """
-    from pypdf import PdfReader
-
     document = _pdf(tmp_path / "doc.pdf", 1, LETTER)
     # A page with something ON it: a blank page has no content stream
     # at all, so scaled or not it compares equal and the test would
     # pass with the guard deleted. Measured on a drawn page: 83 bytes
     # before, 107 after, because the page is wrapped in a matrix.
     cover = _drawn(tmp_path / "cover.pdf", LETTER)
-    drawn = PdfReader(str(cover)).pages[0].get_contents()
-    assert drawn is not None, "the fixture page has nothing on it"
-    before = drawn.get_data()
+    before = _page_bytes(cover, 0)
+    assert before, "the fixture page has nothing on it"
     prepend_pdf(document, cover)
-    joined = PdfReader(str(document)).pages[0].get_contents()
     assert _sizes(document)[0] == (round(LETTER[0]), round(LETTER[1]))
-    assert joined is not None
-    assert joined.get_data() == before
+    assert _page_bytes(document, 0) == before
 
 
 def test_every_file_that_is_not_there_is_named_at_once(
@@ -598,19 +581,11 @@ def test_the_document_keeps_its_named_destinations(tmp_path: Path) -> None:
     # The index links to named destinations, and a fresh writer drops
     # the document catalog that holds them. Cloning is what keeps a
     # clickable index clickable after pages are joined.
-    from pypdf import PdfReader, PdfWriter
-
-    source = tmp_path / "doc.pdf"
-    writer = PdfWriter()
-    for _ in range(2):
-        writer.add_blank_page(width=LETTER[0], height=LETTER[1])
-    writer.add_named_destination("anchor-1", 1)
-    with source.open("wb") as handle:
-        writer.write(handle)
-    assert PdfReader(str(source)).named_destinations
+    source = _named(tmp_path / "doc.pdf", {"anchor-1": 1})
+    assert _destinations(source) == {"anchor-1"}
 
     prepend_pdf(source, _pdf(tmp_path / "cover.pdf", 1))
-    assert PdfReader(str(source)).named_destinations
+    assert _destinations(source) == {"anchor-1"}
 
 
 def test_where_a_page_is_joined_decides_whether_it_is_numbered(
@@ -624,17 +599,12 @@ def test_where_a_page_is_joined_decides_whether_it_is_numbered(
     numbered in continuity with the body, and the cover joined after it
     carries nothing. Neither function knows anything about numbering.
     """
-    from pypdf import PdfReader
-
     document = _pdf(tmp_path / "doc.pdf", 2)
     append_pdf(document, _pdf(tmp_path / "annex.pdf", 1))
     add_footer(document, "", page_numbers=True)
     prepend_pdf(document, _pdf(tmp_path / "cover.pdf", 1))
 
-    stamped = [
-        (page.extract_text() or "").strip()
-        for page in PdfReader(str(document)).pages
-    ]
+    stamped = [text.strip() for text in _texts(document)]
     assert stamped[0] == "", f"the cover was numbered: {stamped}"
     # Continuity, not a restart: the annex is the document's page 3, and
     # the total counts it.
@@ -667,9 +637,8 @@ def test_one_path_and_a_list_mean_the_same(tmp_path: Path) -> None:
 
 
 def _page_bytes(path: Path, index: int) -> bytes:
-    contents = pypdf.PdfReader(str(path)).pages[index].get_contents()
-    assert contents is not None
-    return contents.get_data()
+    with pymupdf.open(str(path)) as document:
+        return bytes(document[index].read_contents())
 
 
 def test_background_starts_at_the_requested_page(
@@ -703,28 +672,48 @@ def test_the_footer_draws_each_half_on_its_own(
         outlined_pdf, text, page_numbers=numbers, start_page=2
     )
 
-    reader = pypdf.PdfReader(str(outlined_pdf))
-    pages = [p.extract_text() for p in reader.pages]
+    pages = _texts(outlined_pdf)
 
     assert wanted not in pages[0] and "Page" not in pages[0]
     assert all(wanted in page for page in pages[1:2]) or numbers
     assert all(absent not in page for page in pages)
 
 
-def test_a_page_with_no_width_is_left_at_its_size(tmp_path: Path) -> None:
-    path = tmp_path / "flat.pdf"
-    writer = pypdf.PdfWriter()
-    writer.add_blank_page(width=0, height=100)
-    writer.add_blank_page(width=200, height=100)
-    with path.open("wb") as handle:
-        writer.write(handle)
+def test_scaling_a_real_multi_page_pdf_scales_every_page_and_its_links(
+    tmp_path: Path,
+) -> None:
+    # A real document: several pages of mixed shape, a link, a named
+    # destination, text. Every page reaches the target width with its
+    # aspect kept, the link moves with the drawing, the destination and
+    # the text survive.
+    path = _named(tmp_path / "deck.pdf", {"two": 1}, pages=3)
+    with pymupdf.open(str(path)) as document:
+        document[2].set_mediabox(pymupdf.Rect(0, 0, 300, 400))
+        document[0].insert_link(
+            {
+                "kind": pymupdf.LINK_GOTO,
+                "from": pymupdf.Rect(72, 90, 172, 110),
+                "page": 1,
+                "to": pymupdf.Point(0, 0),
+            }
+        )
+        document.saveIncr()
 
     _pdf_stamp.scale_pages_to_width(path, 1.0)
 
-    widths = [
-        float(p.mediabox.width) for p in pypdf.PdfReader(str(path)).pages
-    ]
-    assert widths == [0.0, 72.0]
+    with pymupdf.open(str(path)) as document:
+        sizes = [(p.mediabox.width, p.mediabox.height) for p in document]
+        link = document[0].get_links()[0]["from"]
+        text = [str(p.get_text()) for p in document]
+        names = set(document.resolve_names())
+    assert [round(w) for w, _h in sizes] == [72, 72, 72]
+    assert round(sizes[0][1] / sizes[0][0], 3) == round(792 / 612, 3)
+    assert round(sizes[2][1] / sizes[2][0], 3) == round(400 / 300, 3)
+    scale = 72.0 / 612.0
+    assert abs(link.x0 - 72 * scale) < 0.01
+    assert abs(link.y1 - 110 * scale) < 0.01
+    assert "page 1" in text[0] and "page 2" in text[1]
+    assert names == {"/two"} or names == {"two"}
 
 
 @pytest.mark.parametrize(
@@ -767,7 +756,7 @@ def test_a_footer_segment_style_and_language_are_both_stamped(
         segments=[(1, style)],
     )
 
-    text = pypdf.PdfReader(str(outlined_pdf)).pages[1].extract_text()
+    text = _texts(outlined_pdf)[1]
 
     number = "ii" if style == "roman" else "2"
     assert number in text

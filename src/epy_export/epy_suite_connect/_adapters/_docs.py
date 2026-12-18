@@ -102,12 +102,12 @@ def refuse_pdf_defects(pdf: Path) -> None:
     if not head.startswith(b"%PDF"):
         return
     try:
-        from pypdf import PdfReader
+        import pymupdf
     except ImportError:
         return
     try:
-        reader = PdfReader(str(pdf))
-        text = "\n".join((page.extract_text() or "") for page in reader.pages)
+        with pymupdf.open(str(pdf)) as document:
+            text = "\n".join(str(page.get_text()) for page in document)
     except Exception as exc:
         raise RenderFailedError(
             f"the exported PDF cannot be read: {exc}"
