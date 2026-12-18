@@ -55,3 +55,21 @@ def test_a_missing_linkify_is_named(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(markdown_it.main, "linkify_it", None)
     with pytest.raises(StyleError, match="linkify"):
         build_parser()
+
+
+def test_building_a_parser_and_reading_a_slide_deck_is_bounded() -> None:
+    """A UI that renders on every edit must never wait on the reader.
+
+    The slide editor renders synchronously on load and on each change, so
+    the parser build and one parse have a bound a hang would break: a full
+    suite once stalled inside ``build_parser``.
+    """
+    import time
+
+    from epy_export._core._markdown._html_reader import build_parser
+
+    started = time.perf_counter()
+    for _ in range(50):
+        build_parser(None, section_divs=False).parse("# Hello\n\n- a\n", {})
+    assert time.perf_counter() - started < 5.0
+
