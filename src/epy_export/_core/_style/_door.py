@@ -203,6 +203,11 @@ def table_spec(style: Mapping[str, Any]) -> Any:
     return door().table_spec(style)
 
 
+def callout_look(style: Mapping[str, Any], kind: str) -> Any:
+    """Return how one callout kind is drawn, with no words."""
+    return door().callout_look(style, kind)
+
+
 def header_footer_spec(style: Mapping[str, Any]) -> Any:
     """Return the running header and footer of a composed style."""
     return door().header_footer_spec(style)
