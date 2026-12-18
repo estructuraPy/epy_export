@@ -16,6 +16,7 @@ Qt loads here, so whatever imports this module must have called
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping
 from typing import Any, Protocol
 
 from PySide6.QtCore import Qt
@@ -143,6 +144,7 @@ class ReconcileDialog(QDialog):
         plan: ReconcilePlanView,
         *,
         language: str,
+        field_declarations: Mapping[str, Mapping[str, Any]] | None = None,
         parent: QWidget | None = None,
     ) -> None:
         """Build the dialog; every clash starts undecided.
@@ -150,10 +152,16 @@ class ReconcileDialog(QDialog):
         Args:
             plan: The reconcile plan whose clashes are decided.
             language: ``"es"`` or ``"en"``.
+            field_declarations: The declaration of each field that carries a
+                magnitude, keyed by field name: ``{"unit": "m", "decimals":
+                2}``. A numeric value of a declared field is shown with its
+                unit and precision; a field with no declaration is shown as
+                stored, never with a guessed unit.
             parent: Optional Qt parent.
 
         Raises:
-            ReconcileError: On an unknown language.
+            ReconcileError: On an unknown language or a declaration that
+                lacks its ``unit`` or ``decimals``.
         """
         super().__init__(parent)
         if language not in _LABELS:
@@ -161,6 +169,15 @@ class ReconcileDialog(QDialog):
                 f"unknown language {language!r}; languages are "
                 f"{list(_LABELS)}"
             )
+        self._declarations = dict(field_declarations or {})
+        for name, declared in self._declarations.items():
+            if not isinstance(declared.get("unit"), str) or not isinstance(
+                declared.get("decimals"), int
+            ):
+                raise ReconcileError(
+                    f"field {name!r}: a declaration needs a text 'unit' and "
+                    "an integer 'decimals'"
+                )
         self._plan = plan
         self._text = _LABELS[language]
         self._shown: str | None = None
@@ -340,26 +357,34 @@ class ReconcileDialog(QDialog):
         unit = str(self._list.item(row).data(Qt.ItemDataRole.UserRole))
         self._shown = unit
         clash = self._clash(unit)
-        head = QLabel(
-            f"{self._describe(clash)} - {self._text['kind']}: "
-            f"{self._text['kinds'].get(clash.kind, clash.kind)}"
-        )
+        head = QLabel(self._describe(clash))
         head.setToolTip(f"{unit} ({clash.kind})")
         head.setWordWrap(True)
+        title_font = head.font()
+        title_font.setBold(True)
+        title_font.setPointSizeF(title_font.pointSizeF() * 1.15)
+        head.setFont(title_font)
         self._detail_layout.addWidget(head)
+        self._detail_layout.addWidget(
+            QLabel(self._text["kinds"].get(clash.kind, clash.kind))
+        )
         absent = self._text["absent"]
         for label, value in clash.values.items():
             self._detail_layout.addWidget(
                 QLabel(self._side_heading(label, clash.changed_by.get(label)))
             )
-            view = QPlainTextEdit(absent if value is None else value)
+            view = QPlainTextEdit(
+                absent if value is None else self._display(clash, value)
+            )
             view.setReadOnly(True)
             view.setMaximumHeight(70)
             self._detail_layout.addWidget(view)
         if clash.has_base:
             self._detail_layout.addWidget(QLabel(self._text["original"]))
             ancestor = QPlainTextEdit(
-                absent if clash.base is None else clash.base
+                absent
+                if clash.base is None
+                else self._display(clash, clash.base)
             )
             ancestor.setReadOnly(True)
             ancestor.setMaximumHeight(70)
@@ -389,6 +414,30 @@ class ReconcileDialog(QDialog):
             self._manual_edit.setPlainText(self._manual[unit])
             self._manual_edit.blockSignals(blocked)
 
+    @staticmethod
+    def _field(clash: Any) -> str:
+        """Return the field of a record clash, without its record path."""
+        brackets = [
+            i for i, part in enumerate(clash.path) if part.startswith("[")
+        ]
+        tail = clash.path[brackets[-1] + 1 :] if brackets else clash.path
+        return ".".join(tail) or clash.path[-1]
+
+    def _display(self, clash: Any, value: str) -> str:
+        """Return ``value`` with the unit and precision its field declares."""
+        if clash.record is None or not clash.path:
+            return value
+        declared = self._declarations.get(self._field(clash))
+        if declared is None:
+            return value
+        try:
+            number = json.loads(value)
+        except ValueError:
+            return value
+        if isinstance(number, bool) or not isinstance(number, (int, float)):
+            return value
+        return f"{number:.{declared['decimals']}f} {declared['unit']}"
+
     def _describe(self, clash: Any) -> str:
         """Return the human label of a clash; the raw id is a tooltip."""
         text = self._text
@@ -403,11 +452,7 @@ class ReconcileDialog(QDialog):
                 document=clash.doc_path, blocks=blocks
             )
         if clash.record is not None and clash.path:
-            brackets = [
-                i for i, part in enumerate(clash.path) if part.startswith("[")
-            ]
-            tail = clash.path[brackets[-1] + 1 :] if brackets else clash.path
-            field = ".".join(tail) or clash.path[-1]
+            field = self._field(clash)
             name = clash.record.get("name")
             key = "element" if name else "element_bare"
             return text[key].format(

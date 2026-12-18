@@ -326,7 +326,8 @@ def test_the_kind_is_plain_and_each_side_shows_who_and_when(
         if hasattr(layout.itemAt(i).widget(), "text")
         and not hasattr(layout.itemAt(i).widget(), "toPlainText")
     ]
-    assert "Kind: Changed on both sides" in labels[0]
+    assert labels[0] == "Element W-12 (Masonry wall W-12), field thickness"
+    assert labels[1] == "Changed on both sides"
     assert "Mine: Ana, 2026-12-17 10:03, version 3" in labels
     assert "Theirs: Eva, 2026-12-17 10:03, version 3" in labels
     assert "Original" in labels
@@ -396,3 +397,56 @@ def test_a_manual_value_chosen_by_code_is_shown_in_the_open_clash(
         "Write the value"
     ]
     assert suite_dialog.choices() == {unit: "manual"}
+
+
+def _texts(box) -> list[str]:
+    layout = box._detail_layout
+    return [
+        layout.itemAt(i).widget().toPlainText()
+        for i in range(layout.count())
+        if hasattr(layout.itemAt(i).widget(), "toPlainText")
+    ]
+
+
+def test_a_declared_field_shows_its_unit_and_precision() -> None:
+    box = rd.ReconcileDialog(
+        _suite_plan(),
+        language="en",
+        field_declarations={"thickness": {"unit": "m", "decimals": 2}},
+    )
+    assert _texts(box)[:3] == ["0.20 m", "0.25 m", "0.15 m"]
+    box.deleteLater()
+
+
+def test_an_undeclared_field_is_shown_as_stored() -> None:
+    box = rd.ReconcileDialog(_suite_plan(), language="en")
+    assert _texts(box)[:3] == ["0.20", "0.25", "0.15"]
+    box.deleteLater()
+
+
+def test_a_declared_field_holding_text_or_a_flag_is_left_alone() -> None:
+    plan = Plan(
+        [
+            Clash(
+                "u1", "modified_both", {"a": "hello", "b": "true"},
+                {"a": "1", "b": "2"}, has_base=True, base="[1]",
+                path=["[W]", "thickness"], record={"id": "W", "name": None},
+            )
+        ],
+        sides=("a", "b"),
+    )
+    box = rd.ReconcileDialog(
+        plan, language="en",
+        field_declarations={"thickness": {"unit": "m", "decimals": 2}},
+    )
+    assert _texts(box)[:3] == ["hello", "true", "[1]"]
+    box.deleteLater()
+
+
+def test_a_declaration_without_unit_or_decimals_is_refused_by_name() -> None:
+    with pytest.raises(rd.ReconcileError, match="'thickness'"):
+        rd.ReconcileDialog(
+            Plan([]),
+            language="en",
+            field_declarations={"thickness": {"unit": "m"}},
+        )
