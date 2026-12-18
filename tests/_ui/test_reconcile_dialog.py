@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 import pytest
@@ -29,17 +29,24 @@ class Clash:
     base: str | None = None
     path: list[str] | None = None
     resolution: Any = None
+    doc_path: str | None = None
+    blocks: list[int] | None = None
+    record: dict[str, str | None] | None = None
+    changed_by: dict[str, dict[str, str | None]] = field(default_factory=dict)
 
 
 class Plan:
     """What the dialog reads of a ReconcilePlan, and records on resolve."""
 
-    def __init__(self, clashes: list[Clash]) -> None:
+    def __init__(
+        self, clashes: list[Clash], sides: tuple[str, ...] = ("ana", "luis")
+    ) -> None:
         self.clashes = clashes
+        self._sides = list(sides)
         self.resolved: dict[str, tuple[str, Any]] = {}
 
     def labels(self) -> list[str]:
-        return ["ana", "luis"]
+        return list(self._sides)
 
     def resolve(self, unit: str, choice: str, *, manual: Any = None) -> None:
         self.resolved[unit] = (choice, manual)
@@ -148,9 +155,9 @@ def test_the_detail_shows_each_side_the_ancestor_and_the_options(
 ) -> None:
     assert _texts(dialog)[:3] == ["One", "Two", "Zero"]
     assert [r.text() for r in _radios(dialog)] == [
-        "Keep the version of ana",
-        "Keep the version of luis",
-        "Keep the common ancestor",
+        "Keep ana",
+        "Keep luis",
+        "Keep the original",
         "Keep both",
         "Write the value",
     ]
@@ -223,3 +230,157 @@ def test_a_plan_without_clashes_is_ready_at_once() -> None:
 def test_showing_no_row_clears_the_detail(dialog) -> None:
     dialog._show(-1)
     assert dialog._detail_layout.count() == 0
+
+
+def _suite_plan() -> Plan:
+    stamp = {
+        "author": "Ana", "at": "2026-12-17T10:03:11+00:00", "version": "3",
+    }
+    return Plan(
+        [
+            Clash(
+                "state:project/model/walls/[W-12]/thickness",
+                "modified_both",
+                {"mine": "0.20", "theirs": "0.25"},
+                {"mine": "d1", "theirs": "d2"},
+                has_base=True,
+                base="0.15",
+                path=["model", "walls", "[W-12]", "thickness"],
+                record={"id": "W-12", "name": "Masonry wall W-12"},
+                changed_by={
+                    "mine": stamp, "theirs": {**stamp, "author": "Eva"},
+                },
+            ),
+            Clash(
+                "doc:memoria#3:4",
+                "modified_both",
+                {"mine": "a", "theirs": "b"},
+                {"mine": "d1", "theirs": "d2"},
+                doc_path="memoria",
+                blocks=[3, 4],
+                changed_by={
+                    "mine": {"author": None, "at": None, "version": "4"},
+                },
+            ),
+            Clash(
+                "doc:nota#7:7",
+                "renamed",
+                {"mine": "a", "theirs": "b"},
+                {"mine": "d1", "theirs": "d2"},
+                doc_path="nota",
+                blocks=[7],
+                changed_by={
+                    "mine": {"author": "Eva", "at": None, "version": None},
+                },
+            ),
+            Clash(
+                "state:project/x/[Q]/y",
+                "added_both",
+                {"mine": "a", "theirs": "b"},
+                {"mine": "d1", "theirs": "d2"},
+                path=["x", "[Q]", "y"],
+                record={"id": "Q", "name": None},
+            ),
+            Clash(
+                "state:project/plain/value",
+                "added_both",
+                {"mine": "a", "theirs": "b"},
+                {"mine": "d1", "theirs": "d2"},
+                path=["plain", "value"],
+                record={"id": "P", "name": None},
+            ),
+        ],
+        ("mine", "theirs"),
+    )
+
+
+@pytest.fixture
+def suite_dialog():
+    box = rd.ReconcileDialog(_suite_plan(), language="en")
+    yield box
+    box.deleteLater()
+
+
+def test_a_clash_is_listed_by_a_human_label_with_the_raw_id_as_tooltip(
+    suite_dialog,
+) -> None:
+    items = [suite_dialog._list.item(i) for i in range(5)]
+    assert [i.text() for i in items] == [
+        "Element W-12 (Masonry wall W-12), field thickness [open]",
+        "Document memoria, paragraphs 3 to 4 [open]",
+        "Document nota, paragraph 7 [open]",
+        "Element Q, field y [open]",
+        "Element P, field plain.value [open]",
+    ]
+    assert items[0].toolTip() == "state:project/model/walls/[W-12]/thickness"
+    assert items[1].toolTip() == "doc:memoria#3:4"
+
+
+def test_the_kind_is_plain_and_each_side_shows_who_and_when(
+    suite_dialog,
+) -> None:
+    layout = suite_dialog._detail_layout
+    labels = [
+        layout.itemAt(i).widget().text()
+        for i in range(layout.count())
+        if hasattr(layout.itemAt(i).widget(), "text")
+        and not hasattr(layout.itemAt(i).widget(), "toPlainText")
+    ]
+    assert "Kind: Changed on both sides" in labels[0]
+    assert "Mine: Ana, 2026-12-17 10:03, version 3" in labels
+    assert "Theirs: Eva, 2026-12-17 10:03, version 3" in labels
+    assert "Original" in labels
+
+
+def test_a_side_without_time_or_version_shows_only_its_author(
+    suite_dialog,
+) -> None:
+    suite_dialog._list.setCurrentRow(2)
+    layout = suite_dialog._detail_layout
+    texts = [
+        layout.itemAt(i).widget().text()
+        for i in range(layout.count())
+        if hasattr(layout.itemAt(i).widget(), "text")
+    ]
+    assert "Mine: Eva" in texts
+
+
+def test_an_unrecorded_author_is_said_so(suite_dialog) -> None:
+    suite_dialog._list.setCurrentRow(1)
+    layout = suite_dialog._detail_layout
+    texts = [
+        layout.itemAt(i).widget().text()
+        for i in range(layout.count())
+        if hasattr(layout.itemAt(i).widget(), "text")
+    ]
+    assert "Mine: author not recorded, version 4" in texts
+    assert "Theirs" in texts
+
+
+def test_the_options_read_keep_mine_theirs_the_original_and_both(
+    suite_dialog,
+) -> None:
+    assert [r.text() for r in _radios(suite_dialog)] == [
+        "Keep mine",
+        "Keep theirs",
+        "Keep the original",
+        "Keep both",
+        "Write the value",
+    ]
+
+
+def test_a_choice_made_by_code_checks_its_radio_at_once(suite_dialog) -> None:
+    unit = "state:project/model/walls/[W-12]/thickness"
+    suite_dialog.choose(unit, "theirs")
+    checked = [r.text() for r in _radios(suite_dialog) if r.isChecked()]
+    assert checked == ["Keep theirs"]
+    assert suite_dialog.choices() == {unit: "theirs"}
+    suite_dialog.choose("doc:memoria#3:4", "mine")  # not the open clash
+    assert [r.text() for r in _radios(suite_dialog) if r.isChecked()] == [
+        "Keep theirs"
+    ]
+
+
+def test_spanish_labels_are_complete() -> None:
+    assert set(rd._LABELS["es"]) == set(rd._LABELS["en"])
+    assert set(rd._LABELS["es"]["kinds"]) == set(rd._LABELS["en"]["kinds"])
