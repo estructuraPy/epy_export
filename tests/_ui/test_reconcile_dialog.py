@@ -189,17 +189,17 @@ def test_the_manual_option_needs_text_and_follows_the_editor(dialog) -> None:
     manual = _radios(dialog)[4]
     manual.setChecked(True)
     assert dialog.choices() == {}
-    dialog._manual_edit.setPlainText("[1, 2]")
+    dialog._manual_edit.setText("[1, 2]")
     assert dialog.choices() == {"a.title": "manual"}
-    dialog._manual_edit.setPlainText("")
+    dialog._manual_edit.setText("")
     assert dialog.choices() == {}
-    dialog._manual_edit.setPlainText("{bad")
+    dialog._manual_edit.setText("{bad")
     assert dialog.can_apply() is False
     assert "not valid JSON" in dialog.status()
 
 
 def test_typing_before_choosing_manual_records_nothing(dialog) -> None:
-    dialog._manual_edit.setPlainText("[1]")
+    dialog._manual_edit.setText("[1]")
     assert dialog.choices() == {}
     _radios(dialog)[4].setChecked(True)
     assert dialog.choices() == {"a.title": "manual"}
@@ -313,11 +313,11 @@ def test_a_clash_is_listed_by_a_human_label_with_the_raw_id_as_tooltip(
 ) -> None:
     items = [suite_dialog._list.item(i) for i in range(5)]
     assert [i.text() for i in items] == [
-        "Element W-12 (Masonry wall W-12), field thickness [open]",
+        "Element W-12 (Masonry wall W-12): thickness [open]",
         "Document memoria, paragraphs 3 to 4 [open]",
         "Document nota, paragraph 7 [open]",
-        "Element Q, field y [open]",
-        "Element P, field plain.value [open]",
+        "Element Q: y [open]",
+        "Element P: plain.value [open]",
     ]
     assert items[0].toolTip() == "state:project/model/walls/[W-12]/thickness"
     assert items[1].toolTip() == "doc:memoria#3:4"
@@ -333,7 +333,7 @@ def test_the_kind_is_plain_and_each_side_shows_who_and_when(
         if hasattr(layout.itemAt(i).widget(), "text")
         and not hasattr(layout.itemAt(i).widget(), "toPlainText")
     ]
-    assert labels[0] == "Element W-12 (Masonry wall W-12), field thickness"
+    assert labels[0] == "Element W-12 (Masonry wall W-12): thickness"
     assert labels[1] == "Changed on both sides"
     local = (
         datetime.fromisoformat("2026-12-17T10:03:11+00:00")
@@ -404,7 +404,7 @@ def test_a_manual_value_chosen_by_code_is_shown_in_the_open_clash(
 ) -> None:
     unit = "state:project/model/walls/[W-12]/thickness"
     suite_dialog.choose(unit, "manual", "0.22")
-    assert suite_dialog._manual_edit.toPlainText() == "0.22"
+    assert suite_dialog._manual_edit.text() == "0.22"
     assert [r.text() for r in _radios(suite_dialog) if r.isChecked()] == [
         "Write the value"
     ]
@@ -427,7 +427,7 @@ def test_a_declared_field_shows_its_unit_precision_and_label() -> None:
     )
     assert _texts(box)[:3] == ["0.20 m", "0.25 m", "0.15 m"]
     head = box._detail_layout.itemAt(0).widget().text()
-    assert head == "Element W-12 (Masonry wall W-12), field Wall thickness"
+    assert head == "Element W-12 (Masonry wall W-12): Wall thickness"
     box.deleteLater()
 
 
@@ -452,6 +452,7 @@ def test_a_declared_field_holding_text_or_a_flag_is_left_alone() -> None:
     plan.clashes[0].field_decimals = 2
     box = rd.ReconcileDialog(plan, language="en")
     assert _texts(box)[:3] == ["hello", "true", "[1]"]
+    assert box._manual_edit.placeholderText() == "m"
     box.deleteLater()
 
 
@@ -477,12 +478,14 @@ def test_a_scalar_is_one_read_only_line_and_prose_keeps_its_box(
 ) -> None:
     layout = suite_dialog._detail_layout
     kinds = [type(layout.itemAt(i).widget()) for i in range(layout.count())]
-    assert kinds.count(QLineEdit) == 3  # mine, theirs, the original
-    assert all(
-        layout.itemAt(i).widget().isReadOnly()
+    # mine, theirs, the original, and the single-line manual value
+    assert kinds.count(QLineEdit) == 4
+    lines = [
+        layout.itemAt(i).widget()
         for i in range(layout.count())
         if isinstance(layout.itemAt(i).widget(), QLineEdit)
-    )
+    ]
+    assert [line.isReadOnly() for line in lines] == [True, True, True, False]
     suite_dialog._list.setCurrentRow(1)  # the document clash
     layout = suite_dialog._detail_layout
     boxes = [
@@ -518,3 +521,14 @@ def test_the_clash_list_wraps_its_rows_and_has_no_horizontal_scrollbar(
     assert lst.horizontalScrollBarPolicy() == (
         Qt.ScrollBarPolicy.ScrollBarAlwaysOff
     )
+
+
+def test_a_document_clash_keeps_the_manual_box(suite_dialog) -> None:
+    suite_dialog._list.setCurrentRow(1)  # the document clash
+    unit = "doc:memoria#3:4"
+    assert isinstance(suite_dialog._manual_edit, QPlainTextEdit)
+    suite_dialog._manual_edit.setPlainText("first\nsecond")
+    suite_dialog._manual_button.setChecked(True)
+    assert suite_dialog._manual[unit] == "first\nsecond"
+    suite_dialog.choose(unit, "manual", "other")
+    assert suite_dialog._manual_edit.toPlainText() == "other"
