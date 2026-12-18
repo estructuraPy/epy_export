@@ -16,7 +16,7 @@ from typing import Any
 from epy_export._core._style import _door
 from epy_export._core._style._css import Declarations, num, rule
 
-__all__ = ["page_chrome_css", "page_sheet_mm"]
+__all__ = ["page_chrome_css", "page_chrome_data", "page_sheet_mm"]
 
 #: Slot tokens whose text depends on the page; the others are fixed text.
 PAGE_TOKENS = ("page", "page_of_total", "sheet_of_total")
@@ -221,3 +221,70 @@ def page_sheet_mm(identity_id: str, format_id: str) -> tuple[float, float]:
     style = _door.compose_style(layout, _door.load_document_profile(format_id))
     width, height = _door.pagination_spec(style).sheet_mm
     return (float(width), float(height))
+
+
+def _slot_templates(
+    style: Mapping[str, Any],
+    spec: Any,
+    tokens: Sequence[str],
+    fields: Mapping[str, str],
+    language: str,
+) -> dict[str, str]:
+    """Return the text of each slot, ``{page}`` and ``{pages}`` unresolved."""
+    texts: dict[str, str] = {}
+    for slot, token in zip(SLOTS, tokens, strict=True):
+        if token in PAGE_TOKENS or token == "":
+            text = _template(spec, token, language) or ""
+        else:
+            text = _door.header_footer_text(
+                style, token, fields, language, 1, 1
+            )
+        texts[slot] = text
+    return texts
+
+
+def page_chrome_data(
+    identity_id: str,
+    format_id: str,
+    *,
+    language: str,
+    fields: Mapping[str, str],
+) -> dict[str, Any]:
+    """Return the identity's page chrome as engine-neutral data.
+
+    One identity, several engines: this is the data every engine renders in
+    its own medium (Paged.js writes it as ``@page`` boxes, a slide deck as
+    its print page, a LaTeX class as its running head). Nothing here is
+    CSS.
+
+    Args:
+        identity_id: A layout id the owner publishes.
+        format_id: A document profile id the owner publishes.
+        language: ``es`` or ``en``, the language of the fixed words.
+        fields: The values of the slot tokens that are project data.
+
+    Returns:
+        A mapping with ``sheet_mm``, ``margins_mm`` (top, bottom, inner,
+        outer), ``two_sided``, ``first_page`` (``none`` keeps page one
+        silent), ``header`` and ``footer`` (slot -> text with ``{page}`` and
+        ``{pages}`` placeholders), ``header_rule_mm``, ``footer_rule_mm``,
+        ``rule_rgb``, ``ink_rgb`` and ``font_pt``.
+    """
+    layout = _door.load_layout(identity_id)
+    style = _door.compose_style(layout, _door.load_document_profile(format_id))
+    spec = _door.header_footer_spec(style)
+    pagination = _door.pagination_spec(style)
+    return {
+        "sheet_mm": tuple(float(v) for v in pagination.sheet_mm),
+        "margins_mm": tuple(float(v) for v in pagination.margins_mm),
+        "two_sided": bool(pagination.two_sided),
+        "first_page": spec.first_page,
+        "header": _slot_templates(style, spec, spec.header, fields, language),
+        "footer": _slot_templates(style, spec, spec.footer, fields, language),
+        "header_rule_mm": float(spec.header_rule_mm),
+        "footer_rule_mm": float(spec.footer_rule_mm),
+        "rule_rgb": tuple(int(v) for v in spec.rule_color),
+        "ink_rgb": tuple(int(v) for v in spec.ink),
+        "font_pt": float(spec.font_pt),
+    }
+

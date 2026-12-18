@@ -161,14 +161,21 @@ def callout_rules(reader: StyleReader) -> list[tuple[str, Declarations]]:
         "callouts.keep_whole"
     )
     ratios = rhythm()
-    box_pt = f"{num(ratios['callout_box_border_em'])}em"
+
+    def token(name: str) -> float:
+        """Return the layout's own ratio, else the engine's rhythm one."""
+        declared = reader.maybe(f"callouts.{name}")
+        return ratios[f"callout_{name}"] if declared is None else (
+            reader.number(f"callouts.{name}")
+        )
+
+    box_pt = f"{num(token('box_border_em'))}em"
     base: list[tuple[str, str]] = [
         (
             "padding",
-            f"{num(ratios['callout_pad_y_em'])}em "
-            f"{num(ratios['callout_pad_x_em'])}em",
+            f"{num(token('pad_y_em'))}em {num(token('pad_x_em'))}em",
         ),
-        ("margin", f"{num(ratios['callout_gap_em'])}em 0"),
+        ("margin", f"{num(token('gap_em'))}em 0"),
         ("border-radius", f"{num(radius)}pt"),
     ]
     if keep:

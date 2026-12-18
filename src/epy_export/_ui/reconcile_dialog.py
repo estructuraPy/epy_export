@@ -16,7 +16,7 @@ Qt loads here, so whatever imports this module must have called
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping
+from datetime import datetime
 from typing import Any, Protocol
 
 from PySide6.QtCore import Qt
@@ -58,6 +58,9 @@ _LABELS: dict[str, dict[str, Any]] = {
         "open": "open",
         "kind": "Kind",
         "document": "Document {document}, {blocks}",
+        "document_section": (
+            "Document {document}, section {heading}, {blocks}"
+        ),
         "paragraph": "paragraph {first}",
         "paragraphs": "paragraphs {first} to {last}",
         "element": "Element {id} ({name}), field {field}",
@@ -95,6 +98,9 @@ _LABELS: dict[str, dict[str, Any]] = {
         "open": "abierto",
         "kind": "Tipo",
         "document": "Documento {document}, {blocks}",
+        "document_section": (
+            "Documento {document}, sección {heading}, {blocks}"
+        ),
         "paragraph": "párrafo {first}",
         "paragraphs": "párrafos {first} a {last}",
         "element": "Elemento {id} ({name}), campo {field}",
@@ -116,6 +122,19 @@ _LABELS: dict[str, dict[str, Any]] = {
         },
     },
 }
+
+
+def _local_time(stamp: str) -> str:
+    """Return a stored instant as local ``YYYY-MM-DD HH:MM``.
+
+    An instant stored with an offset (UTC for the plans of ``epy_kepygit``)
+    is shown in the machine's local zone; one stored without an offset is
+    already local and is shown as written.
+    """
+    moment = datetime.fromisoformat(stamp)
+    if moment.tzinfo is not None:
+        moment = moment.astimezone()
+    return moment.strftime("%Y-%m-%d %H:%M")
 
 
 class ReconcileError(ValueError):
@@ -144,7 +163,6 @@ class ReconcileDialog(QDialog):
         plan: ReconcilePlanView,
         *,
         language: str,
-        field_declarations: Mapping[str, Mapping[str, Any]] | None = None,
         parent: QWidget | None = None,
     ) -> None:
         """Build the dialog; every clash starts undecided.
@@ -152,16 +170,10 @@ class ReconcileDialog(QDialog):
         Args:
             plan: The reconcile plan whose clashes are decided.
             language: ``"es"`` or ``"en"``.
-            field_declarations: The declaration of each field that carries a
-                magnitude, keyed by field name: ``{"unit": "m", "decimals":
-                2}``. A numeric value of a declared field is shown with its
-                unit and precision; a field with no declaration is shown as
-                stored, never with a guessed unit.
             parent: Optional Qt parent.
 
         Raises:
-            ReconcileError: On an unknown language or a declaration that
-                lacks its ``unit`` or ``decimals``.
+            ReconcileError: On an unknown language.
         """
         super().__init__(parent)
         if language not in _LABELS:
@@ -169,15 +181,6 @@ class ReconcileDialog(QDialog):
                 f"unknown language {language!r}; languages are "
                 f"{list(_LABELS)}"
             )
-        self._declarations = dict(field_declarations or {})
-        for name, declared in self._declarations.items():
-            if not isinstance(declared.get("unit"), str) or not isinstance(
-                declared.get("decimals"), int
-            ):
-                raise ReconcileError(
-                    f"field {name!r}: a declaration needs a text 'unit' and "
-                    "an integer 'decimals'"
-                )
         self._plan = plan
         self._text = _LABELS[language]
         self._shown: str | None = None
@@ -424,11 +427,18 @@ class ReconcileDialog(QDialog):
         return ".".join(tail) or clash.path[-1]
 
     def _display(self, clash: Any, value: str) -> str:
-        """Return ``value`` with the unit and precision its field declares."""
+        """Return ``value`` with the unit and precision the project declares.
+
+        The plan carries them on the clash (``field_unit`` and
+        ``field_decimals``);
+        a field the project does not declare is shown as stored, never with
+        a guessed unit.
+        """
         if clash.record is None or not clash.path:
             return value
-        declared = self._declarations.get(self._field(clash))
-        if declared is None:
+        unit = getattr(clash, "field_unit", None)
+        decimals = getattr(clash, "field_decimals", None)
+        if unit is None or decimals is None:
             return value
         try:
             number = json.loads(value)
@@ -436,7 +446,7 @@ class ReconcileDialog(QDialog):
             return value
         if isinstance(number, bool) or not isinstance(number, (int, float)):
             return value
-        return f"{number:.{declared['decimals']}f} {declared['unit']}"
+        return f"{number:.{decimals}f} {unit}"
 
     def _describe(self, clash: Any) -> str:
         """Return the human label of a clash; the raw id is a tooltip."""
@@ -448,11 +458,16 @@ class ReconcileDialog(QDialog):
                 if first == last
                 else text["paragraphs"].format(first=first, last=last)
             )
+            heading = getattr(clash, "heading", None)
+            if heading:
+                return text["document_section"].format(
+                    document=clash.doc_path, heading=heading, blocks=blocks
+                )
             return text["document"].format(
                 document=clash.doc_path, blocks=blocks
             )
         if clash.record is not None and clash.path:
-            field = self._field(clash)
+            field = getattr(clash, "field_label", None) or self._field(clash)
             name = clash.record.get("name")
             key = "element" if name else "element_bare"
             return text[key].format(
@@ -470,7 +485,7 @@ class ReconcileDialog(QDialog):
             return side
         parts = [info.get("author") or text["unknown"]]
         if info.get("at"):
-            parts.append(str(info["at"])[:16].replace("T", " "))
+            parts.append(_local_time(str(info["at"])))
         if info.get("version"):
             parts.append(text["version"].format(version=info["version"]))
         stamp = ", ".join(parts)

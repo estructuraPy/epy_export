@@ -125,6 +125,7 @@ def _read_sections(
                         "sha256": item.sha256,
                         "created_at": item.created_at,
                         "changed": item.changed,
+                        "author": item.author,
                         "text": git.content(name, item.version),
                     }
                     for item in history
@@ -327,13 +328,26 @@ def restore_project_package(
             f"{root} already holds {taken}: restore never overwrites a "
             "deliverable."
         )
+    anonymous = [
+        f"{name!r} version {item['version']}"
+        for name, document in content["documents"].items()
+        for item in document["versions"]
+        if not item.get("author")
+    ]
+    if anonymous:
+        raise PackageError(
+            f"{', '.join(anonymous)} records no author: a restored version "
+            "keeps who made it, and none is declared in the package."
+        )
     kepygit = load_backend(BACKEND, why="restore the project .kepy")
     prefix = str(_config()["assets_prefix"])
     store.parent.mkdir(parents=True, exist_ok=True)
     with kepygit.KepyGit(store) as git:
         for name, document in content["documents"].items():
             for item in document["versions"]:
-                made = git.commit(name, item["text"])
+                made = git.commit(
+                    name, item["text"], author=str(item["author"])
+                )
                 if (made.version, made.sha256) != (
                     item["version"],
                     item["sha256"],

@@ -234,3 +234,34 @@ def test_the_stylesheet_carries_the_tables_and_callouts(
     assert declared(sheet.css, "table, th, td")["font-family"] == (
         "var(--epy-font-table)"
     )
+
+
+def test_a_callout_ratio_the_layout_declares_wins_over_the_engine_rhythm(
+    layouts: Mapping[str, Mapping[str, Any]],
+) -> None:
+    layout = {
+        **layouts["classic"],
+        "callouts": {
+            **layouts["classic"]["callouts"],
+            "pad_y_em": 0.9,
+            "pad_x_em": 1.1,
+            "gap_em": 0.7,
+            "box_border_em": 0.12,
+        },
+    }
+    rules = _callouts(layout)
+    assert rules[".callout"]["padding"] == "0.9em 1.1em"
+    assert rules[".callout"]["margin"] == "0.7em 0"
+    if layout["callouts"]["style"] == "box":
+        assert rules[".callout-note"]["border"].startswith("0.12em")
+
+
+def test_a_layout_that_declares_no_callout_ratio_keeps_the_engine_rhythm(
+    layouts: Mapping[str, Mapping[str, Any]],
+) -> None:
+    base = dict(layouts["classic"]["callouts"])
+    for name in ("pad_y_em", "pad_x_em", "gap_em", "box_border_em"):
+        base.pop(name, None)
+    rules = _callouts({**layouts["classic"], "callouts": base})
+    assert rules[".callout"]["padding"] == "0.5em 0.75em"
+

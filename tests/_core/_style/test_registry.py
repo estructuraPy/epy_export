@@ -298,3 +298,10 @@ def test_the_undrawn_keys_of_a_layout_are_listed_with_reason_and_stage(
     assert all(m.path.startswith("callouts.") for m in missed)
     assert all(m.reason and m.stage for m in missed)
     assert _registry.undrawn(layouts["creative"], "nothing") == ()
+
+
+def test_the_latex_only_table_placement_is_accounted_for_not_ignored() -> None:
+    """``tables.keep_with_heading`` is read by the LaTeX engine of epy_docs."""
+    entries = _registry.registry().group("redundant")
+    entry = next(e for e in entries if e.path == "tables.keep_with_heading")
+    assert "LaTeX" in entry.note and "engine X" in entry.note

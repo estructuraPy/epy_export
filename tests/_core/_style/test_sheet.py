@@ -456,6 +456,8 @@ def _activation(path: str) -> dict[str, Any]:
         return {"headings.numbering": True}
     if path in {"callouts.bar_pt", "callouts.fill_alpha"}:
         return {"callouts.style": "bar"}
+    if path == "callouts.box_border_em":
+        return {"callouts.style": "box"}
     return {}
 
 

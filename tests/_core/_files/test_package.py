@@ -12,6 +12,11 @@ from epy_export import zepy
 from epy_export._core._files import _package as pkg
 
 
+def _commit(git, path: str, text: str) -> None:
+    """Record one version with the author a real revision always carries."""
+    git.commit(path, text, author="Ana")
+
+
 @pytest.fixture
 def project(tmp_path: Path) -> tuple[Path, Path]:
     """A synthetic project: outreach-like and quoting-like sections."""
@@ -21,17 +26,20 @@ def project(tmp_path: Path) -> tuple[Path, Path]:
     (assets / "answer.md").write_bytes(b"# Synthetic answer\n")
     kepy = tmp_path / "case.kepy"
     with kepygit.KepyGit(kepy) as git:
-        git.commit(
+        _commit(
+            git,
             "outreach.json",
             json.dumps({"clients": {"c1": {"deliverables": ["answer.md"]}}}),
         )
-        git.commit(
+        _commit(
+            git,
             "outreach.json",
             json.dumps(
                 {"clients": {"c1": {"deliverables": ["answer.md"]}, "c2": {}}}
             ),
         )
-        git.commit(
+        _commit(
+            git,
             "quoting.json",
             json.dumps(
                 {
@@ -42,7 +50,7 @@ def project(tmp_path: Path) -> tuple[Path, Path]:
                 }
             ),
         )
-        git.commit("notes.txt", "plain, not JSON\n")
+        _commit(git, "notes.txt", "plain, not JSON\n")
     return kepy, assets
 
 
@@ -146,7 +154,7 @@ def test_an_escaping_reference_is_refused(
 ) -> None:
     kepy = tmp_path / "e.kepy"
     with kepygit.KepyGit(kepy) as git:
-        git.commit("s.json", json.dumps({"deliverables": [bad]}))
+        _commit(git, "s.json", json.dumps({"deliverables": [bad]}))
 
     with pytest.raises(pkg.PackageError, match="relative to assets_root"):
         pkg.package_project(kepy, tmp_path / "e.zepy", assets_root=tmp_path)
@@ -155,7 +163,7 @@ def test_an_escaping_reference_is_refused(
 def test_a_reference_key_must_hold_paths(tmp_path: Path) -> None:
     kepy = tmp_path / "e.kepy"
     with kepygit.KepyGit(kepy) as git:
-        git.commit("s.json", json.dumps({"deliverables": 3}))
+        _commit(git, "s.json", json.dumps({"deliverables": 3}))
 
     with pytest.raises(pkg.PackageError, match="'deliverables'"):
         pkg.package_project(kepy, tmp_path / "e.zepy", assets_root=tmp_path)
@@ -204,7 +212,8 @@ def test_scalars_are_skipped_and_a_repeated_reference_counts_once(
     (tmp_path / "a.md").write_bytes(b"a")
     kepy = tmp_path / "r.kepy"
     with kepygit.KepyGit(kepy) as git:
-        git.commit(
+        _commit(
+            git,
             "s.json",
             json.dumps({"n": 5, "deliverables": ["a.md", "a.md"]}),
         )
@@ -237,7 +246,7 @@ def test_package_restore_package_is_stable(
         for left, right in zip(
             document["versions"], other["versions"], strict=True
         ):
-            for key in ("version", "sha256", "changed", "text"):
+            for key in ("version", "sha256", "changed", "author", "text"):
                 assert left[key] == right[key]
     assert one["assets"] == two["assets"]
     assert (new_assets / "quotes" / "offer.pdf").read_bytes() == (
@@ -268,7 +277,7 @@ def test_restore_refuses_a_version_it_cannot_rebuild(
 ) -> None:
     kepy = tmp_path / "v.kepy"
     with kepygit.KepyGit(kepy) as git:
-        git.commit("a.txt", "one\n")
+        _commit(git, "a.txt", "one\n")
     z = pkg.package_project(kepy, tmp_path / "v.zepy")
     real = pkg.read_project_package(z)
     real["documents"]["a.txt"]["versions"][0]["version"] = 7
@@ -276,3 +285,30 @@ def test_restore_refuses_a_version_it_cannot_rebuild(
 
     with pytest.raises(pkg.PackageError, match="'a.txt' version 7"):
         pkg.restore_project_package(z, tmp_path / "w.kepy", tmp_path / "a")
+
+
+def test_the_author_of_each_version_travels_with_the_package(
+    project: tuple[Path, Path], tmp_path: Path
+) -> None:
+    kepy, assets = project
+    z = pkg.package_project(kepy, tmp_path / "a.zepy", assets_root=assets)
+    back = pkg.read_project_package(z)
+    authors = {
+        v["author"]
+        for doc in back["documents"].values()
+        for v in doc["versions"]
+    }
+    assert authors == {"Ana"}
+
+
+def test_restore_refuses_a_version_that_records_no_author(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    kepy = tmp_path / "n.kepy"
+    with kepygit.KepyGit(kepy) as git:
+        git.commit("a.txt", "one\n")
+    z = pkg.package_project(kepy, tmp_path / "n.zepy")
+    monkeypatch.setattr(pkg, "read_project_package", pkg.read_project_package)
+    with pytest.raises(pkg.PackageError, match="'a.txt' version 1 records no"):
+        pkg.restore_project_package(z, tmp_path / "m.kepy", tmp_path / "b")
+    assert not (tmp_path / "m.kepy").exists()

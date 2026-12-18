@@ -11,6 +11,7 @@ from epy_export._core._style._page_chrome import (
     _content,
     _css_string,
     page_chrome_css,
+    page_chrome_data,
     page_sheet_mm,
 )
 
@@ -104,3 +105,17 @@ def test_a_two_sided_document_swaps_inner_and_outer_margins(monkeypatch):
 
 def test_the_sheet_size_is_published_without_the_css():
     assert page_sheet_mm("corporate", "report") == (215.9, 279.4)
+
+
+def test_the_chrome_data_is_the_identity_without_css():
+    data = page_chrome_data(
+        "corporate", "report", language="es", fields=FIELDS
+    )
+    assert data["footer"]["right"] == "{page} de {pages}"
+    assert data["header"]["right"] == "ESP-001"
+    assert data["first_page"] == "none"
+    assert len(data["sheet_mm"]) == 2 and len(data["margins_mm"]) == 4
+    assert data["header_rule_mm"] > 0 and data["font_pt"] > 0
+    assert all(isinstance(v, str) for v in data["header"].values())
+    assert set(data["rule_rgb"]) <= set(range(256))
+
