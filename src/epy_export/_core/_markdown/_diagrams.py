@@ -13,6 +13,7 @@ The owner is reached through :class:`DiagramOwner`; the binding to
 
 from __future__ import annotations
 
+import html as _html
 import re
 from collections.abc import Collection
 from dataclasses import dataclass
@@ -38,7 +39,8 @@ IMAGE_FORMATS = ("svg", "png", "pdf")
 
 _FENCE_RE = re.compile(
     r"^(?P<indent>[ \t]*)(?P<ticks>`{3,}|~{3,})[ \t]*\{?\.?"
-    r"(?P<kind>[A-Za-z][\w-]*)[^\n}]*\}?[ \t]*\n"
+    r"(?:(?P<owner_form>diagram)[ \t]+)?"
+    r"(?P<kind>[A-Za-z][\w-]*)(?P<rest>[^\n}]*)\}?[ \t]*\n"
     r"(?P<body>.*?)^(?P=indent)(?P=ticks)[ \t]*$",
     re.MULTILINE | re.DOTALL,
 )
@@ -107,6 +109,8 @@ class DiagramBlock:
         start: Offset of the opening fence in the Markdown.
         end: Offset just past the closing fence.
         line: One-based line of the opening fence.
+        caption: The text after the kind in the owner's
+            ``diagram <kind> <caption>`` form; empty in the other forms.
     """
 
     kind: str
@@ -114,6 +118,7 @@ class DiagramBlock:
     start: int
     end: int
     line: int
+    caption: str = ""
 
 
 def refuse_unknown_kind(owner: DiagramOwner, kind: str) -> None:
@@ -133,7 +138,9 @@ def find_blocks(markdown: str, kinds: Collection[str]) -> list[DiagramBlock]:
     """Return the fenced blocks whose language is one of ``kinds``.
 
     A fence with any other language is ordinary code and is left alone.
-    ``{kind}`` and ``{.kind ...}`` attribute forms are read as ``kind``.
+    ``{kind}`` and ``{.kind ...}`` attribute forms are read as ``kind``, and
+    the owner's own ``diagram <kind> <caption>`` form is read with its
+    caption.
     """
     blocks: list[DiagramBlock] = []
     for match in _FENCE_RE.finditer(markdown):
@@ -147,6 +154,11 @@ def find_blocks(markdown: str, kinds: Collection[str]) -> list[DiagramBlock]:
                 start=match.start(),
                 end=match.end(),
                 line=markdown.count("\n", 0, match.start()) + 1,
+                caption=(
+                    match.group("rest").strip()
+                    if match.group("owner_form")
+                    else ""
+                ),
             )
         )
     return blocks
@@ -188,6 +200,11 @@ def expand_blocks(
             block.kind, block.source, identity_id, language
         )
         out.append(markdown[cursor : block.start])
+        if block.caption:
+            html = (
+                f"<figure>{html}<figcaption>"
+                f"{_html.escape(block.caption)}</figcaption></figure>"
+            )
         out.append(f"```{{=html}}\n{html}\n```")
         cursor = block.end
     out.append(markdown[cursor:])
@@ -263,7 +280,7 @@ def expand_blocks_as_images(
                 f"{block.kind} diagram at line {block.line}: {error}"
             ) from error
         out.append(markdown[cursor : block.start])
-        out.append(f"![]({target.as_posix()})")
+        out.append(f"![{block.caption}]({target.as_posix()})")
         cursor = block.end
     out.append(markdown[cursor:])
     return "".join(out)

@@ -167,3 +167,34 @@ def test_expand_as_images_leaves_plain_text_unchanged(tmp_path) -> None:
         dg.expand_blocks_as_images(text, ImageOwner(), "x", "en", tmp_path)
         == text
     )
+
+
+OWNER_FORM = "```diagram flowchart The load path <1>\na --> b\n```\n"
+
+
+def test_the_owners_fence_form_is_read_with_its_caption() -> None:
+    (block,) = dg.find_blocks(OWNER_FORM, ("flowchart",))
+    assert (block.kind, block.source, block.caption) == (
+        "flowchart", "a --> b", "The load path <1>",
+    )
+    (plain,) = dg.find_blocks("```flowchart\na\n```\n", ("flowchart",))
+    assert plain.caption == ""
+
+
+def test_a_captioned_diagram_becomes_a_figure_with_its_caption() -> None:
+    out = dg.expand_blocks(OWNER_FORM, Owner(), "corporate", "es")
+    assert "<figure><svg data-kind='flowchart'>a --> b</svg>" in out
+    assert "<figcaption>The load path &lt;1&gt;</figcaption></figure>" in out
+
+
+def test_a_captioned_diagram_keeps_its_caption_as_an_image() -> None:
+    from pathlib import Path
+
+    class Images(Owner):
+        def diagram_write(self, kind, source, identity_id, language, path):
+            return path
+
+    out = dg.expand_blocks_as_images(
+        OWNER_FORM, Images(), "corporate", "es", Path("figs")
+    )
+    assert out == "![The load path <1>](figs/diagram_1.png)\n"
