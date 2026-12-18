@@ -37,15 +37,17 @@ __all__ = ["ReconcileDialog", "ReconcileError"]
 _BASE = "base"
 _BOTH = "both"
 _MANUAL = "manual"
-_LABELS = {
+_LABELS: dict[str, dict[str, Any]] = {
     "en": {
         "title": "Reconcile versions",
         "clashes": "Clashes",
         "pending": "Pending: {count}",
         "done": "Every clash has a choice.",
         "absent": "(absent)",
-        "side": "Keep the version of {label}",
-        "base": "Keep the common ancestor",
+        "side": "Keep {label}",
+        "mine": "Keep mine",
+        "theirs": "Keep theirs",
+        "base": "Keep the original",
         "both": "Keep both",
         "manual": "Write the value",
         "apply": "Apply",
@@ -54,6 +56,24 @@ _LABELS = {
         "decided": "decided",
         "open": "open",
         "kind": "Kind",
+        "document": "Document {document}, {blocks}",
+        "paragraph": "paragraph {first}",
+        "paragraphs": "paragraphs {first} to {last}",
+        "element": "Element {id} ({name}), field {field}",
+        "element_bare": "Element {id}, field {field}",
+        "version": "version {version}",
+        "unknown": "author not recorded",
+        "side_heading": "{side}: {stamp}",
+        "original": "Original",
+        "label_mine": "Mine",
+        "label_theirs": "Theirs",
+        "kinds": {
+            "modified_both": "Changed on both sides",
+            "added_both": "Added on both sides",
+            "deleted_vs_modified": "Deleted on one side, changed on the other",
+            "renamed": "Renamed",
+            "binary": "Binary value",
+        },
     },
     "es": {
         "title": "Conciliar versiones",
@@ -61,8 +81,10 @@ _LABELS = {
         "pending": "Pendientes: {count}",
         "done": "Todos los choques tienen una decisión.",
         "absent": "(ausente)",
-        "side": "Conservar la versión de {label}",
-        "base": "Conservar el ancestro común",
+        "side": "Conservar {label}",
+        "mine": "Conservar la mía",
+        "theirs": "Conservar la ajena",
+        "base": "Conservar la original",
         "both": "Conservar ambas",
         "manual": "Escribir el valor",
         "apply": "Aplicar",
@@ -71,6 +93,26 @@ _LABELS = {
         "decided": "decidido",
         "open": "abierto",
         "kind": "Tipo",
+        "document": "Documento {document}, {blocks}",
+        "paragraph": "párrafo {first}",
+        "paragraphs": "párrafos {first} a {last}",
+        "element": "Elemento {id} ({name}), campo {field}",
+        "element_bare": "Elemento {id}, campo {field}",
+        "version": "versión {version}",
+        "unknown": "autor no registrado",
+        "side_heading": "{side}: {stamp}",
+        "original": "Original",
+        "label_mine": "Mía",
+        "label_theirs": "Ajena",
+        "kinds": {
+            "modified_both": "Cambiado en ambos lados",
+            "added_both": "Añadido en ambos lados",
+            "deleted_vs_modified": (
+                "Eliminado en un lado y cambiado en el otro"
+            ),
+            "renamed": "Renombrado",
+            "binary": "Valor binario",
+        },
     },
 }
 
@@ -121,6 +163,8 @@ class ReconcileDialog(QDialog):
             )
         self._plan = plan
         self._text = _LABELS[language]
+        self._shown: str | None = None
+        self._radios: dict[str, QRadioButton] = {}
         self._choices: dict[str, str] = {}
         self._manual: dict[str, str] = {}
         self.setWindowTitle(self._text["title"])
@@ -229,6 +273,7 @@ class ReconcileDialog(QDialog):
         self._choices[unit] = choice
         self._refresh_list()
         self._refresh_status()
+        self._sync_radios(unit)
 
     def accept(self) -> None:
         """Hand every choice to the plan, then close; undecided stays open."""
@@ -272,7 +317,8 @@ class ReconcileDialog(QDialog):
                 if unit in self._choices
                 else self._text["open"]
             )
-            item.setText(f"{unit} [{state}]")
+            item.setText(f"{self._describe(self._clash(unit))} [{state}]")
+            item.setToolTip(unit)
 
     def _refresh_status(self) -> None:
         left = len(self.pending())
@@ -287,22 +333,31 @@ class ReconcileDialog(QDialog):
         """Show the values of the clash on ``row`` and its options."""
         while self._detail_layout.count():
             self._detail_layout.takeAt(0).widget().deleteLater()
+        self._radios = {}
         if row < 0:
+            self._shown = None
             return
         unit = str(self._list.item(row).data(Qt.ItemDataRole.UserRole))
+        self._shown = unit
         clash = self._clash(unit)
-        self._detail_layout.addWidget(
-            QLabel(f"{unit} - {self._text['kind']}: {clash.kind}")
+        head = QLabel(
+            f"{self._describe(clash)} - {self._text['kind']}: "
+            f"{self._text['kinds'].get(clash.kind, clash.kind)}"
         )
+        head.setToolTip(f"{unit} ({clash.kind})")
+        head.setWordWrap(True)
+        self._detail_layout.addWidget(head)
         absent = self._text["absent"]
         for label, value in clash.values.items():
-            self._detail_layout.addWidget(QLabel(label))
+            self._detail_layout.addWidget(
+                QLabel(self._side_heading(label, clash.changed_by.get(label)))
+            )
             view = QPlainTextEdit(absent if value is None else value)
             view.setReadOnly(True)
             view.setMaximumHeight(70)
             self._detail_layout.addWidget(view)
         if clash.has_base:
-            self._detail_layout.addWidget(QLabel(_BASE))
+            self._detail_layout.addWidget(QLabel(self._text["original"]))
             ancestor = QPlainTextEdit(
                 absent if clash.base is None else clash.base
             )
@@ -310,7 +365,9 @@ class ReconcileDialog(QDialog):
             ancestor.setMaximumHeight(70)
             self._detail_layout.addWidget(ancestor)
         for choice in self.offered(unit):
-            self._detail_layout.addWidget(self._option(unit, choice))
+            button = self._option(unit, choice)
+            self._radios[choice] = button
+            self._detail_layout.addWidget(button)
         self._manual_edit = QPlainTextEdit(self._manual.get(unit, ""))
         self._manual_edit.setMaximumHeight(70)
         self._manual_edit.textChanged.connect(
@@ -318,8 +375,60 @@ class ReconcileDialog(QDialog):
         )
         self._detail_layout.addWidget(self._manual_edit)
 
+    def _sync_radios(self, unit: str) -> None:
+        """Show a decision made by :meth:`choose` on the open clash."""
+        if unit != self._shown:
+            return
+        chosen = self._choices.get(unit)
+        for choice, button in self._radios.items():
+            blocked = button.blockSignals(True)
+            button.setChecked(choice == chosen)
+            button.blockSignals(blocked)
+
+    def _describe(self, clash: Any) -> str:
+        """Return the human label of a clash; the raw id is a tooltip."""
+        text = self._text
+        if clash.doc_path is not None and clash.blocks:
+            first, last = clash.blocks[0], clash.blocks[-1]
+            blocks = (
+                text["paragraph"].format(first=first)
+                if first == last
+                else text["paragraphs"].format(first=first, last=last)
+            )
+            return text["document"].format(
+                document=clash.doc_path, blocks=blocks
+            )
+        if clash.record is not None and clash.path:
+            brackets = [
+                i for i, part in enumerate(clash.path) if part.startswith("[")
+            ]
+            tail = clash.path[brackets[-1] + 1 :] if brackets else clash.path
+            field = ".".join(tail) or clash.path[-1]
+            name = clash.record.get("name")
+            key = "element" if name else "element_bare"
+            return text[key].format(
+                id=clash.record.get("id"), name=name, field=field
+            )
+        return str(clash.unit)
+
+    def _side_heading(
+        self, label: str, info: dict[str, str | None] | None
+    ) -> str:
+        """Return ``Mine: author, when, version`` for one side."""
+        text = self._text
+        side = text.get(f"label_{label}", label)
+        if not info:
+            return side
+        parts = [info.get("author") or text["unknown"]]
+        if info.get("at"):
+            parts.append(str(info["at"])[:16].replace("T", " "))
+        if info.get("version"):
+            parts.append(text["version"].format(version=info["version"]))
+        stamp = ", ".join(parts)
+        return text["side_heading"].format(side=side, stamp=stamp)
+
     def _option(self, unit: str, choice: str) -> QRadioButton:
-        if choice in (_BASE, _BOTH, _MANUAL):
+        if choice in (_BASE, _BOTH, _MANUAL) or choice in ("mine", "theirs"):
             text = self._text[choice]
         else:
             text = self._text["side"].format(label=choice)
