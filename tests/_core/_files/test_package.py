@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import sqlite3
 from pathlib import Path
 
 import epy_kepygit as kepygit  # noqa: E402 - the sibling the sections are versioned by
@@ -306,7 +307,9 @@ def test_restore_refuses_a_version_that_records_no_author(
 ) -> None:
     kepy = tmp_path / "n.kepy"
     with kepygit.KepyGit(kepy) as git:
-        git.commit("a.txt", "one\n")
+        git.commit("a.txt", "one\n", author="Ana")
+    with sqlite3.connect(kepy) as db:  # an older store wrote no author
+        db.execute("UPDATE kepy_versions SET author = ''")
     z = pkg.package_project(kepy, tmp_path / "n.zepy")
     monkeypatch.setattr(pkg, "read_project_package", pkg.read_project_package)
     with pytest.raises(pkg.PackageError, match="'a.txt' version 1 records no"):

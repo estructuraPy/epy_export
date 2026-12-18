@@ -49,10 +49,23 @@ def diff(db_path: str | Path, path: str, before: int, after: int) -> str:
         return git.diff(path, before, after)
 
 
-def restore(db_path: str | Path, path: str, version: int) -> int:
-    """Append a version with an older version's text; return its number."""
+def restore(
+    db_path: str | Path, path: str, version: int, *, author: str
+) -> int:
+    """Append a version with an older version's text; return its number.
+
+    ``author`` is the user's declared identity; there is no default.
+
+    Raises:
+        ValueError: When ``author`` is blank.
+    """
+    if not author.strip():
+        raise ValueError(
+            "restoring a version needs the author: declare the user's "
+            "identity first"
+        )
     with _store(db_path) as git:
-        return git.restore(path, version).version
+        return git.restore(path, version, author=author).version
 
 
 def version_diff(db_path: str | Path, path: str, version: int) -> str:

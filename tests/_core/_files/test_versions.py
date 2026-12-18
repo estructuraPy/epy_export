@@ -14,8 +14,8 @@ from epy_export._core._files import _versions as v
 def store(tmp_path: Path) -> Path:
     db = tmp_path / "doc.kepy"
     with kepygit.KepyGit(db) as git:
-        git.commit("a.md", "one\n")
-        git.commit("a.md", "one\ntwo\n")
+        git.commit("a.md", "one\n", author="Ana")
+        git.commit("a.md", "one\ntwo\n", author="Ana")
     return db
 
 
@@ -35,7 +35,12 @@ def test_a_version_has_its_full_text_and_diffs(store: Path) -> None:
 def test_restoring_appends_a_new_version_with_the_old_text(
     store: Path,
 ) -> None:
-    number = v.restore(store, "a.md", 1)
+    number = v.restore(store, "a.md", 1, author="Luis")
 
     assert number == 3
     assert v.content(store, "a.md", 3) == "one\n"
+
+
+def test_restoring_without_an_author_is_refused_by_name(store: Path) -> None:
+    with pytest.raises(ValueError, match="needs the author"):
+        v.restore(store, "a.md", 1, author=" ")

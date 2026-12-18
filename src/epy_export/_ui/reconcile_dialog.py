@@ -64,8 +64,8 @@ _LABELS: dict[str, dict[str, Any]] = {
         ),
         "paragraph": "paragraph {first}",
         "paragraphs": "paragraphs {first} to {last}",
-        "element": "Element {id} ({name}), field {field}",
-        "element_bare": "Element {id}, field {field}",
+        "element": "Element {id} ({name}): {field}",
+        "element_bare": "Element {id}: {field}",
         "version": "version {version}",
         "unknown": "author not recorded",
         "side_heading": "{side}: {stamp}",
@@ -104,8 +104,8 @@ _LABELS: dict[str, dict[str, Any]] = {
         ),
         "paragraph": "párrafo {first}",
         "paragraphs": "párrafos {first} a {last}",
-        "element": "Elemento {id} ({name}), campo {field}",
-        "element_bare": "Elemento {id}, campo {field}",
+        "element": "Elemento {id} ({name}): {field}",
+        "element_bare": "Elemento {id}: {field}",
         "version": "versión {version}",
         "unknown": "autor no registrado",
         "side_heading": "{side}: {stamp}",
@@ -403,12 +403,42 @@ class ReconcileDialog(QDialog):
             button = self._option(unit, choice)
             self._radios[choice] = button
             self._detail_layout.addWidget(button)
-        self._manual_edit = QPlainTextEdit(self._manual.get(unit, ""))
-        self._manual_edit.setMaximumHeight(70)
+        self._manual_edit = self._manual_editor(clash, unit)
         self._manual_edit.textChanged.connect(
             lambda: self._typed(unit)
         )
         self._detail_layout.addWidget(self._manual_edit)
+
+    def _manual_editor(
+        self, clash: Any, unit: str
+    ) -> QLineEdit | QPlainTextEdit:
+        """Return the editor of the manual value: one line for a scalar.
+
+        A scalar field gets the single-line editor of the value fields,
+        with the declared unit as its hint; only a document clash needs the
+        multi-line box.
+        """
+        text = self._manual.get(unit, "")
+        if clash.doc_path is None:
+            line = QLineEdit(text)
+            line.setPlaceholderText(getattr(clash, "field_unit", None) or "")
+            return line
+        box = QPlainTextEdit(text)
+        box.setMaximumHeight(70)
+        return box
+
+    def _set_manual(self, text: str) -> None:
+        """Put ``text`` in the manual editor, whichever kind it is."""
+        if isinstance(self._manual_edit, QLineEdit):
+            self._manual_edit.setText(text)
+        else:
+            self._manual_edit.setPlainText(text)
+
+    def _manual_text(self) -> str:
+        """Return the text of the manual editor, whichever kind it is."""
+        if isinstance(self._manual_edit, QLineEdit):
+            return self._manual_edit.text()
+        return self._manual_edit.toPlainText()
 
     @staticmethod
     def _read_only(clash: Any, text: str) -> QLineEdit | QPlainTextEdit:
@@ -438,7 +468,7 @@ class ReconcileDialog(QDialog):
             button.blockSignals(blocked)
         if chosen == _MANUAL:
             blocked = self._manual_edit.blockSignals(True)
-            self._manual_edit.setPlainText(self._manual[unit])
+            self._set_manual(self._manual[unit])
             self._manual_edit.blockSignals(blocked)
 
     @staticmethod
@@ -551,7 +581,7 @@ class ReconcileDialog(QDialog):
 
     def _typed(self, unit: str) -> None:
         """Follow the manual text; it counts while its option is chosen."""
-        text = self._manual_edit.toPlainText()
+        text = self._manual_text()
         self._manual[unit] = text
         if not self._manual_button.isChecked():
             return
