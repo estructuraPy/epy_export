@@ -10,15 +10,18 @@ the translation does not know is refused by its key path.
 from __future__ import annotations
 
 from collections.abc import Mapping
+from typing import Any
 
 from epy_export._core._style._css import Declarations, num
-from epy_export._core._style._door import layout_error
+from epy_export._core._style._door import layout_error, table_spec
 from epy_export._core._style._headings import WEIGHT
 from epy_export._core._style._reader import StyleReader
 from epy_export._core._style._registry import rhythm
 
 __all__ = ["callout_rules", "hex_colour", "table_rules"]
 
+PT_PER_MM = 72 / 25.4
+"""Points in a millimetre: the owner resolves rules and padding in mm."""
 TABLE_RULES = {
     "booktabs": "booktabs",
     "horizontal": "horizontal",
@@ -62,41 +65,61 @@ def _declared_pen(reader: StyleReader, name: str) -> str:
     return f"{num(pt)}pt solid {colour}"
 
 
-def _pens(reader: StyleReader) -> dict[str, str]:
-    """Return the top/head/inner/bottom pens of the table style.
-
-    ``rule_pt`` always gives the plain pens in the table-rule colour; an
-    identity that declares ``ruling`` names every pen and so replaces them.
-    """
+def _plain_pens(reader: StyleReader, spec: Any) -> dict[str, str]:
+    """Return the plain pens of a resolved table style, in the rule colour."""
     ink = reader.palette_var("table_rule")
-    outer = f"{num(reader.number('tables.rule_pt.outer'))}pt solid {ink}"
-    inner = f"{num(reader.number('tables.rule_pt.inner'))}pt solid {ink}"
-    head_pt = reader.number("tables.rule_pt.head")
-    plain = {
+    outer = f"{num(spec.outer_rule_mm * PT_PER_MM)}pt solid {ink}"
+    inner = f"{num(spec.inner_rule_mm * PT_PER_MM)}pt solid {ink}"
+    head = spec.head_rule_mm * PT_PER_MM
+    return {
         "top": outer,
         "bottom": outer,
         "inner": inner,
-        "head": f"{num(head_pt)}pt solid {ink}" if head_pt else inner,
+        "head": f"{num(head)}pt solid {ink}" if head else inner,
     }
-    if reader.maybe("tables.ruling") is None:
-        return plain
+
+
+def _pens(reader: StyleReader, spec: Any) -> dict[str, str]:
+    """Return the top/head/inner/bottom pens of the table style.
+
+    The resolved ``rule_pt`` always gives the plain pens in the table-rule
+    colour; an identity that declares ``ruling`` names every pen and so
+    replaces them.
+    """
+    if not spec.hand_ruled:
+        return _plain_pens(reader, spec)
     return {name: _declared_pen(reader, name) for name in PEN_NAMES}
+
+
+def _allowed(
+    reader: StyleReader, path: str, value: str, allowed: Mapping[str, str]
+) -> str:
+    """Return ``allowed[value]``, or refuse ``value`` naming its key path."""
+    if value not in allowed:
+        raise layout_error(
+            f"layout {reader.layout_id!r}: {path}: {value!r} is not one "
+            f"of {sorted(allowed)}"
+        )
+    return allowed[value]
 
 
 def table_rules(reader: StyleReader) -> list[tuple[str, Declarations]]:
     """Return the ``(selector, declarations)`` of the table treatment.
 
-    The face is the ``table`` role's own (``ROLE_SELECTORS`` in the
-    stylesheet), so a handwritten identity sets its tables in its table
-    font.
+    The treatment is the owner's resolved ``table_spec`` (read through the
+    recording view, so the leaves it reads count as consumed); the face is
+    the ``table`` role's own (``ROLE_SELECTORS`` in the stylesheet), so a
+    handwritten identity sets its tables in its table font.
     """
-    mode = reader.choice("tables.rules", TABLE_RULES)
-    head_style = reader.choice("tables.head_style", HEAD_STYLES)
-    weight = reader.choice("tables.head_weight", WEIGHT)
-    stripe = reader.boolean("tables.stripe")
-    pad_x = reader.number("tables.cell_pad_pt.x")
-    pad_y = reader.number("tables.cell_pad_pt.y")
-    pens = _pens(reader)
+    spec = table_spec(reader.recorded())
+    mode = _allowed(reader, "tables.rules", spec.rules, TABLE_RULES)
+    head_style = _allowed(
+        reader, "tables.head_style", spec.head_style, HEAD_STYLES
+    )
+    weight = _allowed(reader, "tables.head_weight", spec.head_weight, WEIGHT)
+    pad_x = spec.cell_pad_x_mm * PT_PER_MM
+    pad_y = spec.cell_pad_y_mm * PT_PER_MM
+    pens = _pens(reader, spec)
     rules: list[tuple[str, Declarations]] = [
         ("table, th, td", [("color", reader.palette_var("table_ink"))]),
         (
@@ -120,7 +143,7 @@ def table_rules(reader: StyleReader) -> list[tuple[str, Declarations]]:
             ("color", reader.palette_var("table_head_ink")),
         ]
     rules.append(("thead th", head))
-    if stripe:
+    if spec.stripe_fill is not None:
         rules.append(
             (
                 "tbody tr:nth-child(even) td",

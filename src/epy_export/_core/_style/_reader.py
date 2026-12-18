@@ -8,16 +8,67 @@ announced and ignored. A key that is absent is refused by its path.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from typing import Any, TypeVar
 
 from epy_export._core._style._css import role_var
 from epy_export._core._style._door import layout_error
+from epy_export._core._style._registry import CONSUMED, STYLE, classify
 
 __all__ = ["StyleReader"]
 
 _ABSENT = object()
 _T = TypeVar("_T")
+
+
+class _Recorded(Mapping[str, Any]):
+    """A read-only view of a style node that records the leaves handed out.
+
+    The owner's resolvers (``table_spec`` and the like) read a style
+    through this view, so the leaves they read count as consumed exactly
+    as the leaves read through :class:`StyleReader` do. A resolver also
+    reads leaves this translation leaves to a later stage (the registry
+    says so); those are not counted as consumed.
+    """
+
+    def __init__(
+        self,
+        node: Mapping[str, Any],
+        path: str,
+        sink: set[str],
+        layout_id: str,
+    ):
+        self._node = node
+        self._path = path
+        self._sink = sink
+        self._layout_id = layout_id
+
+    def __contains__(self, key: object) -> bool:
+        return key in self._node
+
+    def __getitem__(self, key: str) -> Any:
+        path = f"{self._path}.{key}" if self._path else key
+        if key not in self._node:
+            raise layout_error(
+                f"layout {self._layout_id!r}: {path}: required key is missing"
+            )
+        value = self._node[key]
+        if isinstance(value, Mapping):
+            return _Recorded(value, path, self._sink, self._layout_id)
+        entry = classify(path)
+        counted = entry is not None and (entry.group, entry.reader) == (
+            CONSUMED,
+            STYLE,
+        )
+        if counted:
+            self._sink.add(path)
+        return value
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(self._node)
+
+    def __len__(self) -> int:
+        return len(self._node)
 
 
 class StyleReader:
@@ -37,6 +88,10 @@ class StyleReader:
             )
         self.layout_id = layout_id
         self._paths: set[str] = set()
+
+    def recorded(self) -> Mapping[str, Any]:
+        """Return the style as a view that records every leaf it hands out."""
+        return _Recorded(self._style, "", self._paths, self.layout_id)
 
     @property
     def paths(self) -> frozenset[str]:
