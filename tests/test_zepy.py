@@ -308,3 +308,39 @@ def test_first_markdown_refuses_a_package_without_markdown(
     archive = zepy.pack(folder, tmp_path / "case.zepy")
     with pytest.raises(ValueError, match="no Markdown"):
         zepy.first_markdown(archive)
+
+
+def test_pack_leaves_out_what_the_caller_excludes_and_records_it(
+    tmp_path: Path,
+) -> None:
+    folder = _folder(tmp_path)
+    (folder / "internal").mkdir()
+    (folder / "internal" / "cache.bin").write_bytes(b"x")
+    (folder / "internal" / "deep").mkdir()
+    (folder / "internal" / "deep" / "more.bin").write_bytes(b"y")
+    (folder / "notes.tmp").write_bytes(b"z")
+    target = zepy.pack(
+        folder,
+        tmp_path / "case.zepy",
+        exclude=["internal/*", "*.tmp"],
+    )
+    manifest = zepy.read_manifest(target)
+    assert sorted(manifest["files"]) == ["figures/one.png", "report.md"]
+    assert manifest["exclude"] == ["internal/*", "*.tmp"]
+    assert manifest["excluded"] == [
+        "internal/cache.bin",
+        "internal/deep/more.bin",
+        "notes.tmp",
+    ]
+    with zipfile.ZipFile(target) as archive:
+        assert not any(n.startswith("internal") for n in archive.namelist())
+    assert zepy.verify(target) == []
+
+
+def test_pack_excludes_nothing_unless_the_caller_says_so(
+    tmp_path: Path,
+) -> None:
+    target = zepy.pack(_folder(tmp_path), tmp_path / "case.zepy")
+    manifest = zepy.read_manifest(target)
+    assert manifest["exclude"] == [] and manifest["excluded"] == []
+    assert sorted(manifest["files"]) == ["figures/one.png", "report.md"]
