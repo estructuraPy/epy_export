@@ -74,7 +74,11 @@
     {"path": "callouts.title_weight", "css": "font-weight of the callout title", "req": "REQ-X15"},
     {"path": "callouts.title_case", "css": "text-transform of the callout title", "req": "REQ-X15"},
     {"path": "callouts.keep_whole", "css": "break-inside of the callout", "req": "REQ-X15"},
-    {"path": "callouts.colors.*", "css": "colour of each callout kind", "req": "REQ-X15"}
+    {"path": "callouts.colors.*", "css": "colour of each callout kind", "req": "REQ-X15"},
+    {"path": "callouts.pad_y_em", "css": "vertical padding of the callout, when the layout declares it", "req": "REQ-X15"},
+    {"path": "callouts.pad_x_em", "css": "horizontal padding of the callout, when the layout declares it", "req": "REQ-X15"},
+    {"path": "callouts.gap_em", "css": "vertical margin around the callout, when the layout declares it", "req": "REQ-X15"},
+    {"path": "callouts.box_border_em", "css": "border width of a box callout, when the layout declares it", "req": "REQ-X15"}
   ],
   "deferred": [
     {"path": "fonts.*.last_resort", "stage": "X3", "req": "REQ-X7", "reason": "the door plans a glyph onto the last-resort face when the companion lacks it; the stylesheet wraps companion runs only and does not yet load this third face"},
@@ -119,6 +123,7 @@
     {"path": "references.entries"}
   ],
   "redundant": [
-    {"path": "handwriting.**", "reason": "restates which roles use the handwriting font; engine X derives that from fonts.*"}
+    {"path": "handwriting.**", "reason": "restates which roles use the handwriting font; engine X derives that from fonts.*"},
+    {"path": "tables.keep_with_heading", "reason": "opt-in table placement of the LaTeX engine (epy_docs): a table is kept with its heading by the LaTeX float rules; the CSS engine X has no such placement and does not apply it"}
   ]
 }

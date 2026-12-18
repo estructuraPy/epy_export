@@ -196,6 +196,7 @@ from epy_export._core._style._identity_read import (
 )
 from epy_export._core._style._page_chrome import (
     page_chrome_css,
+    page_chrome_data,
     page_sheet_mm,
 )
 from epy_export._core._style._pick import pick as pick_theme
@@ -465,6 +466,7 @@ __all__ = [
     "parse_header_cells",
     "parse_path_list",
     "page_chrome_css",
+    "page_chrome_data",
     "page_sheet_mm",
     "pick_theme",
     "primary_placeholder",

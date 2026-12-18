@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Any
 
 import pytest
@@ -328,8 +329,13 @@ def test_the_kind_is_plain_and_each_side_shows_who_and_when(
     ]
     assert labels[0] == "Element W-12 (Masonry wall W-12), field thickness"
     assert labels[1] == "Changed on both sides"
-    assert "Mine: Ana, 2026-12-17 10:03, version 3" in labels
-    assert "Theirs: Eva, 2026-12-17 10:03, version 3" in labels
+    local = (
+        datetime.fromisoformat("2026-12-17T10:03:11+00:00")
+        .astimezone()
+        .strftime("%Y-%m-%d %H:%M")
+    )
+    assert f"Mine: Ana, {local}, version 3" in labels
+    assert f"Theirs: Eva, {local}, version 3" in labels
     assert "Original" in labels
 
 
@@ -408,13 +414,23 @@ def _texts(box) -> list[str]:
     ]
 
 
-def test_a_declared_field_shows_its_unit_and_precision() -> None:
+def _declared_plan(**declared) -> Plan:
+    plan = _suite_plan()
+    for name, value in declared.items():
+        setattr(plan.clashes[0], name, value)
+    return plan
+
+
+def test_a_declared_field_shows_its_unit_precision_and_label() -> None:
     box = rd.ReconcileDialog(
-        _suite_plan(),
+        _declared_plan(
+            field_unit="m", field_decimals=2, field_label="Wall thickness"
+        ),
         language="en",
-        field_declarations={"thickness": {"unit": "m", "decimals": 2}},
     )
     assert _texts(box)[:3] == ["0.20 m", "0.25 m", "0.15 m"]
+    head = box._detail_layout.itemAt(0).widget().text()
+    assert head == "Element W-12 (Masonry wall W-12), field Wall thickness"
     box.deleteLater()
 
 
@@ -435,18 +451,25 @@ def test_a_declared_field_holding_text_or_a_flag_is_left_alone() -> None:
         ],
         sides=("a", "b"),
     )
-    box = rd.ReconcileDialog(
-        plan, language="en",
-        field_declarations={"thickness": {"unit": "m", "decimals": 2}},
-    )
+    plan.clashes[0].field_unit = "m"
+    plan.clashes[0].field_decimals = 2
+    box = rd.ReconcileDialog(plan, language="en")
     assert _texts(box)[:3] == ["hello", "true", "[1]"]
     box.deleteLater()
 
 
-def test_a_declaration_without_unit_or_decimals_is_refused_by_name() -> None:
-    with pytest.raises(rd.ReconcileError, match="'thickness'"):
-        rd.ReconcileDialog(
-            Plan([]),
-            language="en",
-            field_declarations={"thickness": {"unit": "m"}},
-        )
+def test_a_stored_instant_without_an_offset_is_shown_as_written() -> None:
+    assert rd._local_time("2026-12-17T10:03:11") == "2026-12-17 10:03"
+
+
+def test_a_document_clash_names_the_section_of_its_paragraphs() -> None:
+    plan = _suite_plan()
+    plan.clashes[1].heading = "Design loads"
+    box = rd.ReconcileDialog(plan, language="en")
+    assert box._list.item(1).text().startswith(
+        "Document memoria, section Design loads, paragraphs 3 to 4"
+    )
+    box.deleteLater()
+    es = rd.ReconcileDialog(plan, language="es")
+    assert "sección Design loads" in es._list.item(1).text()
+    es.deleteLater()
