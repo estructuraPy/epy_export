@@ -13,7 +13,11 @@ from collections.abc import Mapping
 from typing import Any
 
 from epy_export._core._style._css import Declarations, num
-from epy_export._core._style._door import layout_error, table_spec
+from epy_export._core._style._door import (
+    callout_look,
+    layout_error,
+    table_spec,
+)
 from epy_export._core._style._headings import WEIGHT
 from epy_export._core._style._reader import StyleReader
 from epy_export._core._style._registry import rhythm
@@ -173,24 +177,32 @@ def _callout_body(
 
 
 def callout_rules(reader: StyleReader) -> list[tuple[str, Declarations]]:
-    """Return the ``(selector, declarations)`` of every callout kind."""
-    style = reader.choice("callouts.style", CALLOUT_STYLES)
-    radius = reader.number("callouts.radius_pt")
-    bar_pt = reader.number("callouts.bar_pt")
+    """Return the ``(selector, declarations)`` of every callout kind.
+
+    Each kind is the owner's language-free ``callout_look`` (read through
+    the recording view). The fill opacity is the one leaf it blends away,
+    so the layout's own ``callouts.fill_alpha`` is read beside it.
+    """
+    view = reader.recorded()
     alpha = reader.number("callouts.fill_alpha")
-    weight = reader.choice("callouts.title_weight", WEIGHT)
-    case = reader.choice("callouts.title_case", TITLE_CASE)
-    keep = reader.maybe("callouts.keep_whole") is not None and reader.boolean(
-        "callouts.keep_whole"
+    kinds = reader.children("callouts.colors")
+    for kind in kinds:  # a malformed colour is refused before it is resolved
+        hex_colour(reader.get(f"callouts.colors.{kind}"))
+    looks = {kind: callout_look(view, kind) for kind in kinds}
+    first = looks[kinds[0]]
+    style = _allowed(reader, "callouts.style", first.style, CALLOUT_STYLES)
+    weight = _allowed(
+        reader, "callouts.title_weight", first.title_weight, WEIGHT
+    )
+    case = _allowed(
+        reader, "callouts.title_case", first.title_case, TITLE_CASE
     )
     ratios = rhythm()
 
     def token(name: str) -> float:
         """Return the layout's own ratio, else the engine's rhythm one."""
-        declared = reader.maybe(f"callouts.{name}")
-        return ratios[f"callout_{name}"] if declared is None else (
-            reader.number(f"callouts.{name}")
-        )
+        declared = getattr(first, name)
+        return ratios[f"callout_{name}"] if declared is None else declared
 
     box_pt = f"{num(token('box_border_em'))}em"
     base: list[tuple[str, str]] = [
@@ -199,17 +211,19 @@ def callout_rules(reader: StyleReader) -> list[tuple[str, Declarations]]:
             f"{num(token('pad_y_em'))}em {num(token('pad_x_em'))}em",
         ),
         ("margin", f"{num(token('gap_em'))}em 0"),
-        ("border-radius", f"{num(radius)}pt"),
+        ("border-radius", f"{num(first.radius_mm * PT_PER_MM)}pt"),
     ]
-    if keep:
+    if first.keep_whole:
         base.append(("break-inside", "avoid"))
     rules: list[tuple[str, Declarations]] = [(".callout", base)]
-    for kind in reader.children("callouts.colors"):
-        colour = hex_colour(reader.get(f"callouts.colors.{kind}"))
+    for kind, look in looks.items():
+        colour = hex_colour(list(look.color))
         rules.append(
             (
                 f".callout-{kind}",
-                _callout_body(style, colour, alpha, bar_pt, box_pt),
+                _callout_body(
+                    style, colour, alpha, look.bar_mm * PT_PER_MM, box_pt
+                ),
             )
         )
         rules.append(

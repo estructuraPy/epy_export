@@ -46,6 +46,10 @@ class _Recorded(Mapping[str, Any]):
     def __contains__(self, key: object) -> bool:
         return key in self._node
 
+    def get(self, key: str, default: Any = None) -> Any:
+        """Return ``self[key]``, or ``default`` when the key is absent."""
+        return self[key] if key in self._node else default
+
     def __getitem__(self, key: str) -> Any:
         path = f"{self._path}.{key}" if self._path else key
         if key not in self._node:
