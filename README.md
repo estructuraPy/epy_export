@@ -26,7 +26,7 @@ A fix to any one of those reached the others only if somebody remembered.
 
 ```
 pip install epy_export           # front matter, the engine registry
-pip install epy_export[pdf]      # + stamping (pypdf, reportlab, Pillow)
+pip install epy_export[pdf]      # + stamping (PyMuPDF, Pillow)
 pip install epy_export[qt]       # + the headless print plumbing
 ```
 

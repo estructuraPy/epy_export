@@ -3,7 +3,7 @@
 Two invariants, and both are load-bearing rather than tidy.
 
 **No heavy import at module level.** A caller who only wants to read a
-document's front matter must not pay for Qt, pypdf, reportlab or Pillow.
+document's front matter must not pay for Qt, PyMuPDF or Pillow.
 The extras exist precisely so they can be absent.
 
 **No sibling import at module level.** epy_reports imports epy_export,
@@ -23,8 +23,7 @@ from pathlib import Path
 
 BLOCKED = (
     "PySide6",
-    "pypdf",
-    "reportlab",
+    "pymupdf",
     "PIL",
     "epy_reports",
     "epy_slides",

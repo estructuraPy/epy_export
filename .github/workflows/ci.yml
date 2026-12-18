@@ -109,7 +109,7 @@ jobs:
           done
           echo "$HOME/bin" >> "$GITHUB_PATH"
       # Every extra, not just dev: pyright resolves imports against what
-      # is installed, and this tree imports pypdf, reportlab, Pillow and
+      # is installed, and this tree imports PyMuPDF, Pillow and
       # PySide6 behind extras. With a thinner install the job would fail
       # on unresolved imports that are not type errors at all.
       - name: Install package + every extra

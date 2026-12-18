@@ -22,7 +22,7 @@ library loads on a machine with none of the family installed and still
 says what would be needed. That is also what keeps the dependency graph
 a tree: applications import this, this imports no application.
 
-**Nothing here imports Qt or pypdf at module level either.** The heavy
+**Nothing here imports Qt or PyMuPDF at module level either.** The heavy
 work lives behind extras (``epy_export[pdf]``, ``epy_export[qt]``) and
 is imported inside the functions that need it, so a caller who only
 wants to read a document's front matter pays nothing for the rest.
