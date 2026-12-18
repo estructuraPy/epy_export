@@ -384,3 +384,15 @@ def test_a_choice_made_by_code_checks_its_radio_at_once(suite_dialog) -> None:
 def test_spanish_labels_are_complete() -> None:
     assert set(rd._LABELS["es"]) == set(rd._LABELS["en"])
     assert set(rd._LABELS["es"]["kinds"]) == set(rd._LABELS["en"]["kinds"])
+
+
+def test_a_manual_value_chosen_by_code_is_shown_in_the_open_clash(
+    suite_dialog,
+) -> None:
+    unit = "state:project/model/walls/[W-12]/thickness"
+    suite_dialog.choose(unit, "manual", "0.22")
+    assert suite_dialog._manual_edit.toPlainText() == "0.22"
+    assert [r.text() for r in _radios(suite_dialog) if r.isChecked()] == [
+        "Write the value"
+    ]
+    assert suite_dialog.choices() == {unit: "manual"}
