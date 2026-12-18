@@ -12,7 +12,9 @@ from epy_export._core._runtime import pin_system_icu
 
 pin_system_icu()
 
+from PySide6.QtCore import Qt  # noqa: E402
 from PySide6.QtWidgets import (  # noqa: E402
+    QLineEdit,
     QPlainTextEdit,
     QRadioButton,
 )
@@ -148,7 +150,11 @@ def _texts(dialog) -> list[str]:
     """Return the read-only texts now laid out in the detail pane."""
     layout = dialog._detail_layout
     widgets = [layout.itemAt(i).widget() for i in range(layout.count())]
-    return [w.toPlainText() for w in widgets if isinstance(w, QPlainTextEdit)]
+    return [
+        w.text() if isinstance(w, QLineEdit) else w.toPlainText()
+        for w in widgets
+        if isinstance(w, (QLineEdit, QPlainTextEdit))
+    ]
 
 
 def test_the_detail_shows_each_side_the_ancestor_and_the_options(
@@ -405,15 +411,6 @@ def test_a_manual_value_chosen_by_code_is_shown_in_the_open_clash(
     assert suite_dialog.choices() == {unit: "manual"}
 
 
-def _texts(box) -> list[str]:
-    layout = box._detail_layout
-    return [
-        layout.itemAt(i).widget().toPlainText()
-        for i in range(layout.count())
-        if hasattr(layout.itemAt(i).widget(), "toPlainText")
-    ]
-
-
 def _declared_plan(**declared) -> Plan:
     plan = _suite_plan()
     for name, value in declared.items():
@@ -473,3 +470,51 @@ def test_a_document_clash_names_the_section_of_its_paragraphs() -> None:
     es = rd.ReconcileDialog(plan, language="es")
     assert "sección Design loads" in es._list.item(1).text()
     es.deleteLater()
+
+
+def test_a_scalar_is_one_read_only_line_and_prose_keeps_its_box(
+    suite_dialog,
+) -> None:
+    layout = suite_dialog._detail_layout
+    kinds = [type(layout.itemAt(i).widget()) for i in range(layout.count())]
+    assert kinds.count(QLineEdit) == 3  # mine, theirs, the original
+    assert all(
+        layout.itemAt(i).widget().isReadOnly()
+        for i in range(layout.count())
+        if isinstance(layout.itemAt(i).widget(), QLineEdit)
+    )
+    suite_dialog._list.setCurrentRow(1)  # the document clash
+    layout = suite_dialog._detail_layout
+    boxes = [
+        layout.itemAt(i).widget()
+        for i in range(layout.count())
+        if isinstance(layout.itemAt(i).widget(), QPlainTextEdit)
+    ]
+    assert len(boxes) >= 3 and boxes[0].isReadOnly()
+
+
+def test_a_scalar_that_spans_lines_keeps_the_box() -> None:
+    plan = Plan(
+        [
+            Clash(
+                "u",
+                "modified_both",
+                {"a": "x\ny", "b": "z"},
+                {"a": "1", "b": "2"},
+            )
+        ],
+        sides=("a", "b"),
+    )
+    box = rd.ReconcileDialog(plan, language="en")
+    assert isinstance(box._detail_layout.itemAt(3).widget(), QPlainTextEdit)
+    box.deleteLater()
+
+
+def test_the_clash_list_wraps_its_rows_and_has_no_horizontal_scrollbar(
+    suite_dialog,
+) -> None:
+    lst = suite_dialog._list
+    assert lst.wordWrap()
+    assert lst.horizontalScrollBarPolicy() == (
+        Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+    )

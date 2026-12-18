@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
     QDialog,
     QDialogButtonBox,
     QLabel,
+    QLineEdit,
     QListWidget,
     QListWidgetItem,
     QPlainTextEdit,
@@ -190,8 +191,14 @@ class ReconcileDialog(QDialog):
         self.setWindowTitle(self._text["title"])
 
         self._list = QListWidget(self)
+        self._list.setWordWrap(True)
+        self._list.setTextElideMode(Qt.TextElideMode.ElideNone)
+        self._list.setHorizontalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+        )
         self._detail = QWidget(self)
         self._detail_layout = QVBoxLayout(self._detail)
+        self._detail_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
         self._status = QLabel(self)
         self._buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok
@@ -376,22 +383,22 @@ class ReconcileDialog(QDialog):
             self._detail_layout.addWidget(
                 QLabel(self._side_heading(label, clash.changed_by.get(label)))
             )
-            view = QPlainTextEdit(
-                absent if value is None else self._display(clash, value)
+            self._detail_layout.addWidget(
+                self._read_only(
+                    clash,
+                    absent if value is None else self._display(clash, value),
+                )
             )
-            view.setReadOnly(True)
-            view.setMaximumHeight(70)
-            self._detail_layout.addWidget(view)
         if clash.has_base:
             self._detail_layout.addWidget(QLabel(self._text["original"]))
-            ancestor = QPlainTextEdit(
-                absent
-                if clash.base is None
-                else self._display(clash, clash.base)
+            self._detail_layout.addWidget(
+                self._read_only(
+                    clash,
+                    absent
+                    if clash.base is None
+                    else self._display(clash, clash.base),
+                )
             )
-            ancestor.setReadOnly(True)
-            ancestor.setMaximumHeight(70)
-            self._detail_layout.addWidget(ancestor)
         for choice in self.offered(unit):
             button = self._option(unit, choice)
             self._radios[choice] = button
@@ -402,6 +409,23 @@ class ReconcileDialog(QDialog):
             lambda: self._typed(unit)
         )
         self._detail_layout.addWidget(self._manual_edit)
+
+    @staticmethod
+    def _read_only(clash: Any, text: str) -> QLineEdit | QPlainTextEdit:
+        """Return a read-only field: one line for a scalar, a box for prose.
+
+        Only a document clash, or a value that already spans lines, needs
+        the multi-line box.
+        """
+        if clash.doc_path is None and "\n" not in text:
+            line = QLineEdit(text)
+            line.setReadOnly(True)
+            line.setCursorPosition(0)
+            return line
+        box = QPlainTextEdit(text)
+        box.setReadOnly(True)
+        box.setMaximumHeight(70)
+        return box
 
     def _sync_radios(self, unit: str) -> None:
         """Show a decision made by :meth:`choose` on the open clash."""
