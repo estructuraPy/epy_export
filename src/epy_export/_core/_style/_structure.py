@@ -10,7 +10,7 @@ the translation does not know is refused by its key path.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any
+from typing import Any, TypeVar
 
 from epy_export._core._style._css import Declarations, num
 from epy_export._core._style._door import (
@@ -95,9 +95,12 @@ def _pens(reader: StyleReader, spec: Any) -> dict[str, str]:
     return {name: _declared_pen(reader, name) for name in PEN_NAMES}
 
 
+_T = TypeVar("_T")
+
+
 def _allowed(
-    reader: StyleReader, path: str, value: str, allowed: Mapping[str, str]
-) -> str:
+    reader: StyleReader, path: str, value: str, allowed: Mapping[str, _T]
+) -> _T:
     """Return ``allowed[value]``, or refuse ``value`` naming its key path."""
     if value not in allowed:
         raise layout_error(
