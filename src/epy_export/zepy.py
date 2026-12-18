@@ -11,6 +11,7 @@ SHA-256; :func:`verify` recomputes them rather than trusting the package.
 
 from __future__ import annotations
 
+import fnmatch
 import hashlib
 import json
 import zipfile
@@ -43,8 +44,11 @@ def _digest(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def _members(folder: Path) -> list[tuple[Path, str]]:
+def _members(
+    folder: Path, exclude: tuple[str, ...]
+) -> tuple[list[tuple[Path, str]], list[str]]:
     members: list[tuple[Path, str]] = []
+    excluded: list[str] = []
     for path in sorted(folder.rglob("*")):
         relative = path.relative_to(folder)
         if any(part in _SKIP_DIRS for part in relative.parts):
@@ -56,8 +60,12 @@ def _members(folder: Path) -> list[tuple[Path, str]]:
             ".part",
         }:
             continue
-        members.append((path, relative.as_posix()))
-    return members
+        name = relative.as_posix()
+        if any(fnmatch.fnmatchcase(name, pattern) for pattern in exclude):
+            excluded.append(name)
+            continue
+        members.append((path, name))
+    return members, excluded
 
 
 def pack(
@@ -72,6 +80,7 @@ def pack(
     formats: tuple[str, ...] | list[str] = (),
     version: str = "",
     metadata: dict[str, Any] | None = None,
+    exclude: tuple[str, ...] | list[str] = (),
 ) -> Path:
     """Package ``folder`` as a ``.zepy`` and return the archive path.
 
@@ -86,13 +95,20 @@ def pack(
         formats: Formats included in the package.
         version: Optional version label (for example a timestamp).
         metadata: Extra JSON-serialisable fields.
+        exclude: Glob patterns, relative to ``folder`` with ``/`` as the
+            separator, of members to leave out (``*`` also crosses
+            folders, so ``internal/*`` leaves out a whole folder). The
+            caller declares them; there are no default patterns. The
+            manifest records the patterns (``exclude``) and every member
+            they left out (``excluded``).
     """
     source = Path(folder)
     if not source.is_dir():
         raise FileNotFoundError(f"folder not found: {source}")
     output = Path(target)
     output.parent.mkdir(parents=True, exist_ok=True)
-    members = _members(source)
+    patterns = tuple(exclude)
+    members, excluded = _members(source, patterns)
     files: dict[str, dict[str, Any]] = {}
     payloads: list[tuple[str, bytes]] = []
     for path, name in members:
@@ -117,6 +133,8 @@ def pack(
         "written_at": datetime.now(timezone.utc).isoformat(
             timespec="seconds"
         ),
+        "exclude": list(patterns),
+        "excluded": excluded,
         "files": files,
     }
     if metadata:
