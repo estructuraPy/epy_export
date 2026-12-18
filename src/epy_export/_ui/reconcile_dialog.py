@@ -384,6 +384,10 @@ class ReconcileDialog(QDialog):
             blocked = button.blockSignals(True)
             button.setChecked(choice == chosen)
             button.blockSignals(blocked)
+        if chosen == _MANUAL:
+            blocked = self._manual_edit.blockSignals(True)
+            self._manual_edit.setPlainText(self._manual[unit])
+            self._manual_edit.blockSignals(blocked)
 
     def _describe(self, clash: Any) -> str:
         """Return the human label of a clash; the raw id is a tooltip."""
