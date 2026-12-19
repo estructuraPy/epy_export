@@ -7,35 +7,17 @@ identities are not read here: ePy Docs owns them.
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from typing import Any
+
+from epy_kepygit.epy_suite_connect import write_epyson
 
 __all__ = ["list_user_theme_files", "write_user_theme_json"]
 
 
-def _emit(value: Any, level: int) -> str:
-    """Serialize ``value`` indented, keeping each leaf object on one line.
-
-    A leaf object holds only scalars, so it is written inline; any object
-    that holds another object is expanded, one member per line.
-    """
-    if not isinstance(value, dict) or not any(
-        isinstance(item, dict | list) for item in value.values()
-    ):
-        return json.dumps(value, ensure_ascii=False, separators=(", ", ": "))
-    pad = "  " * (level + 1)
-    members = [
-        f"{pad}{json.dumps(key, ensure_ascii=False)}: "
-        f"{_emit(item, level + 1)}"
-        for key, item in value.items()
-    ]
-    return "{\n" + ",\n".join(members) + "\n" + "  " * level + "}"
-
-
 def write_user_theme_json(path: Path, payload: dict[str, Any]) -> None:
     """Serialize ``payload`` as JSON, leaf objects inline, to ``path``."""
-    path.write_text(_emit(payload, 0) + "\n", encoding="utf-8")
+    write_epyson(path, payload)
 
 
 def list_user_theme_files(directory: Path) -> list[Path]:

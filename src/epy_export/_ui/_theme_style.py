@@ -21,11 +21,12 @@ converted by hand. Nothing here imports Qt.
 
 from __future__ import annotations
 
-import json
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
+
+from epy_kepygit.epy_suite_connect import dumps_epyson
 
 __all__ = [
     "CALLOUT_KINDS",
@@ -473,21 +474,6 @@ def identity_values(
     return typography, callouts
 
 
-def _emit(value: object, indent: int) -> str:
-    """Serialise ``value``: leaf objects on one line, containers expanded."""
-    if not isinstance(value, Mapping) or all(
-        not isinstance(item, Mapping | list) for item in value.values()
-    ):
-        return json.dumps(value, ensure_ascii=False, separators=(", ", ": "))
-    pad = " " * (indent + 2)
-    lines = [
-        f"{pad}{json.dumps(key, ensure_ascii=False)}: "
-        f"{_emit(item, indent + 2)}"
-        for key, item in value.items()
-    ]
-    return "{\n" + ",\n".join(lines) + "\n" + " " * indent + "}"
-
-
 def dump_theme(payload: Mapping[str, Any]) -> str:
     """Serialise a stored theme with every leaf object on one line."""
-    return _emit(payload, 0) + "\n"
+    return dumps_epyson(dict(payload))

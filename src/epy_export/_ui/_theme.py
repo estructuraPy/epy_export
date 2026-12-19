@@ -24,6 +24,8 @@ import re
 from pathlib import Path
 from typing import Any
 
+from epy_kepygit.epy_suite_connect import read_epyson
+
 from epy_export._core._style._appearance import CustomTile
 from epy_export._core._style._door import layout_display_name, list_layout_ids
 from epy_export._core._style._identity_css import identity_css
@@ -268,7 +270,11 @@ def read_theme_file(path: Path) -> UserTheme:
     """
     where = path.name
     try:
-        raw = json.loads(path.read_text(encoding="utf-8"))
+        raw = (
+            read_epyson(path)
+            if path.suffix == ".epyson"
+            else json.loads(path.read_text(encoding="utf-8"))
+        )
     except (OSError, ValueError) as error:
         raise ThemeError(
             f"{where}: cannot be read as a theme: {error}"

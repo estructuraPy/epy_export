@@ -6,6 +6,7 @@ import json
 
 import pytest
 
+from epy_export._core._loaders import SETTINGS
 from epy_export._core._markdown import _snippets as snippets
 from epy_export._core._markdown._snippets import Label, SnippetError
 
@@ -114,7 +115,7 @@ def test_an_inserted_image_carries_its_label_and_width() -> None:
 
 def test_the_declared_file_is_plain_json_with_its_audit_fields() -> None:
     data = json.loads(
-        (snippets.SETTINGS / "snippets.epyson").read_text(encoding="utf-8")
+        (SETTINGS / "snippets.epyson").read_text(encoding="utf-8")
     )
 
     assert data["config_id"] == "snippets"

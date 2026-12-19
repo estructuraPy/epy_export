@@ -9,7 +9,6 @@ speaker notes.
 
 from __future__ import annotations
 
-import json
 from collections.abc import Mapping, Sequence
 from functools import cache
 from pathlib import Path
@@ -25,6 +24,7 @@ from pptx.slide import Slide, SlideLayout
 from pptx.text.text import TextFrame
 from pptx.util import Emu
 
+from epy_export._core._loaders import read_config
 from epy_export._core._markdown._media import image_alt, image_source
 from epy_export._core._markdown._media_table import TableData
 from epy_export._core._markdown._pptx_model import SlideSpec
@@ -32,19 +32,13 @@ from epy_export._core._markdown._pptx_text import Format, Pen
 
 __all__ = ["PptxWriter"]
 
-_FILE = (
-    Path(__file__).resolve().parents[2]
-    / "_config"
-    / "_templates"
-    / "markdown_pptx.epyson"
-)
 _EMU_PER_INCH = 914400
 Frame = tuple[int, int, int, int]
 
 
 @cache
 def _config() -> Mapping[str, Any]:
-    data: Mapping[str, Any] = json.loads(_FILE.read_text(encoding="utf-8"))
+    data: Mapping[str, Any] = read_config("_templates", "markdown_pptx")
     return data
 
 

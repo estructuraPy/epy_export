@@ -14,7 +14,6 @@ Office Math for equations, images. What is approximated is stated in
 from __future__ import annotations
 
 import io
-import json
 import re
 from abc import ABC, abstractmethod
 from collections.abc import Mapping, Sequence
@@ -47,6 +46,7 @@ from pygments.lexers import get_lexer_by_name
 from pygments.styles import get_style_by_name
 from pygments.util import ClassNotFound
 
+from epy_export._core._loaders import read_config
 from epy_export._core._markdown._cite_formatter import BibliographyRow
 from epy_export._core._markdown._cite_formatter import Run as CiteRun
 from epy_export._core._markdown._docx_omml import latex_to_omml
@@ -55,12 +55,6 @@ from epy_export._core._markdown._media_table import read_table
 
 __all__ = ["DocxWriter", "ensure_style"]
 
-_FILE = (
-    Path(__file__).resolve().parents[2]
-    / "_config"
-    / "_templates"
-    / "markdown_docx.epyson"
-)
 _PAGE_BREAK = re.compile(r'class="[^"]*page-break')
 _BR = re.compile(r"^<br\s*/?>$", re.IGNORECASE)
 _SIZE = re.compile(r"^(\d+(?:\.\d+)?)(px|%|cm|mm|in|pt)?$")
@@ -87,8 +81,7 @@ _CHARACTER_STYLES = ("Verbatim Char", "Footnote Reference", "Hyperlink")
 
 @cache
 def _config() -> Mapping[str, Any]:
-    data: Mapping[str, Any] = json.loads(_FILE.read_text(encoding="utf-8"))
-    return data
+    return read_config("_templates", "markdown_docx")
 
 
 def ensure_style(document: DocxDocument, name: str) -> str:

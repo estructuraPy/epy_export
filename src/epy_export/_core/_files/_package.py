@@ -23,6 +23,7 @@ from typing import Any, cast
 
 from epy_export import zepy
 from epy_export._core._backends import load_backend
+from epy_export._core._loaders import read_setting
 
 __all__ = [
     "PackageError",
@@ -33,7 +34,6 @@ __all__ = [
 ]
 
 BACKEND = "epy_kepygit"
-SETTINGS = Path(__file__).resolve().parents[2] / "_config" / "_settings"
 
 
 class PackageError(ValueError):
@@ -41,8 +41,7 @@ class PackageError(ValueError):
 
 
 def _config() -> dict[str, Any]:
-    text = (SETTINGS / "project_package.epyson").read_text(encoding="utf-8")
-    return cast("dict[str, Any]", json.loads(text))
+    return read_setting("project_package")
 
 
 def schema_version() -> int:

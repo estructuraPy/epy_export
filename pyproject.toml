@@ -27,6 +27,10 @@ qt = ["PySide6>=6.6"]
 # epy_docs is commercial and not on PyPI: install it from its own index;
 # without it a diagram is refused by name, never skipped.
 docs = ["epy_docs"]
+# epy_kepygit owns the single .epyson/.epyx reader and writer and the config
+# store. It is private and non-PyPI like epy_docs: install it from its own
+# index; the config readers import it at run time.
+config = ["epy_kepygit"]
 # The in-process Markdown engine (HTML, DOCX, slides, PPTX) that replaced Pandoc.
 markdown = [
     "markdown-it-py>=3.0",
