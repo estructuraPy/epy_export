@@ -30,10 +30,33 @@ class Owner:
             raise ValueError("token 'bad' is not allowed")
 
     def diagram_html(
-        self, kind: str, source: str, identity_id: str, language: str
+        self,
+        kind: str,
+        source: str,
+        identity_id: str,
+        language: str,
+        *,
+        searchable: bool = False,
     ) -> str:
         self.calls.append((kind, source, identity_id, language))
+        if searchable:
+            return f"<svg data-kind='{kind}'><text>{source}</text></svg>"
         return f"<svg data-kind='{kind}'>{source}</svg>"
+
+
+def test_a_searchable_expansion_asks_the_owner_for_text_as_text():
+    out = dg.expand_blocks(
+        "```flowchart\na --> b\n```",
+        Owner(),
+        "academic",
+        "en",
+        searchable=True,
+    )
+
+    assert "<text>a --&gt; b</text>" in out or "<text>a --> b</text>" in out
+    assert "<text>" not in dg.expand_blocks(
+        "```flowchart\na --> b\n```", Owner(), "academic", "en"
+    )
 
 
 DOC = """# T
@@ -175,7 +198,9 @@ OWNER_FORM = "```diagram flowchart The load path <1>\na --> b\n```\n"
 def test_the_owners_fence_form_is_read_with_its_caption() -> None:
     (block,) = dg.find_blocks(OWNER_FORM, ("flowchart",))
     assert (block.kind, block.source, block.caption) == (
-        "flowchart", "a --> b", "The load path <1>",
+        "flowchart",
+        "a --> b",
+        "The load path <1>",
     )
     (plain,) = dg.find_blocks("```flowchart\na\n```\n", ("flowchart",))
     assert plain.caption == ""

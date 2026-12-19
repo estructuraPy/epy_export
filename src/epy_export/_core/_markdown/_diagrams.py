@@ -78,9 +78,20 @@ class DiagramOwner(Protocol):
         ...
 
     def diagram_html(
-        self, kind: str, source: str, identity_id: str, language: str
+        self,
+        kind: str,
+        source: str,
+        identity_id: str,
+        language: str,
+        *,
+        searchable: bool = False,
     ) -> str:
-        """Return a static, offline HTML fragment for the diagram."""
+        """Return a static, offline HTML fragment for the diagram.
+
+        With ``searchable`` the drawing keeps its text as text (a subset of
+        the identity font is embedded), so a PDF printed from it can be
+        searched and copied.
+        """
         ...
 
 
@@ -176,12 +187,19 @@ def fence(owner: DiagramOwner, kind: str, source: str) -> str:
 
 
 def expand_blocks(
-    markdown: str, owner: DiagramOwner, identity_id: str, language: str
+    markdown: str,
+    owner: DiagramOwner,
+    identity_id: str,
+    language: str,
+    *,
+    searchable: bool = False,
 ) -> str:
     """Replace every diagram block by the owner's static HTML.
 
     The replacement is a raw-HTML fence, which the HTML and Qt-print paths
     pass through untouched. No block means the text comes back unchanged.
+    With ``searchable`` the owner draws the text as text, kept as text (and
+    searchable) in a printed PDF.
 
     Raises:
         DiagramError: Naming the line and kind of a block the owner rejects.
@@ -196,9 +214,18 @@ def expand_blocks(
             raise DiagramError(
                 f"{block.kind} diagram at line {block.line}: {error}"
             ) from error
-        html = owner.diagram_html(
-            block.kind, block.source, identity_id, language
-        )
+        if searchable:
+            html = owner.diagram_html(
+                block.kind,
+                block.source,
+                identity_id,
+                language,
+                searchable=True,
+            )
+        else:
+            html = owner.diagram_html(
+                block.kind, block.source, identity_id, language
+            )
         out.append(markdown[cursor : block.start])
         if block.caption:
             html = (

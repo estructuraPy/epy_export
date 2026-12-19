@@ -44,7 +44,8 @@ def _bind(names: tuple[str, ...]) -> object:
         owner = importlib.import_module(OWNER_MODULE)
     except ImportError as error:
         raise DiagramError(
-            f"the diagram owner {OWNER_MODULE} cannot be imported: {error}"
+            f"epy_docs diagram renderer not installed: {OWNER_MODULE} "
+            f"cannot be imported ({error}); install the epy_export[docs] extra"
         ) from error
     missing = [name for name in names if not hasattr(owner, name)]
     if missing:
