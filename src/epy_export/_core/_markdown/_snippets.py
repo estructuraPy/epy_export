@@ -14,12 +14,12 @@ finds labels. The front-matter helpers live in ``_core/_frontmatter``.
 
 from __future__ import annotations
 
-import json
 import re
 from dataclasses import dataclass
 from functools import lru_cache
-from pathlib import Path
 from typing import Any
+
+from epy_export._core._loaders import read_setting
 
 __all__ = [
     "Label",
@@ -34,7 +34,6 @@ __all__ = [
     "template",
 ]
 
-SETTINGS = Path(__file__).resolve().parents[2] / "_config" / "_settings"
 LANGUAGES = ("es", "en")
 
 
@@ -52,9 +51,7 @@ class Label:
 
 @lru_cache(maxsize=1)
 def _data() -> dict[str, Any]:
-    return json.loads(
-        (SETTINGS / "snippets.epyson").read_text(encoding="utf-8")
-    )
+    return read_setting("snippets")
 
 
 @lru_cache(maxsize=1)

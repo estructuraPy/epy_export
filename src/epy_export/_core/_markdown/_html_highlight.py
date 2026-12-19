@@ -9,30 +9,23 @@ anchor, so a stylesheet written for one reads the other.
 from __future__ import annotations
 
 import html
-import json
 from collections.abc import Mapping
 from functools import cache
-from pathlib import Path
 from typing import Any
 
 from pygments.lexers import get_lexer_by_name
 from pygments.token import Keyword, _TokenType
 from pygments.util import ClassNotFound
 
+from epy_export._core._loaders import read_config
+
 __all__ = ["highlight_lines", "language_known"]
 
-_FILE = (
-    Path(__file__).resolve().parents[2]
-    / "_config"
-    / "_mappings"
-    / "markdown_highlight.epyson"
-)
 
 
 @cache
 def _data() -> Mapping[str, Any]:
-    data: Mapping[str, Any] = json.loads(_FILE.read_text(encoding="utf-8"))
-    return data
+    return read_config("_mappings", "markdown_highlight")
 
 
 def language_known(name: str) -> bool:

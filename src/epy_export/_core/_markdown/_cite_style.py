@@ -9,21 +9,16 @@ declare.
 
 from __future__ import annotations
 
-import json
 from collections.abc import Mapping
 from functools import cache
 from pathlib import Path
 from typing import Any
 from xml.etree import ElementTree
 
+from epy_export._core._loaders import read_config
+
 __all__ = ["StyleError", "StyleSet", "load_styles"]
 
-_FILE = (
-    Path(__file__).resolve().parents[2]
-    / "_config"
-    / "_citations"
-    / "markdown_citation_styles.epyson"
-)
 _KINDS = {"numeric", "author-date", "author"}
 _SHAPES = ("article", "book", "chapter", "misc")
 
@@ -133,4 +128,4 @@ class StyleSet:
 @cache
 def load_styles() -> StyleSet:
     """Read the declared styles (once)."""
-    return StyleSet(json.loads(_FILE.read_text(encoding="utf-8")))
+    return StyleSet(read_config("_citations", "markdown_citation_styles"))

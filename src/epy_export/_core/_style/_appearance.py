@@ -21,13 +21,13 @@ in ``epy_export._ui._thumbnails``.
 
 from __future__ import annotations
 
-import json
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from functools import cache
 from pathlib import Path
 from typing import Any
 
+from epy_export._core._loaders import read_setting
 from epy_export._core._style import _door
 
 __all__ = [
@@ -50,7 +50,6 @@ __all__ = [
     "label",
 ]
 
-SETTINGS = Path(__file__).resolve().parents[2] / "_config" / "_settings"
 IDENTITY = "identity"
 FORMAT = "format"
 AXES = (IDENTITY, FORMAT)
@@ -230,9 +229,7 @@ class FormatLook:
 
 
 def _read(stem: str) -> dict[str, Any]:
-    return json.loads(
-        (SETTINGS / f"{stem}.epyson").read_text(encoding="utf-8")
-    )
+    return read_setting(stem)
 
 
 def identity_ids() -> tuple[str, ...]:

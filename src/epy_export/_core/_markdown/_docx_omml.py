@@ -11,32 +11,25 @@ unusual symbol never stops an export.
 
 from __future__ import annotations
 
-import json
 import re
 from collections.abc import Mapping
 from functools import cache
-from pathlib import Path
 from typing import Any
 
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.oxml.xmlchemy import BaseOxmlElement
 
+from epy_export._core._loaders import read_config
+
 __all__ = ["latex_to_omml"]
 
-_FILE = (
-    Path(__file__).resolve().parents[2]
-    / "_config"
-    / "_mappings"
-    / "markdown_latex_symbols.epyson"
-)
 _TOKEN = re.compile(r"\\(?:[A-Za-z]+|.)|[{}^_&']|\s+|[^\\{}^_&'\s]")
 
 
 @cache
 def _data() -> Mapping[str, Any]:
-    data: Mapping[str, Any] = json.loads(_FILE.read_text(encoding="utf-8"))
-    return data
+    return read_config("_mappings", "markdown_latex_symbols")
 
 
 def _m(tag: str, **attrs: str) -> BaseOxmlElement:
