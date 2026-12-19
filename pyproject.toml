@@ -23,6 +23,10 @@ dependencies = []
 # What each engine actually needs, so a caller pays only for what it uses.
 pdf = ["PyMuPDF>=1.24", "Pillow>=10.0"]
 qt = ["PySide6>=6.6"]
+# The diagram renderer (one owner of the vocabulary and the drawing).
+# epy_docs is commercial and not on PyPI: install it from its own index;
+# without it a diagram is refused by name, never skipped.
+docs = ["epy_docs"]
 # The in-process Markdown engine (HTML, DOCX, slides, PPTX) that replaced Pandoc.
 markdown = [
     "markdown-it-py>=3.0",
@@ -47,14 +51,13 @@ dev = [
     "python-pptx>=1.0",
 ]
 
-# NOTE: epy_reports, epy_slides, epy_papers and epy_docs are NOT declared
-# here, in either dependencies or an extra. They are the BACKENDS this
-# library dispatches to, reached by module name at call time and reported
-# absent by name. epy_docs in particular is a commercial, non-PyPI
-# package; naming it in an extra would make `pip install epy_export[docs]`
-# resolve against whatever public index happens to answer -- a
-# dependency-confusion vector. The same reasoning is written into
-# epy_reports' and epy_slides' own pyproject files.
+# NOTE: epy_reports, epy_slides and epy_papers are NOT declared here: they
+# are BACKENDS this library dispatches to by module name at call time and
+# reports absent by name. epy_docs IS declared, as the optional ``docs``
+# extra, because the diagram path imports it at run time. It is commercial
+# and non-PyPI: install it from its own index, and do not resolve the extra
+# against a public index (a same-named public package would be a
+# dependency-confusion vector).
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/epy_export"]
