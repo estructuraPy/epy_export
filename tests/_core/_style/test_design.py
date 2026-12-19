@@ -71,6 +71,16 @@ def test_the_sections_are_written_in_their_own_order() -> None:
     assert "#1a7f37" in css
 
 
+def test_a_scroll_box_exists_on_the_screen_and_never_in_print() -> None:
+    """Chromium paints a scrollbar track and arrows in a printed PDF."""
+    css = _design.design_css(_VARS, "t", scope="", sections=("flow",))
+
+    outside, _, screen = css.partition("@media screen {")
+    assert "overflow-x" not in outside
+    assert screen.count("overflow-x: auto") == 3
+    assert "@media print" not in css
+
+
 def test_a_section_the_caller_leaves_out_is_not_written() -> None:
     css = _design.design_css(
         _VARS, "t", scope="", sections=("components", "disclosure")

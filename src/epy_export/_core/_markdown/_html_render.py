@@ -30,6 +30,7 @@ __all__ = ["install", "runs_html"]
 _PLAIN_PIXELS = re.compile(r"^\d+(?:\.\d+)?(?:px)?$")
 _PERCENT = re.compile(r"^(\d+(?:\.\d+)?)%$")
 _RESERVED = {"src", "alt", "title", "width", "height"}
+_BREAK_AFTER = re.compile(r"[_.,\[]")
 
 
 def _esc(text: str) -> str:
@@ -199,6 +200,16 @@ def _fence(
     return f"<pre{cls}><code>{_esc(token.content)}</code></pre>\n"
 
 
+def _breakable(escaped: str) -> str:
+    """Offer a line break after ``_``, ``.``, ``,`` and ``[`` of a code span.
+
+    An inline code span has no spaces, so a long one would otherwise move to
+    the next line whole (leaving a justified line gapped) or be cut in the
+    middle of a word. These are the only places it may break.
+    """
+    return _BREAK_AFTER.sub(lambda found: found.group(0) + "<wbr>", escaped)
+
+
 def _code_inline(
     self: RendererHTML,
     tokens: Sequence[Token],
@@ -210,7 +221,10 @@ def _code_inline(
     raw = token.meta.get("raw") if token.meta else None
     if raw is not None:
         return token.content if raw == "html" else ""
-    return f"<code{self.renderAttrs(token)}>{_esc(token.content)}</code>"
+    return (
+        f"<code{self.renderAttrs(token)}>{_breakable(_esc(token.content))}"
+        "</code>"
+    )
 
 
 def _link_open(

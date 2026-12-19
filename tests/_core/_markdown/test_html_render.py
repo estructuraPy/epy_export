@@ -101,3 +101,14 @@ def test_nested_task_items_close_their_own_label() -> None:
     assert html.count("</label></li>") == 3
     assert html.count("</label>") == 3
     assert "<li>plain</li>" in html
+
+
+def test_a_code_span_breaks_only_after_underscore_dot_comma_bracket() -> None:
+    html = _p("Call `render_function(Mapping[str, Any]).x` and `plain`.\n")
+
+    assert (
+        "<code>render_<wbr>function(Mapping[<wbr>str,<wbr> Any]).<wbr>x"
+        "</code>" in html
+    )
+    assert "<code>plain</code>" in html
+    assert "<wbr>" not in _p("```\nrender_function\n```\n")

@@ -120,8 +120,11 @@ def test_the_private_identities_keep_their_stylesheet_byte_for_byte() -> None:
     every page format; the font file directory is not part of the digest.
     The digests of ``corporate`` with comic, letter, magazine, memo and
     quotation were retaken when the stylesheet began to follow the heading
-    numbering those formats declare (they number no heading); nothing else
-    of either identity changed.
+    numbering those formats declare (they number no heading). All digests
+    were retaken when print typesetting changed for every identity: a scroll
+    box only on screen, code blocks never justified, a justified body keeps
+    its last line at the start and sets a paragraph holding code ragged;
+    nothing else of either identity changed.
     """
     stored = json.loads(DIGESTS.read_text(encoding="utf-8"))
     formats = [None, *_door.list_document_profile_ids()]

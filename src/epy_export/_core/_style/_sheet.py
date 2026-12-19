@@ -158,16 +158,24 @@ def _role_rules(reader: StyleReader) -> list[tuple[str, Declarations]]:
             ("font-variant-numeric", f"var(--epy-numeric-{key}, normal)"),
         ]
         if role == "body":
+            align = reader.choice("type_scale.body.align", BODY_ALIGN)
             declarations += [
                 ("font-size", "var(--epy-size-body)"),
                 ("line-height", "var(--epy-leading-body)"),
                 ("color", reader.palette_var("ink")),
-                (
-                    "text-align",
-                    reader.choice("type_scale.body.align", BODY_ALIGN),
-                ),
+                ("text-align", align),
             ]
             selector = "body"
+            if align == "justify":
+                # Only whole lines are justified: a last line, or a line
+                # that ends at a break, stays at the start.
+                declarations.append(("text-align-last", "start"))
+                # An inline code span does not break, so a justified line
+                # holding one stretches its word gaps: such a paragraph is
+                # set ragged-right instead.
+                rules.append(
+                    ("p:has(code), li:has(code)", [("text-align", "left")])
+                )
         else:
             if role in TEXT_SCALES:
                 declarations += [
@@ -205,6 +213,9 @@ def _code_block_rules(reader: StyleReader) -> list[tuple[str, Declarations]]:
                 ("font-size", "var(--epy-size-code)"),
                 ("line-height", "var(--epy-leading-code)"),
                 ("font-style", "italic" if italic else "normal"),
+                # Code is never justified, whatever the body inherits.
+                ("text-align", "left"),
+                ("text-align-last", "left"),
             ],
         )
     ]

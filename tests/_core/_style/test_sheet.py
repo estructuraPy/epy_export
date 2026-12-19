@@ -134,7 +134,28 @@ def test_the_body_takes_size_leading_alignment_and_ink_from_the_layout(
         "line-height": "var(--epy-leading-body)",
         "color": "var(--epy-ink)",
         "text-align": body["align"],
+        **(
+            {"text-align-last": "start"}
+            if body["align"] == "justify"
+            else {}
+        ),
     }
+
+
+@pytest.mark.parametrize("layout_id", LAYOUT_IDS)
+def test_a_justified_body_sets_paragraphs_with_inline_code_ragged(
+    layout_id: str,
+    layouts: Mapping[str, Mapping[str, Any]],
+    sheets: Mapping[str, StyleSheet],
+) -> None:
+    """A code span does not break, so its line would stretch its gaps."""
+    justified = layouts[layout_id]["type_scale"]["body"]["align"] == "justify"
+    rules = dict(parse_css(sheets[layout_id].css))
+    ragged = rules.get("p:has(code), li:has(code)")
+
+    assert (
+        (ragged == {"text-align": "left"}) if justified else (ragged is None)
+    )
 
 
 @pytest.mark.parametrize("layout_id", LAYOUT_IDS)
@@ -323,9 +344,8 @@ the rules of that kind and is not an error."""
 
 
 def _required(path: str) -> bool:
-    return (
-        path not in OPTIONAL
-        and not path.startswith((*LATER, DECLARED_KINDS))
+    return path not in OPTIONAL and not path.startswith(
+        (*LATER, DECLARED_KINDS)
     )
 
 
@@ -544,6 +564,8 @@ def test_block_code_follows_the_layout_that_declares_it(
         "font-size": "var(--epy-size-code)",
         "line-height": "var(--epy-leading-code)",
         "font-style": "italic" if block["italic"] else "normal",
+        "text-align": "left",
+        "text-align-last": "left",
     }
 
 

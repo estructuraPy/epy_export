@@ -515,10 +515,17 @@ def _flow(c: _Colours, s: str) -> str:
   display: block; font-size: 0.85em; opacity: 0.85; margin-top: 0.25em;
 }}
 {s}table {{ max-width: 100%; }}
-{s}.table-wrap {{ max-width: 100%; overflow-x: auto; }}
-{s}pre, {s}code {{ max-width: 100%; overflow-x: auto; }}
-{s}.math, {s}.katex, {s}.katex-display {{ max-width: 100%; overflow-x: auto; }}
+{s}.table-wrap {{ max-width: 100%; }}
+{s}pre, {s}code {{ max-width: 100%; }}
+{s}.math, {s}.katex, {s}.katex-display {{ max-width: 100%; }}
 {s}.katex-display {{ display: block; }}
+/* A scroll box is a screen idea: in print Chromium would paint its
+   scrollbar track and arrows beside every wide block. */
+@media screen {{
+  {s}.table-wrap {{ overflow-x: auto; }}
+  {s}pre, {s}code {{ overflow-x: auto; }}
+  {s}.math, {s}.katex, {s}.katex-display {{ overflow-x: auto; }}
+}}
 """
 
 
