@@ -96,3 +96,60 @@ def test_citation_options_pass_a_house_style_as_a_path(tmp_path):
     meta = {"bibliography": "r.bib", "citation-style": "house.csl"}
     house = tmp_path / "house.csl"
     assert _options(meta, house, tmp_path) == (tmp_path / "r.bib", house)
+
+
+# -- the one citation reading of the family (E2-37) -------------------------
+
+
+def test_a_document_path_reads_against_the_document_and_needs_a_file(tmp_path):
+    from epy_export._core._style._identity_read import document_path
+
+    refs = tmp_path / "refs.bib"
+    refs.write_text("", encoding="utf-8")
+    assert document_path("refs.bib", tmp_path) == refs.resolve()
+    assert document_path(str(refs), None) == refs
+    assert document_path("absent.bib", tmp_path) is None
+
+
+def test_every_short_name_stands_for_a_declared_style():
+    from epy_export._core._markdown._cite_style import load_styles
+    from epy_export._core._style._identity_read import citation_aliases
+
+    aliases = citation_aliases()
+    assert aliases["chicago"] == "chicago-author-date"
+    assert set(aliases.values()) <= set(load_styles().names)
+
+
+def test_a_style_value_resolves_to_an_id_a_file_or_nothing(tmp_path):
+    from epy_export._core._markdown._cite_style import load_styles
+    from epy_export._core._style._identity_read import citation_style
+
+    assert citation_style(None, None) == load_styles().default
+    assert citation_style(" MLA ", None) == "modern-language-association"
+    assert citation_style("nature", None) == "nature"
+    named = tmp_path / "csl_apa.csl"
+    named.write_text("<style/>", encoding="utf-8")
+    assert citation_style("csl_apa.csl", tmp_path) == "apa"
+    house = tmp_path / "house.csl"
+    house.write_text("<style/>", encoding="utf-8")
+    assert citation_style("house.csl", tmp_path) == house.resolve()
+    assert citation_style("absent.csl", tmp_path) is None
+
+
+def test_document_citations_need_a_bibliography_then_read_the_first_style_key(
+    tmp_path,
+):
+    from epy_export._core._style._identity_read import document_citations
+
+    assert document_citations({}, tmp_path) == (None, None)
+    assert document_citations({"bibliography": "absent.bib"}, tmp_path) == (
+        None,
+        None,
+    )
+    (tmp_path / "refs.bib").write_text("", encoding="utf-8")
+    bib = (tmp_path / "refs.bib").resolve()
+    meta = {"bibliography": "refs.bib", "citation-style": "apa", "csl": "ieee"}
+    assert document_citations(meta, tmp_path) == (bib, "ieee")
+    assert document_citations(
+        meta, tmp_path, style_keys=("citation-style", "csl")
+    ) == (bib, "apa")

@@ -268,3 +268,35 @@ def test_the_document_component_helpers_are_public() -> None:
         "write_user_theme_json",
     ):
         assert name in door.__all__
+
+
+def test_every_name_a_consumer_takes_from_the_facade_is_on_the_door() -> None:
+    """A consumer reaches the family through the door only.
+
+    epy_books, epy_papers and epy_reports took stamping, backends, identity,
+    chrome and the export dialog from the facade; the door now offers each
+    of them, as the same object. The facade's engine ``available`` is the
+    door's ``engine_available``: the door's own ``available`` answers for an
+    application, not an engine.
+    """
+    import epy_export
+    from epy_export import epy_suite_connect as door
+
+    shared = (
+        "BackendUnavailableError", "DOCUMENT_TYPES", "EngineUnavailableError",
+        "ORGANIZATION", "RenderOptions", "add_footer", "add_header",
+        "add_metadata", "add_page_background", "add_watermark", "append_pdf",
+        "appearances", "apply_chrome", "eval_js", "extract_anchor_pages",
+        "load_backend", "pin_system_icu", "prepend_pdf", "render",
+        "require_pdfs", "write_text_atomic",
+    )
+    for name in shared:
+        assert getattr(door, name) is getattr(epy_export, name), name
+        assert name in door.__all__
+    assert door.engine_available is epy_export.available
+    assert door.engine_available is not door.available
+    assert door.DocsExportDialog is epy_export.DocsExportDialog
+    assert door.RenderWorker is epy_export.RenderWorker
+    assert {"engine_available", "DocsExportDialog", "RenderWorker"} <= set(
+        door.__all__
+    )
