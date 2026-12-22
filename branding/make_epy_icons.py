@@ -35,12 +35,20 @@ APPS = {
 }
 
 
+#: Bold faces tried in order, by file name: Pillow looks a bare name up in
+#: the font folders of the running system (Windows and Linux alike).
+FONT_NAMES = (
+    "seguibl.ttf", "segoeuib.ttf", "arialbd.ttf", "DejaVuSans-Bold.ttf",
+)
+
+
 def _font(size: int) -> ImageFont.FreeTypeFont:
-    for name in ("seguibl.ttf", "segoeuib.ttf", "arialbd.ttf"):
-        candidate = Path("C:/Windows/Fonts") / name
-        if candidate.is_file():
-            return ImageFont.truetype(str(candidate), size)
-    return ImageFont.load_default()
+    for name in FONT_NAMES:
+        try:
+            return ImageFont.truetype(name, size)
+        except OSError:
+            continue
+    raise SystemExit(f"no bold font found on this system; tried {FONT_NAMES}")
 
 
 def _gradient() -> Image.Image:

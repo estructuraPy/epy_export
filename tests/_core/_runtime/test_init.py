@@ -15,6 +15,8 @@ from __future__ import annotations
 
 import sys
 import warnings
+from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -82,6 +84,7 @@ def test_pinning_is_a_noop_when_the_system_dll_is_absent(
 
     monkeypatch.delitem(sys.modules, "PySide6.QtCore", raising=False)
     monkeypatch.setattr(_runtime.sys, "platform", "win32")
+    monkeypatch.setattr(_runtime, "_system_directory", lambda: Path("sys32"))
     monkeypatch.setattr(_runtime.Path, "is_file", lambda self: False)
     pin_system_icu()  # must not raise
 
@@ -98,6 +101,64 @@ def test_pinning_is_a_noop_when_the_preload_itself_fails(
 
     monkeypatch.delitem(sys.modules, "PySide6.QtCore", raising=False)
     monkeypatch.setattr(_runtime.sys, "platform", "win32")
+    monkeypatch.setattr(_runtime, "_system_directory", lambda: Path("sys32"))
     monkeypatch.setattr(_runtime.Path, "is_file", lambda self: True)
     monkeypatch.setattr(ctypes, "WinDLL", _raise, raising=False)
     pin_system_icu()  # must not raise
+
+
+class _Kernel32:
+    """Stands in for ``kernel32``: writes ``answer`` and returns its length."""
+
+    def __init__(self, answer: str) -> None:
+        self.answer = answer
+
+    def GetSystemDirectoryW(self, buffer: Any, size: int) -> int:  # noqa: N802
+        assert size > len(self.answer)
+        buffer.value = self.answer
+        return len(self.answer)
+
+
+def test_the_system_directory_is_the_one_windows_reports(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import ctypes
+
+    from epy_export._core import _runtime
+
+    answer = str(Path("os_root") / "System32")
+    monkeypatch.setattr(
+        ctypes, "WinDLL", lambda name: _Kernel32(answer), raising=False
+    )
+    assert _runtime._system_directory() == Path(answer)
+
+
+def test_no_reported_system_directory_is_refused_by_name(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import ctypes
+
+    from epy_export._core import _runtime
+
+    monkeypatch.setattr(
+        ctypes, "WinDLL", lambda name: _Kernel32(""), raising=False
+    )
+    with pytest.raises(RuntimeError, match="no system directory"):
+        _runtime._system_directory()
+
+
+def test_the_pin_preloads_the_icu_of_the_reported_directory(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import ctypes
+
+    from epy_export._core import _runtime
+
+    loaded: list[str] = []
+    monkeypatch.delitem(sys.modules, "PySide6.QtCore", raising=False)
+    monkeypatch.setattr(_runtime.sys, "platform", "win32")
+    monkeypatch.setattr(_runtime, "_system_directory", lambda: Path("sys32"))
+    monkeypatch.setattr(_runtime.Path, "is_file", lambda self: True)
+    monkeypatch.setattr(ctypes, "WinDLL", loaded.append, raising=False)
+    pin_system_icu()
+    assert loaded == [str(Path("sys32") / "icuuc.dll")]
