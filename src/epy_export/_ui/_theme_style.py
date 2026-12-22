@@ -26,8 +26,6 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from epy_kepygit.epy_suite_connect import dumps_epyson
-
 __all__ = [
     "CALLOUT_KINDS",
     "FONT_KEYS",
@@ -476,4 +474,6 @@ def identity_values(
 
 def dump_theme(payload: Mapping[str, Any]) -> str:
     """Serialise a stored theme with every leaf object on one line."""
+    from epy_kepygit.epy_suite_connect import dumps_epyson  # noqa: PLC0415
+
     return dumps_epyson(dict(payload))

@@ -10,13 +10,13 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from epy_kepygit.epy_suite_connect import write_epyson
-
 __all__ = ["list_user_theme_files", "write_user_theme_json"]
 
 
 def write_user_theme_json(path: Path, payload: dict[str, Any]) -> None:
     """Serialize ``payload`` as JSON, leaf objects inline, to ``path``."""
+    from epy_kepygit.epy_suite_connect import write_epyson  # noqa: PLC0415
+
     write_epyson(path, payload)
 
 

@@ -24,8 +24,6 @@ import re
 from pathlib import Path
 from typing import Any
 
-from epy_kepygit.epy_suite_connect import read_epyson
-
 from epy_export._core._style._appearance import CustomTile
 from epy_export._core._style._door import layout_display_name, list_layout_ids
 from epy_export._core._style._identity_css import identity_css
@@ -268,6 +266,8 @@ def read_theme_file(path: Path) -> UserTheme:
         ThemeError: Naming the file, when it cannot be read, is not a JSON
             object or holds an invalid value.
     """
+    from epy_kepygit.epy_suite_connect import read_epyson  # noqa: PLC0415
+
     where = path.name
     try:
         raw = (

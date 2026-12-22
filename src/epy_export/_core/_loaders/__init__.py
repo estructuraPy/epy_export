@@ -4,21 +4,28 @@
 user overlay may edit or add an entry, and removing one entry makes only that
 entry unavailable, refused here by name. The single ``.epyson`` reader and the
 overlay come from epy_kepygit; this module only names where epy_export's own
-configuration lives.
+configuration lives. epy_kepygit is reached inside the functions, never at
+import time: the facade loads with no sibling installed.
 """
 
 from __future__ import annotations
 
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-from epy_kepygit.epy_suite_connect import ConfigStore, read_epyson
-
-__all__ = ["CONFIG", "SETTINGS", "STORE", "read_config", "read_setting"]
+__all__ = ["CONFIG", "SETTINGS", "read_config", "read_setting", "store"]
 
 CONFIG = Path(__file__).resolve().parents[2] / "_config"
 SETTINGS = CONFIG / "_settings"
-STORE = ConfigStore("epy_export", CONFIG)
+
+
+@lru_cache(maxsize=1)
+def store() -> Any:
+    """Return the overlaid view of epy_export's ``_config``."""
+    from epy_kepygit.epy_suite_connect import ConfigStore  # noqa: PLC0415
+
+    return ConfigStore("epy_export", CONFIG)
 
 
 def read_config(folder: str, stem: str) -> dict[str, Any]:
@@ -28,8 +35,10 @@ def read_config(folder: str, stem: str) -> dict[str, Any]:
         FileNotFoundError: Naming the entry, when it is absent or removed.
         ValueError: The entry is not a JSON object.
     """
+    from epy_kepygit.epy_suite_connect import read_epyson  # noqa: PLC0415
+
     path = CONFIG / folder / f"{stem}.epyson"
-    found = STORE.file(path)
+    found = store().file(path)
     if not found.is_file():
         raise FileNotFoundError(
             f"configuration entry {folder}/{stem} is not available "
@@ -37,7 +46,7 @@ def read_config(folder: str, stem: str) -> dict[str, Any]:
         )
     if found != path:
         return read_epyson(found)
-    data = STORE.read_file(path)
+    data = store().read_file(path)
     if not isinstance(data, dict):
         raise ValueError(f"{path}: a configuration entry is a JSON object")
     return data
