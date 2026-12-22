@@ -49,6 +49,6 @@ def test_a_removed_entry_is_refused_only_for_itself(home: Path) -> None:
 def test_an_entry_that_is_not_an_object_is_refused(
     monkeypatch: pytest.MonkeyPatch, home: Path
 ) -> None:
-    monkeypatch.setattr(_loaders.STORE, "read_file", lambda path: [1])
+    monkeypatch.setattr(_loaders.store(), "read_file", lambda path: [1])
     with pytest.raises(ValueError, match="JSON object"):
         read_setting("snippets")
