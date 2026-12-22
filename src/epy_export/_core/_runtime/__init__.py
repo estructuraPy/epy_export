@@ -14,7 +14,6 @@ ordering stops being reviewable.
 
 from __future__ import annotations
 
-import os
 import sys
 import warnings
 from pathlib import Path
@@ -32,8 +31,13 @@ def pin_system_icu() -> None:
     version-suffixed exports — the loader binds that copy first and every
     ``PySide6.Qt*`` import dies with ``WinError 127`` (procedure not found).
     Preloading the System32 copy by full path pins the module name so Qt
-    resolves against the right ICU. No-op off Windows, when the system DLL
-    is absent, or when ICU is already loaded.
+    resolves against the right ICU. No-op off Windows (Qt finds the
+    platform ICU there by itself), when the system DLL is absent, or when
+    ICU is already loaded. The system directory is the one Windows reports;
+    none is guessed.
+
+    Raises:
+        RuntimeError: Windows reports no system directory.
 
     If ``PySide6.QtCore`` is already in :data:`sys.modules`, Qt has already
     loaded ICU and the pin cannot take effect; the function emits a
@@ -54,11 +58,32 @@ def pin_system_icu() -> None:
         return
     import ctypes  # noqa: PLC0415
 
-    system_root = os.environ.get("SYSTEMROOT", r"C:\Windows")
-    system_icu = Path(system_root) / "System32" / "icuuc.dll"
+    system_icu = _system_directory() / "icuuc.dll"
     if not system_icu.is_file():
         return
     try:
         ctypes.WinDLL(str(system_icu))
     except OSError:
         return
+
+
+def _system_directory() -> Path:
+    """Return the Windows system directory as Windows reports it.
+
+    Asked of ``GetSystemDirectoryW`` rather than read from an environment
+    variable with a drive-letter default, so no path is guessed.
+
+    Raises:
+        RuntimeError: The call reports no directory.
+    """
+    import ctypes  # noqa: PLC0415
+
+    buffer = ctypes.create_unicode_buffer(32768)
+    length = ctypes.WinDLL("kernel32").GetSystemDirectoryW(buffer, len(buffer))
+    if not length:
+        raise RuntimeError(
+            "pin_system_icu: Windows reports no system directory "
+            "(GetSystemDirectoryW returned 0), so the system ICU cannot be "
+            "found."
+        )
+    return Path(buffer.value)
