@@ -25,9 +25,14 @@ from typing import TYPE_CHECKING
 
 from epy_export import zepy
 from epy_export._core import _provider_prefs as provider_prefs
+from epy_export._core._backends import (
+    BackendUnavailableError,
+    load_backend,
+)
 from epy_export._core._files import _bib as bibtex
 from epy_export._core._files import _deb as debian_package
 from epy_export._core._files import _icon as icon_writer
+from epy_export._core._files import write_text_atomic
 from epy_export._core._files._package import (
     PackageError,
     package_project,
@@ -62,6 +67,7 @@ from epy_export._core._i18n import is_change as i18n_is_change
 from epy_export._core._i18n import lookup as i18n_lookup
 from epy_export._core._i18n import notify_observers as i18n_notify_observers
 from epy_export._core._i18n import translate_widget as i18n_translate_widget
+from epy_export._core._identity import ORGANIZATION
 from epy_export._core._markdown import Repair as MathRepair
 from epy_export._core._markdown import normalize_math
 from epy_export._core._markdown._components import (
@@ -106,8 +112,20 @@ from epy_export._core._markdown._snippets import (
     primary_placeholder,
 )
 from epy_export._core._markdown._snippets import template as snippet_template
-from epy_export._core._qt_print import application, release_view
+from epy_export._core._pdf_stamp import (
+    add_footer,
+    add_header,
+    add_metadata,
+    add_page_background,
+    add_watermark,
+    append_pdf,
+    extract_anchor_pages,
+    prepend_pdf,
+    require_pdfs,
+)
+from epy_export._core._qt_print import application, eval_js, release_view
 from epy_export._core._runtime import _winreg_assoc as file_association
+from epy_export._core._runtime import pin_system_icu
 from epy_export._core._runtime._editor_cli import (
     dispatch as dispatch_cli,
 )
@@ -190,8 +208,12 @@ from epy_export._core._style._identity_css import (
     identity_css_parts,
 )
 from epy_export._core._style._identity_read import (
+    citation_aliases,
     citation_options,
+    citation_style,
     docs_asset,
+    document_citations,
+    document_path,
     read_identity,
 )
 from epy_export._core._style._page_chrome import (
@@ -219,6 +241,7 @@ from epy_export._ui._theme import (
     DEFAULT_THEME,
     ThemeError,
     UserTheme,
+    apply_chrome,
     chrome_theme_tiles,
     delete_user_theme,
     document_layout,
@@ -244,6 +267,10 @@ from epy_export._ui.user_theme_catalogue import (
     UserThemeCatalogue,
     merge_user_themes,
 )
+from epy_export.epy_suite_connect._adapters._adapter import (
+    available as engine_available,
+)
+from epy_export.epy_suite_connect._adapters._adapter import render
 from epy_export.epy_suite_connect._adapters._diagrams import (
     diagram_image_owner,
     diagram_owner,
@@ -261,6 +288,12 @@ from epy_export.epy_suite_connect._adapters._native_markdown import (
 from epy_export.epy_suite_connect._adapters._native_slides import (
     markdown_to_pptx,
     markdown_to_slides_html,
+)
+from epy_export.epy_suite_connect._contract._engine import (
+    DOCUMENT_TYPES,
+    EngineUnavailableError,
+    RenderOptions,
+    appearances,
 )
 from epy_export.epy_suite_connect._contract._handoff import (
     CONTRACT_VERSION,
@@ -292,6 +325,10 @@ if TYPE_CHECKING:
     from epy_export._ui.checklist_dialog import ChecklistDialog
     from epy_export._ui.design_block_dialog import DesignBlockDialog
     from epy_export._ui.diagram_insert import DiagramInsertDialog
+    from epy_export._ui.docs_export_dialog import (
+        DocsExportDialog,
+        RenderWorker,
+    )
     from epy_export._ui.editor_tab import (
         EditorTabMixin,
         ExternalOpenPage,
@@ -329,6 +366,34 @@ __all__ = [
     "CONTRACT_VERSION",
     "DEFAULT_THEME",
     "SCHEMATIC_ROLES",
+    "citation_aliases",
+    "citation_style",
+    "document_citations",
+    "document_path",
+    "BackendUnavailableError",
+    "DOCUMENT_TYPES",
+    "DocsExportDialog",
+    "EngineUnavailableError",
+    "ORGANIZATION",
+    "RenderOptions",
+    "RenderWorker",
+    "add_footer",
+    "add_header",
+    "add_metadata",
+    "add_page_background",
+    "add_watermark",
+    "append_pdf",
+    "appearances",
+    "apply_chrome",
+    "engine_available",
+    "eval_js",
+    "extract_anchor_pages",
+    "load_backend",
+    "pin_system_icu",
+    "prepend_pdf",
+    "render",
+    "require_pdfs",
+    "write_text_atomic",
     "AppHeader",
     "AppearanceError",
     "BibtexError",
@@ -549,6 +614,8 @@ __all__ = [
 #: Qt widgets are published lazily (PEP 562): importing this door must not
 #: load Qt, because every library pins the system ICU before Qt loads.
 _QT_EXPORTS = {
+    "DocsExportDialog": "docs_export_dialog",
+    "RenderWorker": "docs_export_dialog",
     "apply_qt_palette": "_chrome_palette",
     "AppHeader": "app_header",
     "AppearanceGallery": "appearance_gallery",

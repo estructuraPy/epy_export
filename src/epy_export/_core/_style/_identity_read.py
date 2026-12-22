@@ -12,7 +12,15 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any, TypeVar
 
-__all__ = ["citation_options", "docs_asset", "read_identity"]
+__all__ = [
+    "citation_aliases",
+    "citation_options",
+    "citation_style",
+    "docs_asset",
+    "document_citations",
+    "document_path",
+    "read_identity",
+]
 
 _Identity = TypeVar("_Identity")
 _Fonts = TypeVar("_Fonts")
@@ -104,3 +112,80 @@ def citation_options(
     if style_id in style_names():
         return bib_path, style_id
     return bib_path, csl_path
+
+
+def document_path(value: str, base_dir: Path | None) -> Path | None:
+    """Resolve a path a document declares in its front matter.
+
+    ``value`` is read against ``base_dir`` (the directory of the document)
+    unless it is absolute; a path that names no file on disk is ``None``.
+    """
+    candidate = Path(value)
+    if not candidate.is_absolute() and base_dir is not None:
+        candidate = (base_dir / candidate).resolve()
+    return candidate if candidate.is_file() else None
+
+
+def citation_aliases() -> dict[str, str]:
+    """Return the short style names an author may type, each to its style id.
+
+    Read from ``_config/_citations/citation_style_aliases.epyson`` with the
+    user overlay, so a name added or removed there is offered or refused
+    everywhere at once.
+    """
+    from epy_export._core._loaders import read_config  # noqa: PLC0415
+
+    aliases: Mapping[str, str] = read_config(
+        "_citations", "citation_style_aliases"
+    )["aliases"]
+    return dict(aliases)
+
+
+def citation_style(
+    value: str | None, base_dir: Path | None
+) -> str | Path | None:
+    """Return the citation style a document value stands for.
+
+    An empty value is the declared default style; a short name or a style
+    id is the declared style id; any other value is a ``.csl`` file read
+    against ``base_dir``, given back as its style id when its name is one,
+    else as the path (the engine reads the family it declares). A value
+    that names nothing resolves to ``None``, the engine's default.
+    """
+    from epy_export._core._markdown._cite_style import (  # noqa: PLC0415
+        load_styles,
+    )
+
+    styles = load_styles()
+    key = (value or styles.default).strip().lower()
+    key = citation_aliases().get(key, key)
+    if key in styles.names:
+        return key
+    path = document_path(value or "", base_dir)
+    if path is None:
+        return None
+    style_id = path.stem.removeprefix("csl_").replace("_", "-")
+    return style_id if style_id in styles.names else path
+
+
+def document_citations(
+    metadata: Mapping[str, str],
+    base_dir: Path | None,
+    *,
+    style_keys: tuple[str, ...] = ("csl",),
+) -> tuple[Path | None, str | Path | None]:
+    """Resolve the ``bibliography`` and citation style of a document.
+
+    The one reading of the family: a ``bibliography`` that names a file
+    enables citations, and the first of ``style_keys`` the front matter
+    sets names the style (see :func:`citation_style`).
+
+    Returns:
+        ``(bibliography file or None, style id / .csl path or None)``.
+    """
+    bib_value = metadata.get("bibliography")
+    bib_path = document_path(bib_value, base_dir) if bib_value else None
+    if bib_path is None:
+        return None, None
+    value = next((metadata[k] for k in style_keys if metadata.get(k)), None)
+    return bib_path, citation_style(value, base_dir)
