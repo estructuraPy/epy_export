@@ -3,7 +3,8 @@
 A table is ruled, headed, striped and padded as its identity declares,
 and a callout is a box, a bar or a bare label in the kind's own colour.
 Every colour is a palette variable (or, for a callout kind, the colour
-the layout names for it); every ratio comes from the rhythm data. A value
+the layout names for it); every ratio is the layout's own callout token
+(padding, gap and box border, declared by every layout in epy_docs). A value
 the translation does not know is refused by its key path.
 """
 
@@ -20,7 +21,6 @@ from epy_export._core._style._door import (
 )
 from epy_export._core._style._headings import WEIGHT
 from epy_export._core._style._reader import StyleReader
-from epy_export._core._style._registry import rhythm
 
 __all__ = ["callout_rules", "hex_colour", "table_rules"]
 
@@ -200,20 +200,10 @@ def callout_rules(reader: StyleReader) -> list[tuple[str, Declarations]]:
     case = _allowed(
         reader, "callouts.title_case", first.title_case, TITLE_CASE
     )
-    ratios = rhythm()
-
-    def token(name: str) -> float:
-        """Return the layout's own ratio, else the engine's rhythm one."""
-        declared = getattr(first, name)
-        return ratios[f"callout_{name}"] if declared is None else declared
-
-    box_pt = f"{num(token('box_border_em'))}em"
+    box_pt = f"{num(first.box_border_em)}em"
     base: list[tuple[str, str]] = [
-        (
-            "padding",
-            f"{num(token('pad_y_em'))}em {num(token('pad_x_em'))}em",
-        ),
-        ("margin", f"{num(token('gap_em'))}em 0"),
+        ("padding", f"{num(first.pad_y_em)}em {num(first.pad_x_em)}em"),
+        ("margin", f"{num(first.gap_em)}em 0"),
         ("border-radius", f"{num(first.radius_mm * PT_PER_MM)}pt"),
     ]
     if first.keep_whole:
