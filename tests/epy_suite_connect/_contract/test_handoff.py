@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -10,11 +11,15 @@ import pytest
 
 from epy_export.epy_suite_connect._contract import _handoff as studio
 
+# The command resolver names executables and the venv script folder per OS.
+_SUFFIX = ".exe" if os.name == "nt" else ""
+_SCRIPTS = "Scripts" if os.name == "nt" else "bin"
+
 
 def test_frozen_command_uses_the_neighbouring_exe(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    exe = tmp_path / "epy_quoting.exe"
+    exe = tmp_path / f"epy_quoting{_SUFFIX}"
     exe.write_text("", encoding="utf-8")
     monkeypatch.setattr(sys, "frozen", True, raising=False)
     monkeypatch.setattr(sys, "executable", str(tmp_path / "epy_outreach.exe"))
@@ -44,11 +49,12 @@ def test_source_command_falls_back_to_the_module(
 
 
 def test_source_command_prefers_a_script_on_path(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
+    script = str(tmp_path / "bin" / "app")
     monkeypatch.setattr(sys, "frozen", False, raising=False)
-    monkeypatch.setattr(studio.shutil, "which", lambda _name: "C:/bin/app.exe")
-    assert studio.command("epy_project") == ["C:/bin/app.exe"]
+    monkeypatch.setattr(studio.shutil, "which", lambda _name: script)
+    assert studio.command("epy_project") == [script]
 
 
 def test_source_command_finds_the_scripts_directory(
@@ -58,7 +64,7 @@ def test_source_command_finds_the_scripts_directory(
     monkeypatch.setattr(studio.shutil, "which", lambda _name: None)
     executable = tmp_path / "python.exe"
     executable.write_text("", encoding="utf-8")
-    candidate = tmp_path / "Scripts" / "epy_project.exe"
+    candidate = tmp_path / _SCRIPTS / f"epy_project{_SUFFIX}"
     candidate.parent.mkdir()
     candidate.write_text("", encoding="utf-8")
     monkeypatch.setattr(sys, "executable", str(executable))

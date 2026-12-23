@@ -52,7 +52,7 @@ def test_the_file_declares_its_four_groups() -> None:
 
 def test_the_rhythm_ratios_come_from_the_data_file() -> None:
     data = json.loads(
-        (SETTINGS / "style_rhythm.epyson").read_text("utf-8")
+        (SETTINGS / "style_rhythm.epyson").read_text(encoding="utf-8")
     )
 
     assert dict(_registry.rhythm()) == {
@@ -72,7 +72,7 @@ def test_the_rhythm_ratios_come_from_the_data_file() -> None:
 @pytest.mark.parametrize("stem", ["style_registry", "style_rhythm"])
 def test_each_data_file_is_named_by_its_id(stem: str) -> None:
     data = json.loads(
-        (SETTINGS / f"{stem}.epyson").read_text("utf-8")
+        (SETTINGS / f"{stem}.epyson").read_text(encoding="utf-8")
     )
 
     assert data["config_id"] == stem
@@ -200,7 +200,7 @@ def test_a_deferred_key_names_its_stage_and_why() -> None:
     import json
 
     data = json.loads(
-        (SETTINGS / "style_registry.epyson").read_text("utf-8")
+        (SETTINGS / "style_registry.epyson").read_text(encoding="utf-8")
     )
 
     for item in data["deferred"]:

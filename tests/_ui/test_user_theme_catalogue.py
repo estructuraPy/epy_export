@@ -149,7 +149,8 @@ def test_optional_blocks_are_written_when_given(
         callouts=callouts,
     )
 
-    payload = json.loads((tmp_path / "rich.epyson").read_text("utf-8"))
+    written = (tmp_path / "rich.epyson").read_text(encoding="utf-8")
+    payload = json.loads(written)
     assert payload["typography"]["fonts"] == typography["fonts"]
     assert payload["callouts"] == callouts
 

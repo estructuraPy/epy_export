@@ -21,6 +21,7 @@ import contextlib
 import json
 import os
 import re
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -226,15 +227,26 @@ def _safe_stem(name: str) -> str:
     return stem.strip("-._") or "custom-theme"
 
 
+def _config_base() -> Path:
+    """Return the per-user configuration root of this operating system."""
+    if sys.platform == "win32":
+        appdata = os.environ.get("APPDATA")
+        if appdata:
+            return Path(appdata)
+        return Path.home() / "AppData" / "Roaming"
+    if sys.platform == "darwin":
+        return Path.home() / "Library" / "Application Support"
+    xdg = os.environ.get("XDG_CONFIG_HOME")
+    return Path(xdg) if xdg else Path.home() / ".config"
+
+
 def user_themes_dir() -> Path:
     """Return the shared user-theme directory."""
     override = os.environ.get("EPY_SUITE_THEMES_DIR", "").strip()
     if override:
         root = Path(override)
     else:
-        base = os.environ.get("APPDATA")
-        home = Path(base) if base else Path.home() / "AppData" / "Roaming"
-        root = home / "ePy Suite" / "themes"
+        root = _config_base() / "ePy Suite" / "themes"
     return root / _NAMESPACE if _NAMESPACE else root
 
 

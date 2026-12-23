@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import shutil
 import sys
+from pathlib import Path
 from types import TracebackType
 
 import pytest
@@ -159,18 +160,20 @@ def test_register_writes_every_key_with_a_console_script(
 
 
 def test_register_without_a_console_script_runs_the_module(
-    reg: FakeWinreg, monkeypatch: pytest.MonkeyPatch
+    reg: FakeWinreg, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
+    python = tmp_path / "py" / "python.exe"
     monkeypatch.setattr(shutil, "which", lambda name: None)
-    monkeypatch.setattr(sys, "executable", "C:\\py\\python.exe")
+    monkeypatch.setattr(sys, "executable", str(python))
 
     wa.register(_assoc())
 
     app = "Software\\Classes\\Applications\\epy_demo.exe"
     assert _value(reg, f"{app}\\shell\\open\\command") == (
-        '"C:\\py\\python.exe" -m pkg.app "%1"'
+        f'"{python}" -m pkg.app "%1"'
     )
-    assert _value(reg, f"{app}\\DefaultIcon") == '"C:\\py\\pythonw.exe",0'
+    pythonw = python.with_name("pythonw.exe")
+    assert _value(reg, f"{app}\\DefaultIcon") == f'"{pythonw}",0'
 
 
 def test_register_frozen_or_launcherless_uses_the_running_executable(

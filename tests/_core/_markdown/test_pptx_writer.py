@@ -183,7 +183,7 @@ def test_an_image_format_powerpoint_cannot_embed_is_a_named_error(
     tmp_path: Path,
 ) -> None:
     (tmp_path / "v.svg").write_text(
-        "<svg xmlns='http://www.w3.org/2000/svg'/>"
+        "<svg xmlns='http://www.w3.org/2000/svg'/>", encoding="utf-8"
     )
     with pytest.raises(ValueError, match="v.svg"):
         _make(tmp_path, "## A\n\n![](v.svg)\n", base_dir=tmp_path)

@@ -21,7 +21,7 @@ def media(tmp_path: Path, monkeypatch, qapp) -> str:
     """A media package holding one real image and one unreadable one."""
     package = tmp_path / "branding_media_for_tests"
     package.mkdir()
-    (package / "__init__.py").write_text("")
+    (package / "__init__.py").write_text("", encoding="utf-8")
     pixmap = QPixmap(8, 6)
     pixmap.fill()
     assert pixmap.save(str(package / "logo.png"))
