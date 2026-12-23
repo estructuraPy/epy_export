@@ -9,7 +9,12 @@ from pathlib import Path
 import pytest
 from PIL import Image
 from pptx import Presentation
+from pptx.oxml.xmlchemy import BaseOxmlElement
+from pptx.presentation import Presentation as Deck
+from pptx.shapes.autoshape import Shape
+from pptx.shapes.graphfrm import GraphicFrame
 from pptx.slide import Slide
+from pptx.table import Table
 
 from epy_export._core._markdown._html_reader import citation_setup
 from epy_export._core._markdown._pptx import markdown_to_pptx
@@ -23,7 +28,7 @@ def _png(tmp_path: Path, name: str = "a.png", size: int = 40) -> Path:
     return path
 
 
-def _make(tmp_path: Path, source: str, **kwargs: object) -> Presentation:
+def _make(tmp_path: Path, source: str, **kwargs: object) -> Deck:
     target = tmp_path / "out.pptx"
     markdown_to_pptx(source, target, **kwargs)  # type: ignore[arg-type]
     return Presentation(str(target))
@@ -31,12 +36,42 @@ def _make(tmp_path: Path, source: str, **kwargs: object) -> Presentation:
 
 def _shape_text(slide: Slide) -> list[str]:
     return [
-        shape.text_frame.text for shape in slide.shapes if shape.has_text_frame
+        shape.text_frame.text
+        for shape in slide.shapes
+        if isinstance(shape, Shape) and shape.has_text_frame
     ]
 
 
+def _notes_text(slide: Slide) -> str:
+    frame = slide.notes_slide.notes_text_frame
+    assert frame is not None
+    return frame.text
+
+
+def _title_text(slide: Slide) -> str:
+    title = slide.shapes.title
+    assert title is not None
+    return title.text
+
+
+def _text_boxes(slide: Slide) -> list[Shape]:
+    return [
+        s for s in slide.shapes if isinstance(s, Shape) and s.shape_type == 17
+    ]
+
+
+def _cell_find(table: Table, row: int, col: int, path: str) -> BaseOxmlElement:
+    body = table.cell(row, col)._tc.txBody
+    assert body is not None
+    found = body.find(path)
+    assert found is not None
+    return found
+
+
 def _paragraphs(slide: Slide, index: int = 1) -> list:
-    shape = [s for s in slide.shapes if s.has_text_frame][index]
+    shape = [
+        s for s in slide.shapes if isinstance(s, Shape) and s.has_text_frame
+    ][index]
     return list(shape.text_frame._txBody.findall(f"{A}p"))
 
 
@@ -84,7 +119,7 @@ def test_text_before_any_heading_is_a_slide_without_a_title(
 
 def test_speaker_notes_become_the_notes_slide(tmp_path: Path) -> None:
     deck = _make(tmp_path, "## A\n\nx\n\n::: notes\nOne\n\nTwo\n:::\n")
-    assert deck.slides[0].notes_slide.notes_text_frame.text == "One\nTwo"
+    assert _notes_text(deck.slides[0]) == "One\nTwo"
     assert deck.slides[0].has_notes_slide
 
 
@@ -111,16 +146,18 @@ def test_a_table_is_a_native_table(tmp_path: Path) -> None:
         "## A\n\n| a | b | c |\n|:--|:-:|--:|\n| 1 | **2** | $y$ |\n",
     )
     shapes = list(deck.slides[0].shapes)
-    table = next(s for s in shapes if s.has_table).table
+    table = next(
+        s for s in shapes if isinstance(s, GraphicFrame) and s.has_table
+    ).table
     assert len(table.rows) == 2 and len(table.columns) == 3
     assert table.cell(0, 0).text == "a"
     assert table.cell(1, 1).text == "2"
     assert table.first_row is True
-    cell = table.cell(1, 2)._tc.txBody.find(f"{A}p")
-    assert cell.find(f"{A}pPr").get("algn") == "r"
-    centred = table.cell(1, 1)._tc.txBody.find(f"{A}p/{A}pPr")
-    assert centred.get("algn") == "ctr"
-    assert table.cell(1, 0)._tc.txBody.find(f"{A}p/{A}pPr") is None
+    assert _cell_find(table, 1, 2, f"{A}p/{A}pPr").get("algn") == "r"
+    assert _cell_find(table, 1, 1, f"{A}p/{A}pPr").get("algn") == "ctr"
+    body = table.cell(1, 0)._tc.txBody
+    assert body is not None
+    assert body.find(f"{A}p/{A}pPr") is None
     assert len(deck.slides[0].placeholders) == 1
 
 
@@ -138,10 +175,12 @@ def test_pictures_fit_the_frame_with_their_caption(tmp_path: Path) -> None:
     deck = _make(tmp_path, "## A\n\n![The *cap*](a.png)\n", base_dir=tmp_path)
     slide = deck.slides[0]
     picture = next(s for s in slide.shapes if s.shape_type == 13)
-    frame = deck.slide_layouts.get_by_name("Title and Content").placeholders[1]
+    layout = deck.slide_layouts.get_by_name("Title and Content")
+    assert layout is not None
+    frame = layout.placeholders[1]
     assert picture.width <= frame.width and picture.height <= frame.height
     assert picture.width * 2 == pytest.approx(picture.height, abs=2)
-    caption = [s for s in slide.shapes if s.shape_type == 17]
+    caption = _text_boxes(slide)
     assert caption[0].text_frame.text == "The cap"
     assert len(slide.placeholders) == 1
 
@@ -173,7 +212,7 @@ def test_text_and_two_pictures_split_the_frame(tmp_path: Path) -> None:
 
 def test_a_missing_image_is_an_italic_placeholder(tmp_path: Path) -> None:
     deck = _make(tmp_path, "## A\n\n![alt text](gone.png)\n\n![](gone.png)\n")
-    boxes = [s for s in deck.slides[0].shapes if s.shape_type == 17]
+    boxes = _text_boxes(deck.slides[0])
     assert [b.text_frame.text for b in boxes] == ["[alt text]", ""]
     run = boxes[0].text_frame._txBody.find(f"{A}p/{A}r/{A}rPr")
     assert run.get("i") == "1"
@@ -192,7 +231,7 @@ def test_an_image_format_powerpoint_cannot_embed_is_a_named_error(
 def test_footnotes_go_to_a_last_slide(tmp_path: Path) -> None:
     deck = _make(tmp_path, "## A\n\nx[^1]\n\n[^1]: first\n\n[^2]: second\n")
     last = deck.slides[len(deck.slides) - 1]
-    assert last.shapes.title.text == "Notes"
+    assert _title_text(last) == "Notes"
     assert _shape_text(last)[1] == "1. first"
     body = _paragraphs(deck.slides[0])[0]
     sup = body.findall(f"{A}r")[-1].find(f"{A}rPr")
@@ -201,7 +240,7 @@ def test_footnotes_go_to_a_last_slide(tmp_path: Path) -> None:
 
 def test_a_language_without_terms_writes_english(tmp_path: Path) -> None:
     deck = _make(tmp_path, "## A\n\nx[^1]\n\n[^1]: f\n", lang="xx")
-    assert deck.slides[1].shapes.title.text == "Notes"
+    assert _title_text(deck.slides[1]) == "Notes"
     run = _paragraphs(deck.slides[0])[0].find(f"{A}r/{A}rPr")
     assert run.get("lang") == "en-US"
     deck = _make(tmp_path, "## A\n\nx\n", lang="es")
@@ -258,7 +297,7 @@ def test_notes_flatten_citations_and_soft_breaks(tmp_path: Path) -> None:
         "hard\n:::\n",
         citations=citation_setup(bib, "ieee", "en"),
     )
-    notes = deck.slides[0].notes_slide.notes_text_frame.text
+    notes = _notes_text(deck.slides[0])
     assert notes == "see [1] and next line c m end hard"
 
 
@@ -266,9 +305,9 @@ def test_a_layout_without_a_title_is_a_named_error(tmp_path: Path) -> None:
     deck = Presentation()
     layout = deck.slide_layouts.get_by_name("Title and Content")
     assert layout is not None
-    for holder in list(layout.placeholders):
-        if holder.placeholder_format.idx == 0:
-            holder._element.getparent().remove(holder._element)
+    title = layout.placeholders.get(0)
+    assert title is not None
+    title._element.getparent().remove(title._element)
     reference = tmp_path / "ref.pptx"
     deck.save(str(reference))
     with pytest.raises(ValueError, match="no title placeholder"):
