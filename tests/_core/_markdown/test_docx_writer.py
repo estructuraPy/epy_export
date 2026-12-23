@@ -243,7 +243,7 @@ def test_absolute_image_paths_ignore_the_base_dir(tmp_path: Path) -> None:
 
 def test_an_image_that_word_cannot_embed_is_an_error(tmp_path: Path) -> None:
     (tmp_path / "v.svg").write_text(
-        "<svg xmlns='http://www.w3.org/2000/svg'/>"
+        "<svg xmlns='http://www.w3.org/2000/svg'/>", encoding="utf-8"
     )
     with pytest.raises(ValueError, match="v.svg"):
         markdown_to_docx(

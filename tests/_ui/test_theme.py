@@ -356,3 +356,27 @@ def test_every_kind_of_theme_has_a_tile_and_a_localized_name(
     assert _theme.theme_display_name("corporate", "es") == "Corporativo"
     assert _theme.theme_display_name("craft") == "Craft"
     _theme.delete_user_theme(mine)
+
+
+def test_the_user_themes_dir_follows_each_operating_system(
+    tmp_path, monkeypatch
+) -> None:
+    """Windows reads APPDATA, macOS the Library folder, others XDG."""
+    monkeypatch.delenv("EPY_SUITE_THEMES_DIR", raising=False)
+    monkeypatch.setattr(_theme, "_NAMESPACE", "")
+    home = tmp_path / "home"
+    monkeypatch.setattr(Path, "home", lambda: home)
+    suffix = Path("ePy Suite") / "themes"
+    monkeypatch.setattr(_theme.sys, "platform", "win32")
+    monkeypatch.setenv("APPDATA", str(tmp_path / "roaming"))
+    assert _theme.user_themes_dir() == tmp_path / "roaming" / suffix
+    monkeypatch.delenv("APPDATA")
+    assert _theme.user_themes_dir() == home / "AppData" / "Roaming" / suffix
+    monkeypatch.setattr(_theme.sys, "platform", "darwin")
+    library = home / "Library" / "Application Support"
+    assert _theme.user_themes_dir() == library / suffix
+    monkeypatch.setattr(_theme.sys, "platform", "linux")
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg"))
+    assert _theme.user_themes_dir() == tmp_path / "xdg" / suffix
+    monkeypatch.delenv("XDG_CONFIG_HOME")
+    assert _theme.user_themes_dir() == home / ".config" / suffix

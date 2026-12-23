@@ -70,12 +70,12 @@ def test_tar_entries_carry_their_mode() -> None:
 def test_a_tree_skips_caches_and_the_tooling_folder(tmp_path: Path) -> None:
     pkg = tmp_path / "pkg"
     (pkg / "sub").mkdir(parents=True)
-    (pkg / "sub" / "mod.py").write_text("x = 1\n")
+    (pkg / "sub" / "mod.py").write_text("x = 1\n", encoding="utf-8")
     (pkg / "sub" / "mod.pyc").write_bytes(b"\0")
     (pkg / "__pycache__").mkdir()
     (pkg / "__pycache__" / "a.cpython-310.pyc").write_bytes(b"\0")
     (pkg / "tooling").mkdir()
-    (pkg / "tooling" / "build.py").write_text("y = 2\n")
+    (pkg / "tooling" / "build.py").write_text("y = 2\n", encoding="utf-8")
     buf = io.BytesIO()
     with tarfile.open(fileobj=buf, mode="w") as tf:
         _deb.tar_add_tree(tf, pkg, "./usr/lib/app", skip=pkg / "tooling")
