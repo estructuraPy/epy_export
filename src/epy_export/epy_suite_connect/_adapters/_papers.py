@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from ..._core._backends import load_backend
-from .._contract._engine import Engine, RenderOptions
+from .._contracts._engine import Engine, RenderOptions
 from ._docs import staged_for_latex
 
 __all__ = ["emit", "understands"]

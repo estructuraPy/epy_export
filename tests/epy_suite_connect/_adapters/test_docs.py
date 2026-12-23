@@ -24,7 +24,7 @@ import pytest
 
 from epy_export._core import _backends
 from epy_export.epy_suite_connect._adapters import _docs
-from epy_export.epy_suite_connect._contract._engine import (
+from epy_export.epy_suite_connect._contracts._engine import (
     Engine,
     RenderOptions,
 )

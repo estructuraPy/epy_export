@@ -35,7 +35,7 @@ from pathlib import Path
 import pytest
 
 import epy_export
-from epy_export._core._runtime import pin_system_icu
+from epy_export._core._runtimes import pin_system_icu
 
 # Before any PySide6 import in this process, exactly as the consumers do.
 pin_system_icu()

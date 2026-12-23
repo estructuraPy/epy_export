@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from epy_export._core._style._design import BASE_BLOCKS, DesignBlockError
+from epy_export._core._styles._design import BASE_BLOCKS, DesignBlockError
 from epy_export._ui.design_insert import DesignInsertMixin
 
 

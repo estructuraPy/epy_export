@@ -10,7 +10,7 @@ columns, a magazine grid, comic panels, or the blocks of a letter, memo
 or quotation.
 
 Everything drawn is read from epy_docs through
-``epy_export._core._style._appearance``; there is no catalogue here.
+``epy_export._core._styles._appearance``; there is no catalogue here.
 Only the sizes of the strokes and of the sample type are chosen for
 legibility: a thumbnail a hundred pixels wide cannot show nine-point
 text, so the type is drawn larger than life (``TEXT_BOOST``) and the
@@ -38,8 +38,8 @@ from PySide6.QtGui import (
     QPolygonF,
 )
 
-from epy_export._core._style import _appearance as _look
-from epy_export._core._style._appearance import (
+from epy_export._core._styles import _appearance as _look
+from epy_export._core._styles._appearance import (
     AppearanceError,
     CustomTile,
     FormatLook,

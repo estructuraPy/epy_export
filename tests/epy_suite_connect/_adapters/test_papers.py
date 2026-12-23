@@ -13,7 +13,7 @@ from types import SimpleNamespace
 import pytest
 
 from epy_export.epy_suite_connect._adapters import _papers
-from epy_export.epy_suite_connect._contract._engine import (
+from epy_export.epy_suite_connect._contracts._engine import (
     Engine,
     RenderOptions,
 )

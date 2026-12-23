@@ -15,7 +15,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from epy_export._core._i18n import DialogI18n
+from epy_export._core._translations import DialogI18n
 
 
 class TableDialog(QDialog):

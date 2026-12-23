@@ -41,9 +41,9 @@ from PySide6.QtWidgets import (
 )
 
 from .._core._backends import BackendUnavailableError
-from .._core._identity import ORGANIZATION
-from .._core._style._appearance import format_ids
-from ..epy_suite_connect._contract._engine import appearances
+from .._core._identities import ORGANIZATION
+from .._core._styles._appearance import format_ids
+from ..epy_suite_connect._contracts._engine import appearances
 from .appearance_gallery import AppearanceGallery
 
 __all__ = ["DocsExportDialog", "RenderWorker"]

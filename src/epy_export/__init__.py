@@ -43,7 +43,7 @@ from ._core._backends import (
     load_backend,
 )
 from ._core._files import write_text_atomic
-from ._core._frontmatter import (
+from ._core._frontmatters import (
     is_truthy,
     parse_front_matter,
     parse_header_cells,
@@ -51,8 +51,8 @@ from ._core._frontmatter import (
     set_metadata_field,
     strip_front_matter,
 )
-from ._core._identity import LEGACY_ORGANIZATIONS, ORGANIZATION
-from ._core._pdf_stamp import (
+from ._core._identities import LEGACY_ORGANIZATIONS, ORGANIZATION
+from ._core._pdf_stamps import (
     add_footer,
     add_header,
     add_metadata,
@@ -64,14 +64,14 @@ from ._core._pdf_stamp import (
     require_pdfs,
     scale_pages_to_width,
 )
-from ._core._qt_print import (
+from ._core._qt_printers import (
     eval_js,
     print_to_pdf,
     pump,
     remove_temp,
     wait_until,
 )
-from ._core._runtime import pin_system_icu
+from ._core._runtimes import pin_system_icu
 from ._ui._theme import DEFAULT_THEME, apply_chrome
 from ._ui._theme import apply as apply_theme
 from ._ui._theme import names as theme_names
@@ -83,7 +83,7 @@ from .epy_suite_connect._adapters._adapter import (
     render,
     understood_by,
 )
-from .epy_suite_connect._contract._engine import (
+from .epy_suite_connect._contracts._engine import (
     DOCUMENT_TYPES,
     Engine,
     EngineUnavailableError,

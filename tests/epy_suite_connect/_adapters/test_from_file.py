@@ -13,7 +13,7 @@ from typing import Any, cast
 import pytest
 
 from epy_export.epy_suite_connect._adapters import _from_file
-from epy_export.epy_suite_connect._contract._engine import (
+from epy_export.epy_suite_connect._contracts._engine import (
     Engine,
     RenderOptions,
 )

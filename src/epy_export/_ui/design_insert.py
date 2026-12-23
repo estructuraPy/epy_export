@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import Protocol
 
-from epy_export._core._style._design import design_block, disclosure_block
+from epy_export._core._styles._design import design_block, disclosure_block
 
 __all__ = ["DesignInsertMixin"]
 

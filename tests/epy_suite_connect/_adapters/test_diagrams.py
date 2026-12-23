@@ -7,7 +7,7 @@ from types import ModuleType
 
 import pytest
 
-from epy_export._core._markdown._diagrams import DiagramError
+from epy_export._core._markdown_writers._diagrams import DiagramError
 from epy_export.epy_suite_connect._adapters import _diagrams as binding
 
 

@@ -23,7 +23,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..epy_suite_connect._contract._handoff import HandoffError, open_app
+from ..epy_suite_connect._contracts._handoff import HandoffError, open_app
 
 __all__ = ["AppHeader", "install_header", "studio_launcher"]
 

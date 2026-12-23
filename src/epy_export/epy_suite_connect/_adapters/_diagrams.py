@@ -12,7 +12,7 @@ from __future__ import annotations
 import importlib
 from typing import cast
 
-from ..._core._markdown._diagrams import (
+from ..._core._markdown_writers._diagrams import (
     DiagramError,
     DiagramImageOwner,
     DiagramOwner,

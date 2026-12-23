@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from epy_export._core._runtime import pin_system_icu
+from epy_export._core._runtimes import pin_system_icu
 from epy_export.epy_suite_connect import get_suite_info
 
 pin_system_icu()
@@ -32,7 +32,7 @@ def test_the_qt_widgets_and_theme_helpers_resolve_to_their_modules() -> None:
 
 def test_the_workspace_and_provider_preference_names_are_public() -> None:
     from epy_export import epy_suite_connect as door
-    from epy_export._core import _provider_prefs, _workspace
+    from epy_export._core import _provider_prefs, _workspaces
     from epy_export._ui import _theme
 
     assert door.provider_prefs is _provider_prefs
@@ -43,14 +43,14 @@ def test_the_workspace_and_provider_preference_names_are_public() -> None:
         "set_root",
         "write_markdown",
     ):
-        assert getattr(door, name) is getattr(_workspace, name)
+        assert getattr(door, name) is getattr(_workspaces, name)
     assert door.use_namespace is _theme.use_namespace
     assert door.document_layout is _theme.document_layout
 
 
 def test_the_print_lifecycle_helpers_are_public() -> None:
     from epy_export import epy_suite_connect as door
-    from epy_export._core import _qt_print
+    from epy_export._core import _qt_printers as _qt_print
 
     assert door.application is _qt_print.application
     assert door.release_view is _qt_print.release_view
@@ -58,7 +58,7 @@ def test_the_print_lifecycle_helpers_are_public() -> None:
 
 def test_the_snippet_palette_names_are_public() -> None:
     from epy_export import epy_suite_connect as door
-    from epy_export._core._markdown import _snippets
+    from epy_export._core._markdown_writers import _snippets
 
     for name in (
         "Label",
@@ -77,7 +77,7 @@ def test_the_snippet_palette_names_are_public() -> None:
 
 def test_the_front_matter_helpers_are_public() -> None:
     from epy_export import epy_suite_connect as door
-    from epy_export._core import _frontmatter
+    from epy_export._core import _frontmatters as _frontmatter
 
     for name in (
         "is_truthy",
@@ -111,7 +111,7 @@ def test_the_appearance_names_resolve_to_their_modules() -> None:
 
 def test_the_stylesheet_compiler_is_public() -> None:
     from epy_export import epy_suite_connect as door
-    from epy_export._core._style import _big_number, _identity_css
+    from epy_export._core._styles import _big_number, _identity_css
 
     assert door.identity_css is _identity_css.identity_css
     assert door.identity_css_parts is _identity_css.identity_css_parts
@@ -122,7 +122,7 @@ def test_the_stylesheet_compiler_is_public() -> None:
 
 def test_the_label_the_custom_tiles_and_the_editor_are_public() -> None:
     from epy_export import epy_suite_connect as door
-    from epy_export._core._style import _appearance
+    from epy_export._core._styles import _appearance
     from epy_export._ui import _theme, _thumbnails, theme_manager
 
     assert door.appearance_label is _appearance.label
@@ -172,7 +172,7 @@ def test_the_project_package_door_names_are_public() -> None:
 def test_the_bibtex_and_file_association_names_are_public() -> None:
     from epy_export import epy_suite_connect as door
     from epy_export._core._files import _bib
-    from epy_export._core._runtime import _winreg_assoc
+    from epy_export._core._runtimes import _winreg_assoc
 
     assert door.bibtex is _bib
     assert door.file_association is _winreg_assoc
@@ -194,7 +194,7 @@ def test_the_schematic_names_resolve_to_their_module() -> None:
 
 def test_the_diagram_names_resolve_to_their_modules() -> None:
     from epy_export import epy_suite_connect as door
-    from epy_export._core._markdown import _diagrams
+    from epy_export._core._markdown_writers import _diagrams
     from epy_export._ui import diagram_insert
     from epy_export.epy_suite_connect._adapters import _diagrams as binding
 
@@ -241,7 +241,12 @@ def test_the_theme_application_and_release_names_are_public() -> None:
 def test_the_document_component_helpers_are_public() -> None:
     from epy_export import epy_suite_connect as door
     from epy_export._core._files import _theme_files
-    from epy_export._core._markdown import _components, _html, _labels, _plotly
+    from epy_export._core._markdown_writers import (
+        _components,
+        _html,
+        _labels,
+        _plotly,
+    )
     from epy_export.epy_suite_connect import MathRepair
 
     assert door.base_href is _html.base_href

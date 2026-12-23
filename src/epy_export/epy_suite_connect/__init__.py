@@ -7,12 +7,12 @@ carries its full weight: this library exists to BE that boundary for the
 four applications, so the line has to be visible.
 
 The three concerns are separated as the standard describes: what an
-engine is (``_contract``), which engines exist (``_data``), and how each
+engine is (``_contracts``), which engines exist (``_data``), and how each
 one is actually driven (``_adapters``). One adapter per producing
 sibling is what let the dispatcher stop asking which engine it was
 holding.
 
-``_contract`` also holds the application hand-off (``_handoff``): how
+``_contracts`` also holds the application hand-off (``_handoff``): how
 one ePy application resolves and launches another, and the versioned
 request envelope it passes. It is stdlib-only, so a core library can use
 it without Qt or a provider SDK; ``tests/test_import_isolation.py`` keeps
@@ -59,7 +59,7 @@ from epy_export._core._files._versions import diff as kepy_diff
 from epy_export._core._files._versions import restore as kepy_restore
 from epy_export._core._files._versions import version_diff as kepy_version_diff
 from epy_export._core._files._versions import versions as kepy_versions
-from epy_export._core._frontmatter import (
+from epy_export._core._frontmatters import (
     is_truthy,
     parse_front_matter,
     parse_header_cells,
@@ -67,45 +67,42 @@ from epy_export._core._frontmatter import (
     set_metadata_field,
     strip_front_matter,
 )
-from epy_export._core._i18n import DialogI18n, Translator
-from epy_export._core._i18n import is_change as i18n_is_change
-from epy_export._core._i18n import lookup as i18n_lookup
-from epy_export._core._i18n import notify_observers as i18n_notify_observers
-from epy_export._core._i18n import translate_widget as i18n_translate_widget
-from epy_export._core._identity import LEGACY_ORGANIZATIONS, ORGANIZATION
-from epy_export._core._markdown import Repair as MathRepair
-from epy_export._core._markdown import normalize_math
-from epy_export._core._markdown._components import (
+from epy_export._core._identities import LEGACY_ORGANIZATIONS, ORGANIZATION
+from epy_export._core._markdown_writers import Repair as MathRepair
+from epy_export._core._markdown_writers import normalize_math
+from epy_export._core._markdown_writers._components import (
     collect_fenced_div,
     simplify_components_for_export,
 )
-from epy_export._core._markdown._diagrams import (
+from epy_export._core._markdown_writers._diagrams import (
     DiagramBlock,
     DiagramError,
     DiagramImageOwner,
     DiagramOwner,
 )
-from epy_export._core._markdown._diagrams import (
+from epy_export._core._markdown_writers._diagrams import (
     expand_blocks as expand_diagram_blocks,
 )
-from epy_export._core._markdown._diagrams import (
+from epy_export._core._markdown_writers._diagrams import (
     expand_blocks_as_images as expand_diagram_blocks_as_images,
 )
-from epy_export._core._markdown._diagrams import fence as diagram_fence
-from epy_export._core._markdown._diagrams import (
+from epy_export._core._markdown_writers._diagrams import fence as diagram_fence
+from epy_export._core._markdown_writers._diagrams import (
     find_blocks as find_diagram_blocks,
 )
-from epy_export._core._markdown._diagrams import write_image as diagram_image
-from epy_export._core._markdown._html import base_href
-from epy_export._core._markdown._labels import next_label_suffix
-from epy_export._core._markdown._plotly import (
+from epy_export._core._markdown_writers._diagrams import (
+    write_image as diagram_image,
+)
+from epy_export._core._markdown_writers._html import base_href
+from epy_export._core._markdown_writers._labels import next_label_suffix
+from epy_export._core._markdown_writers._plotly import (
     expand_plotly,
     figure_to_markdown,
     has_plotly,
     strip_plotly_for_export,
     uses_plotly,
 )
-from epy_export._core._markdown._snippets import (
+from epy_export._core._markdown_writers._snippets import (
     Label,
     SnippetError,
     callout_kinds,
@@ -116,8 +113,10 @@ from epy_export._core._markdown._snippets import (
     label_kinds,
     primary_placeholder,
 )
-from epy_export._core._markdown._snippets import template as snippet_template
-from epy_export._core._pdf_stamp import (
+from epy_export._core._markdown_writers._snippets import (
+    template as snippet_template,
+)
+from epy_export._core._pdf_stamps import (
     add_footer,
     add_header,
     add_metadata,
@@ -129,7 +128,7 @@ from epy_export._core._pdf_stamp import (
     require_pdfs,
     scale_pages_to_width,
 )
-from epy_export._core._qt_print import (
+from epy_export._core._qt_printers import (
     application,
     eval_js,
     print_to_pdf,
@@ -137,24 +136,26 @@ from epy_export._core._qt_print import (
     remove_temp,
     wait_until,
 )
-from epy_export._core._runtime import _winreg_assoc as file_association
-from epy_export._core._runtime import pin_system_icu
-from epy_export._core._runtime._editor_cli import (
+from epy_export._core._runtimes import _winreg_assoc as file_association
+from epy_export._core._runtimes import pin_system_icu
+from epy_export._core._runtimes._editor_cli import (
     dispatch as dispatch_cli,
 )
-from epy_export._core._runtime._editor_cli import (
+from epy_export._core._runtimes._editor_cli import (
     ensure_utf8_streams,
     load_manual_text,
     run_register,
     run_unregister,
 )
-from epy_export._core._runtime._studio import (
+from epy_export._core._runtimes._studio import (
     StudioEntry,
     registration_lines,
     unregistration_lines,
 )
-from epy_export._core._runtime._studio import launch_hint as studio_launch_hint
-from epy_export._core._runtime._winreg_assoc import (
+from epy_export._core._runtimes._studio import (
+    launch_hint as studio_launch_hint,
+)
+from epy_export._core._runtimes._winreg_assoc import (
     Association as FileAssociation,
 )
 from epy_export._core._siblings._assistant import AssistantUnavailableError
@@ -164,40 +165,40 @@ from epy_export._core._siblings._assistant import (
 from epy_export._core._siblings._assistant import (
     create_panel as create_assistant_panel,
 )
-from epy_export._core._style._appearance import (
+from epy_export._core._styles._appearance import (
     AppearanceError,
     CustomTile,
     format_ids,
     identity_ids,
 )
-from epy_export._core._style._appearance import label as appearance_label
-from epy_export._core._style._big_number import mark_big_numbers
-from epy_export._core._style._chrome import (
+from epy_export._core._styles._appearance import label as appearance_label
+from epy_export._core._styles._big_number import mark_big_numbers
+from epy_export._core._styles._chrome import (
     CALLOUT_KINDS,
     ThemeDeclarationError,
     callout_colours,
     chrome_qss,
     themed_qss,
 )
-from epy_export._core._style._chrome import blend as chrome_blend
-from epy_export._core._style._chrome import (
+from epy_export._core._styles._chrome import blend as chrome_blend
+from epy_export._core._styles._chrome import (
     contrast_text as chrome_contrast_text,
 )
-from epy_export._core._style._chrome import darken as chrome_darken
-from epy_export._core._style._chrome import hex_to_rgb as chrome_hex_to_rgb
-from epy_export._core._style._chrome import is_dark as chrome_is_dark
-from epy_export._core._style._chrome import lighten as chrome_lighten
-from epy_export._core._style._chrome import (
+from epy_export._core._styles._chrome import darken as chrome_darken
+from epy_export._core._styles._chrome import hex_to_rgb as chrome_hex_to_rgb
+from epy_export._core._styles._chrome import is_dark as chrome_is_dark
+from epy_export._core._styles._chrome import lighten as chrome_lighten
+from epy_export._core._styles._chrome import (
     require_var as require_css_var,
 )
-from epy_export._core._style._chrome import rgb_to_hex as chrome_rgb_to_hex
-from epy_export._core._style._chrome import (
+from epy_export._core._styles._chrome import rgb_to_hex as chrome_rgb_to_hex
+from epy_export._core._styles._chrome import (
     root_block as css_root_block,
 )
-from epy_export._core._style._design import (
+from epy_export._core._styles._design import (
     BASE_BLOCKS as BASE_DESIGN_BLOCKS,
 )
-from epy_export._core._style._design import (
+from epy_export._core._styles._design import (
     DESIGN_BLOCK_LABELS,
     DISCLOSURE_KINDS,
     DISCLOSURE_PRESETS,
@@ -206,21 +207,21 @@ from epy_export._core._style._design import (
     design_css,
     disclosure_block,
 )
-from epy_export._core._style._design import (
+from epy_export._core._styles._design import (
     STATUS_BLOCKS as STATUS_DESIGN_BLOCKS,
 )
-from epy_export._core._style._design import (
+from epy_export._core._styles._design import (
     block_labels as design_block_labels,
 )
-from epy_export._core._style._design import (
+from epy_export._core._styles._design import (
     document_css as design_document_css,
 )
-from epy_export._core._style._identity_css import (
+from epy_export._core._styles._identity_css import (
     StyleError,
     identity_css,
     identity_css_parts,
 )
-from epy_export._core._style._identity_read import (
+from epy_export._core._styles._identity_read import (
     citation_aliases,
     citation_options,
     citation_style,
@@ -229,13 +230,13 @@ from epy_export._core._style._identity_read import (
     document_path,
     read_identity,
 )
-from epy_export._core._style._page_chrome import (
+from epy_export._core._styles._page_chrome import (
     page_chrome_css,
     page_chrome_data,
     page_sheet_mm,
 )
-from epy_export._core._style._pick import pick as pick_theme
-from epy_export._core._style._theme_vars import (
+from epy_export._core._styles._pick import pick as pick_theme
+from epy_export._core._styles._theme_vars import (
     CSS_WEIGHTS,
     ThemeVars,
     font_stack,
@@ -243,7 +244,16 @@ from epy_export._core._style._theme_vars import (
     identity_theme_vars,
     user_theme_vars,
 )
-from epy_export._core._workspace import (
+from epy_export._core._translations import DialogI18n, Translator
+from epy_export._core._translations import is_change as i18n_is_change
+from epy_export._core._translations import lookup as i18n_lookup
+from epy_export._core._translations import (
+    notify_observers as i18n_notify_observers,
+)
+from epy_export._core._translations import (
+    translate_widget as i18n_translate_widget,
+)
+from epy_export._core._workspaces import (
     WorkspaceError,
     allocate_folder,
     root_for,
@@ -306,14 +316,14 @@ from epy_export.epy_suite_connect._adapters._native_slides import (
     markdown_to_pptx,
     markdown_to_slides_html,
 )
-from epy_export.epy_suite_connect._contract._engine import (
+from epy_export.epy_suite_connect._contracts._engine import (
     DOCUMENT_TYPES,
     Engine,
     EngineUnavailableError,
     RenderOptions,
     appearances,
 )
-from epy_export.epy_suite_connect._contract._handoff import (
+from epy_export.epy_suite_connect._contracts._handoff import (
     CONTRACT_VERSION,
     Handoff,
     HandoffError,
@@ -329,9 +339,9 @@ from epy_export.epy_suite_connect._data._catalog import (
 )
 
 SHIPPED_FIXES: tuple[dict[str, str], ...] = (
-    {"module": "epy_export._core._identity", "literal": ORGANIZATION},
+    {"module": "epy_export._core._identities", "literal": ORGANIZATION},
     {
-        "module": "epy_export._core._pdf_stamp",
+        "module": "epy_export._core._pdf_stamps",
         "literal": "PDF pages to join were not found: ",
     },
 )

@@ -19,8 +19,8 @@ from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtGui import QIcon, QPixmap
 from PySide6.QtWidgets import QListWidget, QListWidgetItem, QWidget
 
-from epy_export._core._style import _appearance as _look
-from epy_export._core._style._appearance import (
+from epy_export._core._styles import _appearance as _look
+from epy_export._core._styles._appearance import (
     AXES,
     AppearanceError,
     CustomTile,
