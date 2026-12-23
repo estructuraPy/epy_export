@@ -289,6 +289,12 @@ def test_every_name_a_consumer_takes_from_the_facade_is_on_the_door() -> None:
         "appearances", "apply_chrome", "eval_js", "extract_anchor_pages",
         "load_backend", "pin_system_icu", "prepend_pdf", "render",
         "require_pdfs", "write_text_atomic",
+        # requested by epy_slides, epy_draft (suite_render), epy_studio and
+        # epy_project (door_requests 2026-12-22)
+        "ENGINES", "ENV_DOCS_PYTHON", "Engine", "LEGACY_ORGANIZATIONS",
+        "RenderFailedError", "Route", "backend_present", "backend_route",
+        "engine", "engine_ids", "installed", "print_to_pdf", "remove_temp",
+        "scale_pages_to_width", "understood_by", "wait_until",
     )
     for name in shared:
         assert getattr(door, name) is getattr(epy_export, name), name
