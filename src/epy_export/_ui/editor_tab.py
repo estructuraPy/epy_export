@@ -16,12 +16,7 @@ import weakref
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar
 
-from PySide6.QtCore import (
-    QCoreApplication,
-    QElapsedTimer,
-    QEventLoop,
-    QUrl,
-)
+from PySide6.QtCore import QEventLoop, QTimer, QUrl
 from PySide6.QtGui import QDesktopServices, QTextCursor
 from PySide6.QtWebEngineCore import QWebEnginePage
 from PySide6.QtWebEngineWidgets import QWebEngineView
@@ -36,9 +31,9 @@ if TYPE_CHECKING:
 else:
     _Base = object
 
-#: How long, in milliseconds, a preview directory is retried while the web
-#: view still holds its file open.
-RELEASE_TIMEOUT_MS = 1_000
+#: The longest wait, in milliseconds, for the web view to report that the
+#: blank page replaced the preview; it bounds a view that never reports.
+RELEASE_TIMEOUT_MS = 5_000
 
 
 class ExternalOpenPage(QWebEnginePage):
@@ -88,6 +83,17 @@ def error_page(label: str, error: Exception) -> str:
         f"<b>{label}</b><pre>{msg}</pre>"
         "</body></html>"
     )
+
+
+def _sweep(folder: Path, finalizer: weakref.finalize) -> None:
+    """Try to remove a preview directory; disarm its finalizer once it is gone.
+
+    Called from a ``destroyed`` signal, where nothing can wait: a file the
+    engine still holds is left for the next attempt or for the finalizer.
+    """
+    shutil.rmtree(folder, ignore_errors=True)
+    if not folder.exists():
+        finalizer.detach()
 
 
 class EditorTabMixin(_Base):
@@ -244,13 +250,19 @@ class EditorTabMixin(_Base):
             self._preview_tmp_dir = Path(
                 tempfile.mkdtemp(prefix=self._preview_prefix)
             )
-            # Removed on explicit cleanup, on garbage collection of the tab
-            # or at interpreter exit, whichever comes first.
-            self._preview_tmp_finalizer = weakref.finalize(
-                self,
-                shutil.rmtree,
-                self._preview_tmp_dir,
-                ignore_errors=True,
+            # Removed on explicit cleanup; for a tab closed without cleanup,
+            # when the tab and then its view are destroyed (the tab goes
+            # first, while its child view may still hold the file, so the
+            # view's destruction tries again); otherwise on garbage
+            # collection of the tab or at interpreter exit.
+            folder = self._preview_tmp_dir
+            finalizer = weakref.finalize(
+                self, shutil.rmtree, folder, ignore_errors=True
+            )
+            self._preview_tmp_finalizer = finalizer
+            self.destroyed.connect(lambda *_args: _sweep(folder, finalizer))
+            self.view.destroyed.connect(
+                lambda *_args: _sweep(folder, finalizer)
             )
         preview_path = self._preview_tmp_dir / "preview.html"
         preview_path.write_text(page, encoding="utf-8")
@@ -276,28 +288,55 @@ class EditorTabMixin(_Base):
             self.view.history().clear()
 
     def _remove_preview_dir(self, folder: Path) -> bool:
-        """Remove ``folder``, waiting for the web view to let go of its file.
+        """Remove ``folder`` once the web view has let go of its file.
 
         A loaded page keeps ``preview.html`` open, and on Windows that file
-        cannot be deleted while it does. The view is sent to a blank page,
-        its history is cleared, and the removal is retried between
-        event-loop turns until it succeeds or ``RELEASE_TIMEOUT_MS`` has
-        passed. Returns whether the directory is gone.
+        cannot be deleted while it does. The view is sent to a blank page and
+        the removal waits for the engine's own report that the blank page has
+        finished loading (``loadFinished``), not for a timer: the preview is
+        unloaded by then. ``RELEASE_TIMEOUT_MS`` only bounds a view that never
+        reports. The directory is removed once. Returns whether it is gone.
         """
-        self.view.setUrl(QUrl("about:blank"))
-        self.view.history().clear()
-        clock = QElapsedTimer()
-        clock.start()
-        while True:
-            try:
-                shutil.rmtree(folder)
-            except FileNotFoundError:
-                return True
-            except OSError:
-                if clock.elapsed() >= RELEASE_TIMEOUT_MS:
-                    return False
-                QCoreApplication.processEvents(
-                    QEventLoop.ProcessEventsFlag.AllEvents, 20
-                )
-            else:
-                return True
+        view = self.view
+        loop = QEventLoop()
+        guard = QTimer()
+        guard.setSingleShot(True)
+        guard.timeout.connect(loop.quit)
+        view.loadFinished.connect(loop.quit)
+        try:
+            view.setUrl(QUrl("about:blank"))
+            guard.start(RELEASE_TIMEOUT_MS)
+            loop.exec()
+        finally:
+            guard.stop()
+            view.loadFinished.disconnect(loop.quit)
+        view.history().clear()
+        try:
+            shutil.rmtree(folder)
+        except FileNotFoundError:
+            return True
+        except OSError:
+            return False
+        return True
+
+    def cleanup_preview_tmp(self) -> None:
+        """Delete the temp directory backing the live preview (call on close).
+
+        When the engine still holds the file after the blank page loaded,
+        the directory is removed when the view itself is destroyed, and the
+        finalizer stays armed for interpreter exit.
+        """
+        folder = self._preview_tmp_dir
+        if folder is None:
+            return
+        self._preview_tmp_dir = None
+        finalizer = self._preview_tmp_finalizer
+        if self._remove_preview_dir(folder):
+            if finalizer is not None:
+                finalizer.detach()
+            self._preview_tmp_finalizer = None
+            return
+        if finalizer is not None:
+            self.view.destroyed.connect(
+                lambda *_args: _sweep(folder, finalizer)
+            )
