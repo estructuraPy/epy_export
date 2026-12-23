@@ -52,3 +52,21 @@ def test_an_entry_that_is_not_an_object_is_refused(
     monkeypatch.setattr(_loaders.store(), "read_file", lambda path: [1])
     with pytest.raises(ValueError, match="JSON object"):
         read_setting("snippets")
+
+
+def test_every_shipped_entry_opens_with_its_folder_id_key(home: Path) -> None:
+    """Each ``_config/<folder>/<stem>.epyson`` starts with ``<singular>_id``.
+
+    Its value is the stem. The store's own reader checks the convention, so a
+    file that breaks it is refused there by name.
+    """
+    store = _loaders.store()
+    entries = [
+        (folder, stem)
+        for folder, stems in store.catalogue().items()
+        for stem in stems
+    ]
+
+    assert entries
+    for folder, stem in entries:
+        assert store.read_config(folder, stem)

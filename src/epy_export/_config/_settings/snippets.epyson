@@ -1,5 +1,5 @@
 {
-  "config_id": "snippets",
+  "setting_id": "snippets",
   "version": "1.0.0",
   "description": "The Markdown/Quarto insert palette of the editors: block templates with their placeholder tokens, callout templates, the token to select after each insertion, and the es/en names of a cross-reference kind.",
   "audit_status": "n_a",

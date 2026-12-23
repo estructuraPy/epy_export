@@ -1,5 +1,5 @@
 {
-  "config_id": "markdown_docx",
+  "template_id": "markdown_docx",
   "version": "1.0.0",
   "description": "Presentation values of the Word writer of the Markdown renderer: callout colours, code block look, list and table geometry used when the reference document does not define a style.",
   "audit_status": "n_a",

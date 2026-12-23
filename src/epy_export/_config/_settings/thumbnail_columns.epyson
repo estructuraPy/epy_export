@@ -1,5 +1,5 @@
 {
-  "config_id": "thumbnail_columns",
+  "setting_id": "thumbnail_columns",
   "version": "1.0.0",
   "description": "Gap, in millimetres on the sheet, between the two plain columns of a page format miniature.",
   "audit_status": "n_a",

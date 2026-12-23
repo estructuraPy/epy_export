@@ -75,7 +75,7 @@ def test_each_data_file_is_named_by_its_id(stem: str) -> None:
         (SETTINGS / f"{stem}.epyson").read_text(encoding="utf-8")
     )
 
-    assert data["config_id"] == stem
+    assert data["setting_id"] == stem
 
 
 @pytest.mark.parametrize("layout_id", LAYOUT_IDS)

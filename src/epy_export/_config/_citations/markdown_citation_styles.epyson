@@ -1,5 +1,5 @@
 {
-  "config_id": "markdown_citation_styles",
+  "citation_id": "markdown_citation_styles",
   "version": "1.0.0",
   "description": "How the citation engine of the Markdown renderer writes in-text citations and bibliography entries for the fourteen bundled citation styles, and the locale terms it needs in English and Spanish.",
   "audit_status": "unverified",
