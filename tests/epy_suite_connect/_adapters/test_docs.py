@@ -99,9 +99,7 @@ def test_a_manually_numbered_heading_is_refused(tmp_path: Path) -> None:
         "# Title\n\nbody\n\n## 1.2 Section\n\nbody\n",
         encoding="utf-8",
     )
-    with pytest.raises(
-        _docs.RenderFailedError, match="manual heading number"
-    ):
+    with pytest.raises(_docs.RenderFailedError, match="manual heading number"):
         _docs.refuse_empty_headings(source)
 
 
@@ -131,12 +129,15 @@ def test_an_unreadable_pdf_is_left_to_the_renderer(tmp_path: Path) -> None:
     _docs.refuse_pdf_defects(tmp_path / "absent.pdf")
 
 
-def test_without_pymupdf_there_is_nothing_to_inspect(
+def test_without_pymupdf_the_inspection_is_refused_naming_the_extra(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     path = _pdf(tmp_path)
     monkeypatch.setitem(sys.modules, "pymupdf", None)
-    _docs.refuse_pdf_defects(path)
+    with pytest.raises(
+        _backends.BackendUnavailableError, match=r"epy_export\[pdf\]"
+    ):
+        _docs.refuse_pdf_defects(path)
 
 
 def test_a_clean_pdf_passes(tmp_path: Path) -> None:
@@ -183,9 +184,7 @@ def test_an_unreadable_pdf_is_refused_by_name(tmp_path: Path) -> None:
 
 def test_front_matter_is_stripped_into_a_staged_copy(tmp_path: Path) -> None:
     source = tmp_path / "doc.md"
-    source.write_text(
-        "---\ntitle: A report\n---\n# Body\n", encoding="utf-8"
-    )
+    source.write_text("---\ntitle: A report\n---\n# Body\n", encoding="utf-8")
     job = _job(source, tmp_path)
     steps = dict(job["steps"])
     staged = Path(steps["add_markdown_file"]["file_path"])
@@ -226,7 +225,7 @@ FULL_OPTS = RenderOptions(
 # A stand-in for the library, written into the child's import path. It
 # records the sequence instead of rendering, and writes whatever files
 # the job asked for so the caller's disk check can pass.
-FAKE = '''
+FAKE = """
 import json, os, pathlib
 
 _CALLS = []
@@ -262,7 +261,7 @@ class DocumentWriter:
         if out:
             pathlib.Path(out).write_text(json.dumps(_CALLS), encoding="utf-8")
         return made
-'''
+"""
 
 
 @pytest.fixture()
@@ -301,8 +300,13 @@ def _out_of_process_calls(
     monkeypatch.setattr(_docs, "backend_route", _backends.backend_route)
     monkeypatch.setenv(_backends.ENV_DOCS_PYTHON, sys.executable)
     _docs.emit_all(
-        SPEC, source, tmp_path / "out", ("pdf", "html"), FULL_OPTS,
-        title="Un proyecto", footer="pie",
+        SPEC,
+        source,
+        tmp_path / "out",
+        ("pdf", "html"),
+        FULL_OPTS,
+        title="Un proyecto",
+        footer="pie",
     )
     return _read(calls)
 
@@ -327,8 +331,13 @@ def _in_process_calls(
         here = _backends.Route("in_process")
         monkeypatch.setattr(_docs, "backend_route", lambda module: here)
         _docs.emit_all(
-            SPEC, source, tmp_path / "out", ("pdf", "html"), FULL_OPTS,
-            title="Un proyecto", footer="pie",
+            SPEC,
+            source,
+            tmp_path / "out",
+            ("pdf", "html"),
+            FULL_OPTS,
+            title="Un proyecto",
+            footer="pie",
         )
     finally:
         sys.path.remove(str(tmp_path / "fakelib"))
@@ -359,8 +368,12 @@ def test_both_executions_apply_the_same_sequence(
 
     assert without_dirs(here) == without_dirs(there)
     assert [name for name, _ in here] == [
-        "__init__", "set_author", "set_project_info", "add_page_footer",
-        "add_markdown_file", "generate",
+        "__init__",
+        "set_author",
+        "set_project_info",
+        "add_page_footer",
+        "add_markdown_file",
+        "generate",
     ]
 
 
@@ -419,7 +432,8 @@ def test_a_child_that_fails_reports_its_own_diagnosis(
     # The library's own message is the one a reader can act on, so the
     # child's stderr travels back rather than a generic "render failed".
     monkeypatch.setattr(
-        _docs, "_CHILD",
+        _docs,
+        "_CHILD",
         "import sys; sys.exit(sys.stderr.write('QUARTO GONE'))",
     )
     monkeypatch.setattr(_backends, "backend_present", lambda module: False)
@@ -450,9 +464,16 @@ def test_an_absent_bibliography_is_refused_before_anything_runs(
     # itself instead of dying inside a child process.
     with pytest.raises(ValueError, match="Bibliography not found"):
         _docs._job(
-            source, tmp_path, ("pdf",), FULL_OPTS,
-            document_type="report", title=None, client=None, footer="",
-            bibliography=tmp_path / "absent.bib", csl=None,
+            source,
+            tmp_path,
+            ("pdf",),
+            FULL_OPTS,
+            document_type="report",
+            title=None,
+            client=None,
+            footer="",
+            bibliography=tmp_path / "absent.bib",
+            csl=None,
         )
 
 
@@ -463,9 +484,16 @@ def test_an_absent_csl_is_refused_before_anything_runs(
     # the csl branch at all before this, present or absent.
     with pytest.raises(ValueError, match="CSL file not found"):
         _docs._job(
-            source, tmp_path, ("pdf",), FULL_OPTS,
-            document_type="report", title=None, client=None, footer="",
-            bibliography=None, csl=tmp_path / "absent.csl",
+            source,
+            tmp_path,
+            ("pdf",),
+            FULL_OPTS,
+            document_type="report",
+            title=None,
+            client=None,
+            footer="",
+            bibliography=None,
+            csl=tmp_path / "absent.csl",
         )
 
 
@@ -478,9 +506,16 @@ def test_a_present_bibliography_and_csl_both_reach_the_job(
     csl.write_text("<style/>", encoding="utf-8")
 
     job = _docs._job(
-        source, tmp_path, ("pdf",), FULL_OPTS,
-        document_type="report", title=None, client=None, footer="",
-        bibliography=bib, csl=csl,
+        source,
+        tmp_path,
+        ("pdf",),
+        FULL_OPTS,
+        document_type="report",
+        title=None,
+        client=None,
+        footer="",
+        bibliography=bib,
+        csl=csl,
     )
 
     assert job["generate"]["bibliography_path"] == str(bib)
@@ -492,9 +527,16 @@ def test_the_job_is_json_serialisable(tmp_path: Path, source: Path) -> None:
     # serialisable would fail at the boundary and nowhere else, so it
     # would pass every in-process test.
     job = _docs._job(
-        source, tmp_path, ("pdf", "docx"), FULL_OPTS,
-        document_type="report", title="T", client={"name": "C"},
-        footer="f", bibliography=None, csl=None,
+        source,
+        tmp_path,
+        ("pdf", "docx"),
+        FULL_OPTS,
+        document_type="report",
+        title="T",
+        client={"name": "C"},
+        footer="f",
+        bibliography=None,
+        csl=None,
     )
     assert json.loads(json.dumps(job)) == job
 
@@ -513,7 +555,8 @@ def test_the_chosen_document_kind_reaches_the_writer(
     monkeypatch.setattr(_docs, "backend_route", _backends.backend_route)
     monkeypatch.setenv(_backends.ENV_DOCS_PYTHON, sys.executable)
     _adapter.render(
-        source, tmp_path / "out",
+        source,
+        tmp_path / "out",
         engine_id="docs",
         formats=["html"],
         options=RenderOptions(
@@ -534,12 +577,13 @@ def test_asking_another_engine_for_a_document_kind_is_refused(
 
     with pytest.raises(ValueError, match="document_type"):
         _adapter.render(
-            source, tmp_path / "out",
+            source,
+            tmp_path / "out",
             engine_id="reports",
             formats=["html"],
             options=RenderOptions(
-            appearance="corporate", document_type="notebook"
-        ),
+                appearance="corporate", document_type="notebook"
+            ),
         )
 
 
@@ -553,7 +597,8 @@ def test_a_document_kind_nobody_publishes_is_refused(
 
     with pytest.raises(ValueError, match="not a document kind"):
         _adapter.render(
-            source, tmp_path / "out",
+            source,
+            tmp_path / "out",
             engine_id="docs",
             formats=["html"],
             options=RenderOptions(document_type="memorandum"),

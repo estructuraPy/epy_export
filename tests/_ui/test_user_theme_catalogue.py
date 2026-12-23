@@ -66,37 +66,12 @@ def test_the_config_root_comes_from_qt_when_it_imports() -> None:
     assert config_root().is_absolute()
 
 
-def test_without_qt_the_root_follows_the_operating_system(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+def test_without_qt_the_root_is_refused_naming_the_extra(
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setitem(sys.modules, "PySide6.QtCore", None)
-    for platform, env, expected in (
-        ("win32", {"APPDATA": str(tmp_path / "roaming")}, "roaming"),
-        ("linux", {"XDG_CONFIG_HOME": str(tmp_path / "xdg")}, "xdg"),
-    ):
-        monkeypatch.setattr(sys, "platform", platform)
-        for key in ("APPDATA", "XDG_CONFIG_HOME"):
-            monkeypatch.delenv(key, raising=False)
-        for key, value in env.items():
-            monkeypatch.setenv(key, value)
-        assert config_root().name == expected
-
-
-def test_without_qt_or_environment_the_root_is_under_the_home(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    monkeypatch.setitem(sys.modules, "PySide6.QtCore", None)
-    monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    for key in ("APPDATA", "XDG_CONFIG_HOME"):
-        monkeypatch.delenv(key, raising=False)
-    expected = {
-        "win32": tmp_path / "AppData" / "Roaming",
-        "darwin": tmp_path / "Library" / "Application Support",
-        "linux": tmp_path / ".config",
-    }
-    for platform, root in expected.items():
-        monkeypatch.setattr(sys, "platform", platform)
-        assert config_root() == root
+    with pytest.raises(RuntimeError, match=r"epy_export\[qt\]"):
+        config_root()
 
 
 def test_a_saved_theme_is_read_back_and_deleted(
@@ -194,11 +169,7 @@ def test_the_module_publishes_its_names() -> None:
 
 
 def test_each_custom_theme_is_built_on_its_identity() -> None:
-    users = {
-        "mine": UserTheme(
-            "mine", "Mine", {}, "corporate", None, None
-        )
-    }
+    users = {"mine": UserTheme("mine", "Mine", {}, "corporate", None, None)}
 
     merged = merge_user_themes(
         {"corporate": "C", "academic": "A"},
@@ -207,4 +178,3 @@ def test_each_custom_theme_is_built_on_its_identity() -> None:
     )
 
     assert merged == {"corporate": "C", "academic": "A", "mine": "mine<C"}
-

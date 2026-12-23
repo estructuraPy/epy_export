@@ -10,9 +10,7 @@ theme files come from. Nothing here imports Qt at module level.
 
 from __future__ import annotations
 
-import os
 import re
-import sys
 from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -43,34 +41,27 @@ def safe_stem(name: str) -> str:
     return slug or "custom-theme"
 
 
-def _fallback_config_root() -> str:
-    """Qt-free approximation of ``QStandardPaths.AppConfigLocation``."""
-    if sys.platform == "win32":
-        return os.environ.get("APPDATA") or str(
-            Path.home() / "AppData" / "Roaming"
-        )
-    if sys.platform == "darwin":
-        return str(Path.home() / "Library" / "Application Support")
-    return os.environ.get("XDG_CONFIG_HOME") or str(Path.home() / ".config")
-
-
 def config_root() -> Path:
     """Return the per-user configuration root of the running application.
 
-    ``QStandardPaths.AppConfigLocation`` when Qt can be imported; when it
-    cannot (a headless render, or Qt broken on this machine) the same
-    place from the operating system's own convention, so a theme saved
-    under a real Qt session is still found once Qt is available again.
+    ``QStandardPaths.AppConfigLocation``, so a theme saved under a real Qt
+    session is found by every application of the suite.
+
+    Raises:
+        RuntimeError: Naming the ``qt`` extra, when PySide6 is not installed.
     """
     try:
         from PySide6.QtCore import QStandardPaths  # noqa: PLC0415
-
-        root = QStandardPaths.writableLocation(
+    except ImportError as exc:
+        raise RuntimeError(
+            "the configuration root needs PySide6; "
+            "install it with: pip install epy_export[qt]"
+        ) from exc
+    return Path(
+        QStandardPaths.writableLocation(
             QStandardPaths.StandardLocation.AppConfigLocation
         )
-    except ImportError:
-        root = _fallback_config_root()
-    return Path(root)
+    )
 
 
 @dataclass(frozen=True)
