@@ -29,6 +29,7 @@ from pathlib import Path
 from typing import Any
 
 from ..._core._backends import (
+    BackendUnavailableError,
     RenderFailedError,
     backend_route,
     load_backend,
@@ -103,8 +104,11 @@ def refuse_pdf_defects(pdf: Path) -> None:
         return
     try:
         import pymupdf
-    except ImportError:
-        return
+    except ImportError as exc:
+        raise BackendUnavailableError(
+            "inspecting an exported PDF needs PyMuPDF; "
+            "install it with: pip install epy_export[pdf]"
+        ) from exc
     try:
         with pymupdf.open(str(pdf)) as document:
             text = "\n".join(str(page.get_text()) for page in document)
