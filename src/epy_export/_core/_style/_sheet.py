@@ -192,14 +192,23 @@ def _role_rules(reader: StyleReader) -> list[tuple[str, Declarations]]:
     return rules
 
 
+CODE_NEVER_JUSTIFIED: tuple[str, Declarations] = (
+    "pre, pre code",
+    [("text-align", "left"), ("text-align-last", "left")],
+)
+"""Block code is never justified, whatever the body inherits: a print rule
+of the engine written for every layout, not a choice a layout makes."""
+
+
 def _code_block_rules(reader: StyleReader) -> list[tuple[str, Declarations]]:
     """Block code takes the code size and leading and, if asked, italics.
 
-    A layout without ``code.block`` asks for nothing, so no rule is
-    written for it; one that declares it must declare it whole.
+    A layout without ``code.block`` asks for no size, leading or slant;
+    one that declares it must declare it whole. Every layout gets
+    :data:`CODE_NEVER_JUSTIFIED`.
     """
     if reader.maybe("code.block") is None:
-        return []
+        return [CODE_NEVER_JUSTIFIED]
     if reader.get("code.block.use_type_scale") is not True:
         raise layout_error(
             f"layout {reader.layout_id!r}: code.block.use_type_scale: "
@@ -213,9 +222,7 @@ def _code_block_rules(reader: StyleReader) -> list[tuple[str, Declarations]]:
                 ("font-size", "var(--epy-size-code)"),
                 ("line-height", "var(--epy-leading-code)"),
                 ("font-style", "italic" if italic else "normal"),
-                # Code is never justified, whatever the body inherits.
-                ("text-align", "left"),
-                ("text-align-last", "left"),
+                *CODE_NEVER_JUSTIFIED[1],
             ],
         )
     ]

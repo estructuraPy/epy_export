@@ -556,7 +556,9 @@ def test_block_code_follows_the_layout_that_declares_it(
     got = declared(sheets[layout_id].css, "pre, pre code")
 
     if block is None:
-        assert got == {}
+        # No size, leading or slant is asked for, but block code is never
+        # justified in any layout (a justified body must not stretch it).
+        assert got == {"text-align": "left", "text-align-last": "left"}
         assert layout_id not in BLOCK_LAYOUTS
         return
     assert layout_id in BLOCK_LAYOUTS
