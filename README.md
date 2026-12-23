@@ -69,14 +69,14 @@ three-page PDF of a ten-page document.
 
 ```
 src/epy_export/
-  _core/_runtime/       pin_system_icu()
-  _core/_backends/      backend_present() / load_backend()
-  _core/_frontmatter/   parse_front_matter() and friends
-  _core/_pdf_stamp/     background, watermark, header, footer, metadata
-  _core/_qt_print/      pump, eval_js, wait_until, print_to_pdf
-  epy_suite_connect/    _contract/ (what an engine is)
-                        _data/     (which engines exist)
-                        _adapters/ (how each is driven)
+  _core/_runtimes/        pin_system_icu()
+  _core/_backends/        backend_present() / load_backend()
+  _core/_frontmatters/    parse_front_matter() and friends
+  _core/_pdf_stamps/      background, watermark, header, footer, metadata
+  _core/_qt_printers/     pump, eval_js, wait_until, print_to_pdf
+  epy_suite_connect/      _contracts/ (what an engine is)
+                          _data/      (which engines exist)
+                          _adapters/  (how each is driven)
 ```
 
 `epy_suite_connect/` is the only place a sibling package is named, and

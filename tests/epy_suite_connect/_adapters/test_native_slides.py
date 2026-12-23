@@ -64,7 +64,7 @@ def test_a_missing_extra_is_a_named_error(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     monkeypatch.setitem(
-        sys.modules, "epy_export._core._markdown._html_reader", None
+        sys.modules, "epy_export._core._markdown_writers._html_reader", None
     )
     with pytest.raises(MarkdownEngineError, match="markdown"):
         markdown_to_slides_html("## A\n")

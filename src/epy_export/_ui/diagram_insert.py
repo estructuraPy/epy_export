@@ -31,7 +31,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from epy_export._core._markdown._diagrams import (
+from epy_export._core._markdown_writers._diagrams import (
     DiagramError,
     DiagramOwner,
     fence,

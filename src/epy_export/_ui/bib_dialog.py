@@ -34,7 +34,7 @@ from PySide6.QtWidgets import (
 )
 
 from epy_export._core._files import _bib as bib
-from epy_export._core._i18n import DialogI18n
+from epy_export._core._translations import DialogI18n
 
 # Field name → human-readable label shown in the form.
 _LABELS: dict[str, str] = {

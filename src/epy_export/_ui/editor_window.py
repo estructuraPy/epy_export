@@ -9,8 +9,8 @@ own as data (its name, the extensions it opens, its tab class and its
 translation module) rather than by re-implementing the method.
 
 Everything an application says to a person goes through the application's own
-translation module (``_i18n``): the English text is the catalogue key, so the
-catalogues stay with the application that owns the words.
+translation module (``_translations``): the English text is the catalogue key,
+so the catalogues stay with the application that owns the words.
 """
 
 from __future__ import annotations

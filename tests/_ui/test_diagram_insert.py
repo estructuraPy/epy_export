@@ -4,13 +4,15 @@ from __future__ import annotations
 
 import pytest
 
-from epy_export._core._runtime import pin_system_icu
+from epy_export._core._runtimes import pin_system_icu
 
 pin_system_icu()
 
 from PySide6.QtWidgets import QTextBrowser  # noqa: E402
 
-from epy_export._core._markdown._diagrams import DiagramError  # noqa: E402
+from epy_export._core._markdown_writers._diagrams import (  # noqa: E402
+    DiagramError,
+)
 from epy_export._ui import diagram_insert as di  # noqa: E402
 
 

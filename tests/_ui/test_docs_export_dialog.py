@@ -16,8 +16,8 @@ from pathlib import Path
 import pytest
 
 from epy_export import DOCUMENT_TYPES, appearances
-from epy_export._core._runtime import pin_system_icu
-from epy_export._core._style._appearance import format_ids
+from epy_export._core._runtimes import pin_system_icu
+from epy_export._core._styles._appearance import format_ids
 
 # Qt does not import at all in a conda environment until ICU is pinned,
 # which is what that function is for. Before any PySide6 import here.

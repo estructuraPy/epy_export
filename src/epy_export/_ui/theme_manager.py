@@ -25,8 +25,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from .._core._style._identity_css import identity_css
-from ..epy_suite_connect._contract._engine import appearances
+from .._core._styles._identity_css import identity_css
+from ..epy_suite_connect._contracts._engine import appearances
 from . import _theme
 from ._theme_blocks import CalloutsGroup, TypographyGroup
 from ._theme_preview import ThemePreview

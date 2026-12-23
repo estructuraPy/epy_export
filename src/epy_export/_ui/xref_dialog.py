@@ -17,8 +17,11 @@ from PySide6.QtWidgets import (
 )
 
 from epy_export._core._files import _bib as bib
-from epy_export._core._i18n import DialogI18n
-from epy_export._core._markdown._snippets import Label, kind_description
+from epy_export._core._markdown_writers._snippets import (
+    Label,
+    kind_description,
+)
+from epy_export._core._translations import DialogI18n
 
 CITE_DESCRIPTION = "Citation"
 

@@ -14,8 +14,10 @@ from __future__ import annotations
 from collections.abc import Mapping
 from pathlib import Path
 
-from ..._core._markdown._cite_bibtex import BibtexError
-from ..._core._markdown._cite_style import StyleError as CitationStyleError
+from ..._core._markdown_writers._cite_bibtex import BibtexError
+from ..._core._markdown_writers._cite_style import (
+    StyleError as CitationStyleError,
+)
 
 __all__ = [
     "BibtexError",
@@ -42,7 +44,9 @@ def _missing(error: ImportError) -> MarkdownEngineError:
 
 def citation_style_names() -> tuple[str, ...]:
     """Return the ids of the citation styles the engine formats."""
-    from ..._core._markdown._cite_style import load_styles  # noqa: PLC0415
+    from ..._core._markdown_writers._cite_style import (
+        load_styles,  # noqa: PLC0415
+    )
 
     return load_styles().names
 
@@ -82,10 +86,10 @@ def markdown_to_html(
         CitationStyleError: ``csl`` names no style.
     """
     try:
-        from ..._core._markdown._html_reader import (  # noqa: PLC0415
+        from ..._core._markdown_writers._html_reader import (  # noqa: PLC0415
             citation_setup,
         )
-        from ..._core._markdown._html_reader import (
+        from ..._core._markdown_writers._html_reader import (
             markdown_to_html as render,
         )
     except ImportError as error:
@@ -133,10 +137,10 @@ def markdown_to_docx(
         ValueError: An image is in a format Word cannot embed.
     """
     try:
-        from ..._core._markdown._docx import (
+        from ..._core._markdown_writers._docx import (
             markdown_to_docx as write,  # noqa: PLC0415
         )
-        from ..._core._markdown._html_reader import (
+        from ..._core._markdown_writers._html_reader import (
             citation_setup,  # noqa: PLC0415
         )
     except ImportError as error:
@@ -163,7 +167,9 @@ def latex_support_preamble() -> str:
         MarkdownEngineError: The ``markdown`` extra is not installed.
     """
     try:
-        from ..._core._markdown._latex import SUPPORT_PREAMBLE  # noqa: PLC0415
+        from ..._core._markdown_writers._latex import (
+            SUPPORT_PREAMBLE,  # noqa: PLC0415
+        )
     except ImportError as error:
         raise _missing(error) from error
     return SUPPORT_PREAMBLE
@@ -202,10 +208,10 @@ def markdown_to_latex(
         CitationStyleError: ``csl`` names no style.
     """
     try:
-        from ..._core._markdown._html_reader import (
+        from ..._core._markdown_writers._html_reader import (
             citation_setup,  # noqa: PLC0415
         )
-        from ..._core._markdown._latex import (  # noqa: PLC0415
+        from ..._core._markdown_writers._latex import (  # noqa: PLC0415
             markdown_to_latex as write,
         )
     except ImportError as error:

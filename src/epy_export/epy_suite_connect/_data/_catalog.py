@@ -18,7 +18,7 @@ not exist for this library.
 
 from __future__ import annotations
 
-from .._contract._engine import Engine
+from .._contracts._engine import Engine
 
 __all__ = ["ENGINES", "engine", "engine_ids"]
 

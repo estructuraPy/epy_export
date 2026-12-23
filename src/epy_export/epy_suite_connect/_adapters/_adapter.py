@@ -20,7 +20,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from ..._core._backends import backend_route
-from .._contract._engine import (
+from .._contracts._engine import (
     DOCUMENT_TYPES,
     Engine,
     EngineUnavailableError,

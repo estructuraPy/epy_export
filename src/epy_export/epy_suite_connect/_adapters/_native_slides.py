@@ -52,10 +52,10 @@ def markdown_to_slides_html(
         CitationStyleError: ``csl`` names no style.
     """
     try:
-        from ..._core._markdown._html_reader import (
+        from ..._core._markdown_writers._html_reader import (
             citation_setup,  # noqa: PLC0415
         )
-        from ..._core._markdown._slides import (  # noqa: PLC0415
+        from ..._core._markdown_writers._slides import (  # noqa: PLC0415
             markdown_to_slides_html as render,
         )
     except ImportError as error:
@@ -105,10 +105,10 @@ def markdown_to_pptx(
             an image is in a format PowerPoint cannot embed.
     """
     try:
-        from ..._core._markdown._html_reader import (
+        from ..._core._markdown_writers._html_reader import (
             citation_setup,  # noqa: PLC0415
         )
-        from ..._core._markdown._pptx import (  # noqa: PLC0415
+        from ..._core._markdown_writers._pptx import (  # noqa: PLC0415
             markdown_to_pptx as write,
         )
     except ImportError as error:

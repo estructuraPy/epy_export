@@ -25,9 +25,9 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from epy_export._core._style._appearance import CustomTile
-from epy_export._core._style._door import layout_display_name, list_layout_ids
-from epy_export._core._style._identity_css import identity_css
+from epy_export._core._styles._appearance import CustomTile
+from epy_export._core._styles._door import layout_display_name, list_layout_ids
+from epy_export._core._styles._identity_css import identity_css
 from epy_export._ui import _theme_style
 from epy_export._ui._theme_style import ThemeError, UserTheme
 

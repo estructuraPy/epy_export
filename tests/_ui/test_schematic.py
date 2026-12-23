@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from epy_export._core._runtime import pin_system_icu
+from epy_export._core._runtimes import pin_system_icu
 
 pin_system_icu()
 

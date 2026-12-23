@@ -23,7 +23,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from epy_export._core._i18n import DialogI18n
+from epy_export._core._translations import DialogI18n
 from epy_export._ui.schematic import SchematicRegion, schematic_preview
 
 LAYOUT_THUMB = QSize(104, 64)

@@ -33,8 +33,8 @@ from ..._core._backends import (
     backend_route,
     load_backend,
 )
-from ..._core._frontmatter import strip_front_matter
-from .._contract._engine import Engine, RenderOptions
+from ..._core._frontmatters import strip_front_matter
+from .._contracts._engine import Engine, RenderOptions
 
 __all__ = [
     "emit_all",
@@ -202,7 +202,7 @@ def staged_for_latex(source: Path, output_dir: Path) -> tuple[Path, int]:
         The path to hand the engine, and how many delimiters moved. Zero
         means the source was already readable and IS the returned path.
     """
-    from ..._core._markdown import normalize_math  # noqa: PLC0415
+    from ..._core._markdown_writers import normalize_math  # noqa: PLC0415
 
     repair = normalize_math(source.read_text(encoding="utf-8"))
     if not repair.math_delimiters:

@@ -8,14 +8,14 @@ from pathlib import Path
 
 import pytest
 
-from epy_export._core._runtime import pin_system_icu
+from epy_export._core._runtimes import pin_system_icu
 
 pin_system_icu()
 
 from PySide6.QtCore import QSize  # noqa: E402
 from PySide6.QtGui import QImage, QPixmap  # noqa: E402
 
-from epy_export._core._style import _appearance as ap  # noqa: E402
+from epy_export._core._styles import _appearance as ap  # noqa: E402
 from epy_export._ui import _thumbnails as th  # noqa: E402
 
 IDENTITIES = ap.identity_ids()
