@@ -232,6 +232,49 @@ def test_a_form_block_it_cannot_draw_is_refused_by_name() -> None:
         th.draw_format(look, SIZE)
 
 
+def test_a_form_draws_its_payment_accounts_as_a_titled_table() -> None:
+    base = ap.format_look("quotation")
+    plain = tuple(b for b in base.blocks if b.kind != "accounts")
+    accounts = ap._form_block(
+        {
+            "kind": "accounts",
+            "size_pt": 9,
+            "space_after_mm": 4,
+            "column_pad_pt": 3,
+            "columns": [{"width_fraction": 0.5}, {"width_fraction": 0.5}],
+        }
+    )
+    without = dataclasses.replace(base, blocks=plain)
+    with_accounts = dataclasses.replace(base, blocks=(*plain, accounts))
+    size = 9 * th.POINT_MM
+    rows = 1 + th.ACCOUNT_ROWS
+    assert th._form_height(accounts, 1.0) == pytest.approx(
+        size * 1.25 + 1.0 + rows * size * 1.9 + 4.0
+    )
+    assert (
+        th.draw_format(with_accounts, SIZE).toImage()
+        != th.draw_format(without, SIZE).toImage()
+    )
+
+
+def test_a_two_column_fields_block_draws_both_columns() -> None:
+    base = ap.format_look("quotation")
+    fields = next(b for b in base.blocks if b.kind == "fields")
+    one = dataclasses.replace(fields, columns=1)
+    two = dataclasses.replace(fields, columns=2)
+    looks = [
+        dataclasses.replace(
+            base,
+            blocks=tuple(f if b.kind == "fields" else b for b in base.blocks),
+        )
+        for f in (one, two)
+    ]
+    assert (
+        th.draw_format(looks[0], SIZE).toImage()
+        != th.draw_format(looks[1], SIZE).toImage()
+    )
+
+
 def test_item_padding_and_form_paragraph_gap_change_the_drawing() -> None:
     base = ap.format_look("quotation")
     wide = tuple(

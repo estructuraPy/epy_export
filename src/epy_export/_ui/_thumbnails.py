@@ -78,6 +78,7 @@ LOGO_ASPECT = 2.5
 """Width of a logo placeholder as a multiple of its height."""
 LARGE_LINE_PT = 14.0
 ITEM_ROWS = 4
+ACCOUNT_ROWS = 2
 SERIES_BARS = 6
 CHART_MM = 22.0
 PARAGRAPH_LINES = 4
@@ -755,6 +756,7 @@ def _form_height(block: FormBlock, parskip_mm: float) -> float:
         "text": size * 1.25 + parskip_mm,
         "fields": block.rows * (size * 1.9 + parskip_mm),
         "items": (1 + ITEM_ROWS) * size * 1.9,
+        "accounts": size * 1.25 + parskip_mm + (1 + ACCOUNT_ROWS) * size * 1.9,
         "totals": block.rows * (size * 1.6 + parskip_mm),
         "signature": block.height_mm,
         "logo": block.height_mm,
@@ -765,6 +767,31 @@ def _form_height(block: FormBlock, parskip_mm: float) -> float:
             f"form block kind {block.kind!r} is not drawable"
         )
     return block.space_before_mm + heights[block.kind] + block.space_after_mm
+
+
+def _form_table(
+    sheet: _Sheet, block: FormBlock, y: float, rows: int, bar_px: float
+) -> None:
+    """Draw a table of ``rows`` rows under a filled head, a bar per column."""
+    x, w = sheet.text_left, sheet.text_width
+    pitch = block.size_pt * POINT_MM * 1.9
+    sheet.painter.setPen(Qt.PenStyle.NoPen)
+    sheet.painter.setBrush(ACCENT)
+    sheet.painter.drawRect(sheet.rect(x, y, w, pitch))
+    pad = block.pad_pt * POINT_MM
+    for row in range(rows):
+        top = y + (row + 1) * pitch
+        left = 0.0
+        for fraction in block.fractions:
+            sheet.bar(
+                x + left * w + pad,
+                top + 0.6,
+                w * fraction - 2.0 * pad,
+                bar_px,
+                MUTED,
+            )
+            left += fraction
+        sheet.hline(x, top + pitch, w, 1.0, FAINT)
 
 
 def _form_block(
@@ -791,32 +818,27 @@ def _form_block(
     elif block.kind == "rule":
         sheet.hline(x, y, w, sheet.pen_px(block.pt), INK)
     elif block.kind == "fields":
+        span = w / block.columns
         for row in range(block.rows):
             top = y + row * (size * 1.9 + parskip_mm)
-            sheet.bar(x, top, block.label_width_mm, bar_px, ACCENT)
-            sheet.bar(
-                x + block.label_width_mm + 2.0, top, w * 0.4, bar_px, MUTED
-            )
-            sheet.hline(x, top + size * 1.7, w, 1.0, FAINT)
-    elif block.kind == "items":
-        pitch = size * 1.9
-        sheet.painter.setPen(Qt.PenStyle.NoPen)
-        sheet.painter.setBrush(ACCENT)
-        sheet.painter.drawRect(sheet.rect(x, y, w, pitch))
-        pad = block.pad_pt * POINT_MM
-        for row in range(ITEM_ROWS):
-            top = y + (row + 1) * pitch
-            left = 0.0
-            for fraction in block.fractions:
+            for column in range(block.columns):
+                left = x + column * span
+                sheet.bar(left, top, block.label_width_mm, bar_px, ACCENT)
                 sheet.bar(
-                    x + left * w + pad,
-                    top + 0.6,
-                    w * fraction - 2.0 * pad,
+                    left + block.label_width_mm + 2.0,
+                    top,
+                    span * 0.4,
                     bar_px,
                     MUTED,
                 )
-                left += fraction
-            sheet.hline(x, top + pitch, w, 1.0, FAINT)
+            sheet.hline(x, top + size * 1.7, w, 1.0, FAINT)
+    elif block.kind == "items":
+        _form_table(sheet, block, y, ITEM_ROWS, bar_px)
+    elif block.kind == "accounts":
+        sheet.bar(x, y, w * LINE_FRACTION, bar_px, ACCENT)
+        _form_table(
+            sheet, block, y + size * 1.25 + parskip_mm, ACCOUNT_ROWS, bar_px
+        )
     elif block.kind == "totals":
         for row in range(block.rows):
             top = y + row * (size * 1.6 + parskip_mm)
