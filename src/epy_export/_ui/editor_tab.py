@@ -22,7 +22,7 @@ from PySide6.QtWebEngineCore import QWebEnginePage
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import QInputDialog
 
-from epy_export._core._markdown._snippets import callout_template
+from epy_export._core._markdown_writers._snippets import callout_template
 
 if TYPE_CHECKING:
     from PySide6.QtWidgets import QWidget
@@ -302,12 +302,12 @@ class EditorTabMixin(_Base):
         """Remove ``folder`` once the web view has let go of its file.
 
         A loaded page keeps ``preview.html`` open, and on Windows that file
-        cannot be deleted while it does. The view is sent to a blank page and
-        the removal waits for the engine's own reports (``loadFinished``), not
-        for a timer. A preview still loading reports its own aborted load
-        before the blank page's, so the removal is tried at each report until
-        it succeeds; ``RELEASE_TIMEOUT_MS`` only bounds a view that never lets
-        go. Returns whether the directory is gone.
+        cannot be deleted while it does. The removal waits for the engine's
+        own reports (``loadFinished``), never for a timer: first for a preview
+        load still in flight (a load aborted half way can still hold the
+        file), then for the blank page the view is sent to. The directory is
+        removed once, after the blank page's report. ``RELEASE_TIMEOUT_MS``
+        only bounds a view that never reports. Returns whether it is gone.
         """
         view = self.view
         loop = QEventLoop()
@@ -315,20 +315,18 @@ class EditorTabMixin(_Base):
         guard.setSingleShot(True)
         guard.timeout.connect(loop.quit)
         view.loadFinished.connect(loop.quit)
-        removed = False
         try:
+            if self._expect_render_load:
+                guard.start(RELEASE_TIMEOUT_MS)
+                loop.exec()
             view.setUrl(QUrl("about:blank"))
             guard.start(RELEASE_TIMEOUT_MS)
-            while not removed:
-                loop.exec()
-                view.history().clear()
-                removed = _delete_tree(folder)
-                if not guard.isActive():
-                    break
+            loop.exec()
         finally:
             guard.stop()
             view.loadFinished.disconnect(loop.quit)
-        return removed
+        view.history().clear()
+        return _delete_tree(folder)
 
     def cleanup_preview_tmp(self) -> None:
         """Delete the temp directory backing the live preview (call on close).
