@@ -10,6 +10,7 @@ dialogs it opens).
 
 from __future__ import annotations
 
+import logging
 import shutil
 import tempfile
 import weakref
@@ -22,6 +23,7 @@ from PySide6.QtWebEngineCore import QWebEnginePage
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import QInputDialog
 
+from epy_export._core._loaders import read_setting
 from epy_export._core._markdown_writers._snippets import callout_template
 
 if TYPE_CHECKING:
@@ -31,9 +33,12 @@ if TYPE_CHECKING:
 else:
     _Base = object
 
-#: The longest wait, in milliseconds, for the web view to report that the
-#: blank page replaced the preview; it bounds a view that never reports.
-RELEASE_TIMEOUT_MS = 5_000
+#: The longest wait, in milliseconds, for each report of the web view while
+#: its preview directory is removed; it bounds a view that never reports.
+#: Declared, with the reason for its value, in ``preview_release.epyson``.
+RELEASE_TIMEOUT_MS = int(read_setting("preview_release")["release_timeout_ms"])
+
+_LOG = logging.getLogger(__name__)
 
 
 class ExternalOpenPage(QWebEnginePage):
@@ -307,13 +312,17 @@ class EditorTabMixin(_Base):
         load still in flight (a load aborted half way can still hold the
         file), then for the blank page the view is sent to. The directory is
         removed once, after the blank page's report. ``RELEASE_TIMEOUT_MS``
-        only bounds a view that never reports. Returns whether it is gone.
+        only bounds a view that never reports: when it expires nothing is
+        deleted, the view is named in a warning and the directory is left
+        for the view's destroyed hook. Returns whether it is gone.
         """
         view = self.view
         loop = QEventLoop()
         guard = QTimer()
         guard.setSingleShot(True)
         guard.timeout.connect(loop.quit)
+        expired: list[bool] = []
+        guard.timeout.connect(lambda: expired.append(True))
         view.loadFinished.connect(loop.quit)
         try:
             if self._expect_render_load:
@@ -326,6 +335,16 @@ class EditorTabMixin(_Base):
             guard.stop()
             view.loadFinished.disconnect(loop.quit)
         view.history().clear()
+        if expired:
+            _LOG.warning(
+                "%s: preview view %r never reported a load within %d ms; "
+                "%s is left in place for the view's destroyed hook",
+                type(self).__name__,
+                view.objectName() or type(view).__name__,
+                RELEASE_TIMEOUT_MS,
+                folder,
+            )
+            return False
         return _delete_tree(folder)
 
     def cleanup_preview_tmp(self) -> None:
