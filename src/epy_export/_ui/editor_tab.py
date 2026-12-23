@@ -85,6 +85,17 @@ def error_page(label: str, error: Exception) -> str:
     )
 
 
+def _delete_tree(folder: Path) -> bool:
+    """Delete ``folder``; return whether it is gone (``False`` while held)."""
+    try:
+        shutil.rmtree(folder)
+    except FileNotFoundError:
+        return True
+    except OSError:
+        return False
+    return True
+
+
 def _sweep(folder: Path, finalizer: weakref.finalize) -> None:
     """Try to remove a preview directory; disarm its finalizer once it is gone.
 
@@ -292,10 +303,11 @@ class EditorTabMixin(_Base):
 
         A loaded page keeps ``preview.html`` open, and on Windows that file
         cannot be deleted while it does. The view is sent to a blank page and
-        the removal waits for the engine's own report that the blank page has
-        finished loading (``loadFinished``), not for a timer: the preview is
-        unloaded by then. ``RELEASE_TIMEOUT_MS`` only bounds a view that never
-        reports. The directory is removed once. Returns whether it is gone.
+        the removal waits for the engine's own reports (``loadFinished``), not
+        for a timer. A preview still loading reports its own aborted load
+        before the blank page's, so the removal is tried at each report until
+        it succeeds; ``RELEASE_TIMEOUT_MS`` only bounds a view that never lets
+        go. Returns whether the directory is gone.
         """
         view = self.view
         loop = QEventLoop()
@@ -303,21 +315,20 @@ class EditorTabMixin(_Base):
         guard.setSingleShot(True)
         guard.timeout.connect(loop.quit)
         view.loadFinished.connect(loop.quit)
+        removed = False
         try:
             view.setUrl(QUrl("about:blank"))
             guard.start(RELEASE_TIMEOUT_MS)
-            loop.exec()
+            while not removed:
+                loop.exec()
+                view.history().clear()
+                removed = _delete_tree(folder)
+                if not guard.isActive():
+                    break
         finally:
             guard.stop()
             view.loadFinished.disconnect(loop.quit)
-        view.history().clear()
-        try:
-            shutil.rmtree(folder)
-        except FileNotFoundError:
-            return True
-        except OSError:
-            return False
-        return True
+        return removed
 
     def cleanup_preview_tmp(self) -> None:
         """Delete the temp directory backing the live preview (call on close).
