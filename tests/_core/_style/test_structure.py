@@ -10,7 +10,6 @@ import pytest
 from epy_export._core._style import StyleReader, compile_style
 from epy_export._core._style._css import num
 from epy_export._core._style._door import door
-from epy_export._core._style._registry import rhythm
 from epy_export._core._style._structure import (
     callout_rules,
     hex_colour,
@@ -166,10 +165,9 @@ def test_a_box_a_bar_and_a_label_are_drawn_differently(
     box = _callouts(layouts["classic"])[".callout-note"]
     bar = _callouts(layouts["corporate"])[".callout-note"]
     label = _callouts(layouts["technical"])[".callout-note"]
-    ratios = rhythm()
 
     assert box["border"].startswith(
-        f"{num(ratios['callout_box_border_em'])}em"
+        f"{num(layouts['classic']['callouts']['box_border_em'])}em"
     )
     assert bar["border-left"].startswith(
         f"{num(layouts['corporate']['callouts']['bar_pt'])}pt solid"
@@ -235,7 +233,7 @@ def test_the_stylesheet_carries_the_tables_and_callouts(
     )
 
 
-def test_a_callout_ratio_the_layout_declares_wins_over_the_engine_rhythm(
+def test_the_callout_ratios_are_the_layouts_own_tokens(
     layouts: Mapping[str, Mapping[str, Any]],
 ) -> None:
     layout = {
@@ -255,12 +253,12 @@ def test_a_callout_ratio_the_layout_declares_wins_over_the_engine_rhythm(
         assert rules[".callout-note"]["border"].startswith("0.12em")
 
 
-def test_a_layout_that_declares_no_callout_ratio_keeps_the_engine_rhythm(
+def test_a_layout_without_its_callout_ratios_is_refused_by_the_owner(
     layouts: Mapping[str, Mapping[str, Any]],
 ) -> None:
     base = dict(layouts["classic"]["callouts"])
-    for name in ("pad_y_em", "pad_x_em", "gap_em", "box_border_em"):
-        base.pop(name, None)
-    rules = _callouts({**layouts["classic"], "callouts": base})
-    assert rules[".callout"]["padding"] == "0.5em 0.75em"
+    base.pop("pad_y_em")
+
+    with pytest.raises(door().LayoutError, match="pad_y_em"):
+        _callouts({**layouts["classic"], "callouts": base})
 

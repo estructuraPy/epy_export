@@ -64,7 +64,6 @@ def test_the_rhythm_ratios_come_from_the_data_file() -> None:
         "paragraph_space_ratio",
         "paragraph_indent_em",
         "heading_gap_em",
-        "callout_pad_y_em",
         "drop_cap_line_em",
     } <= set(_registry.rhythm())
     assert _registry.rhythm()["paragraph_space_ratio"] == 0.5
