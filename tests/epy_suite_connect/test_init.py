@@ -324,3 +324,7 @@ def test_every_shipped_fix_names_a_module_that_holds_its_literal() -> None:
         assert set(row) == {"module", "literal"}
         module = importlib.import_module(row["module"])
         assert row["literal"] in inspect.getsource(module)
+    # The shared header is imported lazily by every app: a frozen build must
+    # be told to ship it (studio dropped its own hidden import for this row).
+    modules = {row["module"] for row in door.SHIPPED_FIXES}
+    assert "epy_export._ui.app_header" in modules
