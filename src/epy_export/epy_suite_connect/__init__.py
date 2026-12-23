@@ -344,6 +344,7 @@ SHIPPED_FIXES: tuple[dict[str, str], ...] = (
         "module": "epy_export._core._pdf_stamps",
         "literal": "PDF pages to join were not found: ",
     },
+    {"module": "epy_export._ui.app_header", "literal": "AppHeaderTitle"},
 )
 """Build probes for a frozen application: each module ships with its literal.
 
