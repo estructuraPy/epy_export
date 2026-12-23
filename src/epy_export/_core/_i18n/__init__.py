@@ -1,10 +1,12 @@
 """The language switch the editor apps share.
 
-Each application keeps its own Spanish table and its own current language
-(they differ), but the mechanics around them were copied four times:
-looking a string up, deciding a language switch and notifying the
-observers, and translating the labelled children of a dialog. They live
-here once; an app passes its table, language and observers in.
+Each application keeps its own tables (its texts), but the mechanics
+around them were copied in every editor app: looking a string up, deciding
+a language switch and notifying the observers, and translating the
+labelled children of a dialog. They live here once, in :class:`Translator`:
+an application builds one from its own tables and binds its ``tr``,
+``set_language``, ``current_language``, ``on_language_changed`` and
+``translate_widget`` to it.
 """
 
 from __future__ import annotations
@@ -14,6 +16,7 @@ from typing import Any, Protocol
 
 __all__ = [
     "DialogI18n",
+    "Translator",
     "is_change",
     "lookup",
     "notify_observers",
@@ -93,6 +96,14 @@ def translate_widget(
     """
     if language == ENGLISH:
         return
+    _translate_tree(root, translate)
+
+
+def _translate_tree(
+    root: Any,  # noqa: ANN401 - a QWidget; Qt is imported lazily below
+    translate: Callable[[str], str],
+) -> None:
+    """Pass the title and labelled children of ``root`` to ``translate``."""
     from PySide6.QtWidgets import (  # noqa: PLC0415
         QAbstractButton,
         QGroupBox,
@@ -119,3 +130,61 @@ def translate_widget(
     for area in root.findChildren(QPlainTextEdit):
         if text := area.placeholderText():
             area.setPlaceholderText(translate(text))
+
+
+class Translator:
+    """One application's language state over its own tables.
+
+    ``tables`` maps a language code to that language's texts, keyed by the
+    source string (or by a message id). A language without a table is the
+    source language: its text is the key itself. ``languages`` names the
+    codes the application offers; ``language`` is the one it starts in.
+    """
+
+    def __init__(
+        self,
+        tables: Mapping[str, Mapping[str, str]],
+        languages: Collection[str],
+        language: str = ENGLISH,
+    ) -> None:
+        if language not in languages:
+            raise ValueError(
+                f"unknown start language {language!r}; "
+                f"the languages are {sorted(languages)}"
+            )
+        self.tables = tables
+        self.languages = languages
+        self.language = language
+        self.observers: list[Callable[[], None]] = []
+
+    def tr(self, text: str, values: Mapping[str, object] | None = None) -> str:
+        """Return ``text`` in the active language, filled with ``values``."""
+        label = self.tables.get(self.language, {}).get(text, text)
+        return label.format_map(values) if values else label
+
+    def set_language(self, language: str) -> None:
+        """Switch the active language and relabel every registered widget."""
+        if not is_change(language, self.language, self.languages):
+            return
+        self.language = language
+        notify_observers(self.observers)
+
+    def current_language(self) -> str:
+        """Return the active language code."""
+        return self.language
+
+    def on_language_changed(self, callback: Callable[[], None]) -> None:
+        """Register a relabel callback fired on every language change."""
+        self.observers.append(callback)
+
+    def translate_widget(
+        self,
+        root: Any,  # noqa: ANN401 - a QWidget; Qt is imported lazily
+    ) -> None:
+        """Translate the title and labelled children of ``root``.
+
+        Meant for the end of a modal dialog's ``__init__``: the language is
+        read at call time. Only texts the active table holds change.
+        """
+        if self.language in self.tables:
+            _translate_tree(root, self.tr)

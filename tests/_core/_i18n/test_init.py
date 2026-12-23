@@ -129,3 +129,59 @@ def test_an_untitled_dialog_keeps_an_empty_title(qapp) -> None:
     dialog = QDialog()
     _i18n.translate_widget(dialog, _translate, "es")
     assert dialog.windowTitle() == ""
+
+
+# --- Translator: one application's language state over its own tables ---
+
+
+def _translator(language: str = "en") -> _i18n.Translator:
+    return _i18n.Translator({"es": TABLE}, ("en", "es"), language)
+
+
+def test_a_translator_starts_in_its_declared_language() -> None:
+    assert _translator("es").current_language() == "es"
+    with pytest.raises(ValueError, match="unknown start language 'fr'"):
+        _translator("fr")
+
+
+def test_the_source_language_is_the_identity() -> None:
+    assert _translator().tr("Hello") == "Hello"
+
+
+def test_a_table_language_translates_and_fills_values() -> None:
+    translator = _translator("es")
+    assert translator.tr("Hello") == "Hola"
+    assert translator.tr("Unknown") == "Unknown"
+    assert translator.tr("{n} items", {"n": 3}) == "3 items"
+
+
+def test_a_message_id_table_serves_every_language() -> None:
+    translator = _i18n.Translator(
+        {"en": {"greet": "Hi {who}"}, "es": {"greet": "Hola {who}"}},
+        ("en", "es"),
+    )
+    assert translator.tr("greet", {"who": "Ana"}) == "Hi Ana"
+    translator.set_language("es")
+    assert translator.tr("greet", {"who": "Ana"}) == "Hola Ana"
+
+
+def test_a_language_switch_notifies_once_and_ignores_no_change() -> None:
+    translator = _translator()
+    calls: list[str] = []
+    translator.on_language_changed(lambda: calls.append("x"))
+    translator.set_language("en")
+    translator.set_language("fr")
+    translator.set_language("es")
+    assert calls == ["x"]
+    assert translator.current_language() == "es"
+
+
+def test_a_translator_translates_a_dialog_only_with_a_table(qapp) -> None:
+    translator = _translator()
+    dialog = _dialog()
+    translator.translate_widget(dialog)
+    assert dialog.windowTitle() == "Hello"
+    translator.set_language("es")
+    translator.translate_widget(dialog)
+    assert dialog.windowTitle() == "Hola"
+    assert dialog.findChildren(QLabel)[0].text() == "Nombre"
