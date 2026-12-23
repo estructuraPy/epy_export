@@ -1,5 +1,5 @@
 {
-  "config_id": "markdown_pptx",
+  "template_id": "markdown_pptx",
   "version": "1.0.0",
   "description": "Presentation values of the PowerPoint writer of the Markdown renderer: which layout of the reference deck each kind of slide uses, code and list look, and how a table or a picture shares the body frame of a slide.",
   "audit_status": "n_a",

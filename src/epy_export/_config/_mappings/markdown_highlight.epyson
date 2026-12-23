@@ -1,5 +1,5 @@
 {
-  "config_id": "markdown_highlight",
+  "mapping_id": "markdown_highlight",
   "version": "1.0.0",
   "description": "Maps Pygments token types to the short token classes of Pandoc's syntax highlighter, which the document style sheets colour, and lists the keywords that count as control flow.",
   "audit_status": "unverified",

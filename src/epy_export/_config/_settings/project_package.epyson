@@ -1,5 +1,5 @@
 {
-  "config_id": "project_package",
+  "setting_id": "project_package",
   "version": "1.0.0",
   "description": "Format of the one-project .zepy: the .kepy sections with their version history, plus the rendered deliverables the sections reference.",
   "audit_status": "n_a",

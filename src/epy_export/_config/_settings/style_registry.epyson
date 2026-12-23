@@ -1,5 +1,5 @@
 {
-  "config_id": "style_registry",
+  "setting_id": "style_registry",
   "version": "1.2.0",
   "description": "Registry of the layout key paths engine X reads, defers to a later stage, or ignores as metadata. Every leaf of a layout must match exactly one entry, so a key added to the layout schema cannot be dropped silently. A consumed entry names its reader: the stylesheet translator ('style', the default), the decoration drawer ('decorations') or the composition rules ('composition': a key the identity door merges into the composed style of a flow format, named by its 'via' path).",
   "audit_status": "n_a",

@@ -1,5 +1,5 @@
 {
-  "config_id": "markdown_latex_symbols",
+  "mapping_id": "markdown_latex_symbols",
   "version": "1.0.0",
   "description": "The LaTeX math commands the Word writer of the Markdown renderer turns into Office Math (OMML): symbols, big operators, function names, accents, spaces and the environments it knows.",
   "audit_status": "unverified",

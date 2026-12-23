@@ -1,5 +1,5 @@
 {
-  "config_id": "citation_style_aliases",
+  "citation_id": "citation_style_aliases",
   "version": "1.0.0",
   "description": "Short names an author may type for a citation style (front matter 'csl:' or 'citation-style:', the View > Citation style menu, a journal profile), each mapped to the id of a style declared in markdown_citation_styles. The shipped table is the one the family offers; a user overlay may add or remove names.",
   "audit_status": "unverified",

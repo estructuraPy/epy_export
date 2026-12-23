@@ -1,5 +1,5 @@
 {
-  "config_id": "style_rhythm",
+  "setting_id": "style_rhythm",
   "version": "2.0.0",
   "description": "Vertical-rhythm ratios of engine X: how the body paragraph spacing, the paragraph indent and the gap after a heading number or a run-in heading follow from the layout's body size and leading.",
   "audit_status": "n_a",

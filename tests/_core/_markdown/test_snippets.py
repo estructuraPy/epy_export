@@ -118,5 +118,5 @@ def test_the_declared_file_is_plain_json_with_its_audit_fields() -> None:
         (SETTINGS / "snippets.epyson").read_text(encoding="utf-8")
     )
 
-    assert data["config_id"] == "snippets"
+    assert data["setting_id"] == "snippets"
     assert data["audit_status"] == "n_a"
