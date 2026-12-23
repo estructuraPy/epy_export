@@ -1,0 +1,9 @@
+{
+  "setting_id": "preview_release",
+  "version": "1.0.0",
+  "description": "Longest wait, in milliseconds, for the web engine to report each load while an editor tab removes its preview directory on close.",
+  "audit_status": "n_a",
+  "audit_notes": "An application bound, not engineering data. The removal waits on the engine's own loadFinished report, never on a timer; this value only bounds a view that never reports, so a close cannot hang. 5000 ms is above the slowest report seen in the family's test runs on a loaded machine (a 2000-paragraph preview on Windows, offscreen) and short enough that a stuck close is felt and reported, not mistaken for a freeze. When it expires the tab logs which view never answered and leaves the directory to the view's destroyed hook.",
+  "references": {"entries": []},
+  "release_timeout_ms": 5000
+}

@@ -334,16 +334,50 @@ def test_a_preview_still_loading_reports_before_the_blank_page(
     assert tab._expect_render_load is False
 
 
-def test_a_view_that_never_reports_is_bounded(tab, tmp_path, monkeypatch):
+def test_a_view_that_never_reports_is_bounded_and_named(
+    tab, tmp_path, monkeypatch, caplog
+):
+    """The bound expires: nothing is deleted, the view and folder are named."""
+    import logging
+
     import epy_export._ui.editor_tab as module
 
     tab.view = _fake_view(reports=False)
+    tab.view.setObjectName("previewView")
     tab._expect_render_load = True
     monkeypatch.setattr(module, "RELEASE_TIMEOUT_MS", 20)
     folder = tmp_path / "preview"
     folder.mkdir()
-    assert tab._remove_preview_dir(folder) is True
-    assert not folder.exists()
+    with caplog.at_level(logging.WARNING, logger=module.__name__):
+        assert tab._remove_preview_dir(folder) is False
+    assert folder.is_dir()
+    (message,) = [r.getMessage() for r in caplog.records]
+    assert "'previewView'" in message
+    assert str(folder) in message
+    assert "20 ms" in message
+
+
+def test_an_unnamed_view_is_named_by_its_class(
+    tab, tmp_path, monkeypatch, caplog
+):
+    import logging
+
+    import epy_export._ui.editor_tab as module
+
+    tab.view = _fake_view(reports=False)
+    monkeypatch.setattr(module, "RELEASE_TIMEOUT_MS", 20)
+    with caplog.at_level(logging.WARNING, logger=module.__name__):
+        assert tab._remove_preview_dir(tmp_path) is False
+    assert "'FakeView'" in caplog.records[0].getMessage()
+
+
+def test_the_bound_is_declared_in_config():
+    import epy_export._ui.editor_tab as module
+    from epy_export._core._loaders import read_setting
+
+    setting = read_setting("preview_release")
+    assert setting["release_timeout_ms"] == module.RELEASE_TIMEOUT_MS
+    assert setting["audit_notes"]
 
 
 def test_cleanup_removes_the_preview_and_disarms_the_finalizer(tab):
