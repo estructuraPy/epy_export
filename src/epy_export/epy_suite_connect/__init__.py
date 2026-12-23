@@ -26,7 +26,12 @@ from typing import TYPE_CHECKING
 from epy_export import zepy
 from epy_export._core import _provider_prefs as provider_prefs
 from epy_export._core._backends import (
+    ENV_DOCS_PYTHON,
     BackendUnavailableError,
+    RenderFailedError,
+    Route,
+    backend_present,
+    backend_route,
     load_backend,
 )
 from epy_export._core._files import _bib as bibtex
@@ -67,7 +72,7 @@ from epy_export._core._i18n import is_change as i18n_is_change
 from epy_export._core._i18n import lookup as i18n_lookup
 from epy_export._core._i18n import notify_observers as i18n_notify_observers
 from epy_export._core._i18n import translate_widget as i18n_translate_widget
-from epy_export._core._identity import ORGANIZATION
+from epy_export._core._identity import LEGACY_ORGANIZATIONS, ORGANIZATION
 from epy_export._core._markdown import Repair as MathRepair
 from epy_export._core._markdown import normalize_math
 from epy_export._core._markdown._components import (
@@ -122,8 +127,16 @@ from epy_export._core._pdf_stamp import (
     extract_anchor_pages,
     prepend_pdf,
     require_pdfs,
+    scale_pages_to_width,
 )
-from epy_export._core._qt_print import application, eval_js, release_view
+from epy_export._core._qt_print import (
+    application,
+    eval_js,
+    print_to_pdf,
+    release_view,
+    remove_temp,
+    wait_until,
+)
 from epy_export._core._runtime import _winreg_assoc as file_association
 from epy_export._core._runtime import pin_system_icu
 from epy_export._core._runtime._editor_cli import (
@@ -270,7 +283,11 @@ from epy_export._ui.user_theme_catalogue import (
 from epy_export.epy_suite_connect._adapters._adapter import (
     available as engine_available,
 )
-from epy_export.epy_suite_connect._adapters._adapter import render
+from epy_export.epy_suite_connect._adapters._adapter import (
+    installed,
+    render,
+    understood_by,
+)
 from epy_export.epy_suite_connect._adapters._diagrams import (
     diagram_image_owner,
     diagram_owner,
@@ -291,6 +308,7 @@ from epy_export.epy_suite_connect._adapters._native_slides import (
 )
 from epy_export.epy_suite_connect._contract._engine import (
     DOCUMENT_TYPES,
+    Engine,
     EngineUnavailableError,
     RenderOptions,
     appearances,
@@ -303,6 +321,11 @@ from epy_export.epy_suite_connect._contract._handoff import (
     command,
     handoff,
     open_app,
+)
+from epy_export.epy_suite_connect._data._catalog import (
+    ENGINES,
+    engine,
+    engine_ids,
 )
 
 if TYPE_CHECKING:
@@ -366,6 +389,22 @@ __all__ = [
     "CONTRACT_VERSION",
     "DEFAULT_THEME",
     "SCHEMATIC_ROLES",
+    "ENGINES",
+    "ENV_DOCS_PYTHON",
+    "Engine",
+    "LEGACY_ORGANIZATIONS",
+    "RenderFailedError",
+    "Route",
+    "backend_present",
+    "backend_route",
+    "engine",
+    "engine_ids",
+    "installed",
+    "print_to_pdf",
+    "remove_temp",
+    "scale_pages_to_width",
+    "understood_by",
+    "wait_until",
     "citation_aliases",
     "citation_style",
     "document_citations",
