@@ -193,6 +193,7 @@ class FormBlock:
     height_mm: float
     width_mm: float
     pad_pt: float = 0.0
+    columns: int = 1
 
 
 @dataclass(frozen=True)
@@ -423,6 +424,7 @@ def _form_block(block: Mapping[str, Any]) -> FormBlock:
     align = "left"
     rows = 0
     pad = 0.0
+    columns = 1
     fractions: tuple[float, ...] = ()
     if kind == "line":
         size, align = float(block["size_pt"]), str(block["align"])
@@ -436,9 +438,18 @@ def _form_block(block: Mapping[str, Any]) -> FormBlock:
     elif kind == "text":
         size, after = float(block["size_pt"]), float(block["space_after_mm"])
     elif kind == "fields":
-        rows, label_w = len(block["rows"]), float(block["label_width_mm"])
+        columns = int(block["column_count"])
+        rows = max(
+            sum(
+                1
+                for row in block["rows"]
+                if (int(row["column"]) if columns > 1 else 0) == column
+            )
+            for column in range(columns)
+        )
+        label_w = float(block["label_width_mm"])
         size, after = float(block["size_pt"]), float(block["space_after_mm"])
-    elif kind == "items":
+    elif kind in ("items", "accounts"):
         size, after = float(block["size_pt"]), float(block["space_after_mm"])
         shares = tuple(float(c["width_fraction"]) for c in block["columns"])
         fractions = tuple(share / sum(shares) for share in shares)
@@ -465,6 +476,7 @@ def _form_block(block: Mapping[str, Any]) -> FormBlock:
         height,
         width,
         pad,
+        columns,
     )
 
 

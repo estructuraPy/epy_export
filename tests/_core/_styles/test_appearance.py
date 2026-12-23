@@ -285,6 +285,54 @@ def test_item_column_fractions_are_shares_normalised_by_their_sum() -> None:
     assert block.pad_pt == 4.0
 
 
+def test_a_fields_block_takes_the_height_of_its_longest_column() -> None:
+    def row(column: int) -> dict[str, object]:
+        return {"label": "L", "field": "f", "column": column}
+
+    block = ap._form_block(
+        {
+            "kind": "fields",
+            "rows": [row(0), row(0), row(0), row(1)],
+            "column_count": 2,
+            "column_gap_mm": 6,
+            "label_width_mm": 26,
+            "size_pt": 10,
+            "space_after_mm": 4,
+        }
+    )
+    assert (block.rows, block.columns) == (3, 2)
+    single = ap._form_block(
+        {
+            "kind": "fields",
+            "rows": [{"label": "L", "field": "f"}] * 4,
+            "column_count": 1,
+            "label_width_mm": 22,
+            "size_pt": 10,
+            "space_after_mm": 4,
+        }
+    )
+    assert (single.rows, single.columns) == (4, 1)
+
+
+def test_an_accounts_block_is_a_table_like_the_items() -> None:
+    block = ap._form_block(
+        {
+            "kind": "accounts",
+            "size_pt": 9,
+            "space_after_mm": 4,
+            "column_pad_pt": 3,
+            "columns": [{"width_fraction": 0.3}, {"width_fraction": 0.1}],
+        }
+    )
+    assert block.kind == "accounts"
+    assert block.fractions == pytest.approx((0.75, 0.25))
+    assert (block.pad_pt, block.size_pt, block.space_after_mm) == (
+        3.0,
+        9.0,
+        4.0,
+    )
+
+
 def test_an_items_block_without_its_column_padding_is_refused() -> None:
     with pytest.raises(KeyError, match="column_pad_pt"):
         ap._form_block(
