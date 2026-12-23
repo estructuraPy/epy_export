@@ -124,7 +124,10 @@ def test_the_private_identities_keep_their_stylesheet_byte_for_byte() -> None:
     were retaken when print typesetting changed for every identity: a scroll
     box only on screen, code blocks never justified, a justified body keeps
     its last line at the start and sets a paragraph holding code ragged;
-    nothing else of either identity changed.
+    nothing else of either identity changed. The ``corporate`` digests were
+    retaken once more when block code stopped being justified in a layout
+    that declares no ``code.block`` (the rule had been written only beside
+    the declared block size); ``handwritten`` declares one and is unchanged.
     """
     stored = json.loads(DIGESTS.read_text(encoding="utf-8"))
     formats = [None, *_door.list_document_profile_ids()]
