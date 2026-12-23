@@ -19,25 +19,39 @@ def qt_app(qt_session_app):
     return qt_session_app
 
 
-class FakeView:
-    """The slice of the web view the mixin drives."""
+def _fake_view(*, reports: bool = True) -> Any:
+    """The slice of the web view the mixin drives.
 
-    def __init__(self) -> None:
-        self.loaded: list[Any] = []
-        self.urls: list[str] = []
-        self.cleared = 0
+    Like the engine, it reports ``loadFinished`` from the event loop after a
+    ``setUrl``, never inside the call; ``reports=False`` is a view that never
+    reports at all.
+    """
+    from PySide6.QtCore import QObject, QTimer, Signal
 
-    def load(self, url: Any) -> None:
-        self.loaded.append(url)
+    class FakeView(QObject):
+        loadFinished = Signal(bool)  # noqa: N815 (Qt signal name)
 
-    def setUrl(self, url: Any) -> None:  # noqa: N802 (Qt name)
-        self.urls.append(url.toString())
+        def __init__(self) -> None:
+            super().__init__()
+            self.loaded: list[Any] = []
+            self.urls: list[str] = []
+            self.cleared = 0
 
-    def history(self) -> SimpleNamespace:
-        return SimpleNamespace(clear=self._clear)
+        def load(self, url: Any) -> None:
+            self.loaded.append(url)
 
-    def _clear(self) -> None:
-        self.cleared += 1
+        def setUrl(self, url: Any) -> None:  # noqa: N802 (Qt name)
+            self.urls.append(url.toString())
+            if reports:
+                QTimer.singleShot(0, lambda: self.loadFinished.emit(True))
+
+        def history(self) -> SimpleNamespace:
+            return SimpleNamespace(clear=self._clear)
+
+        def _clear(self) -> None:
+            self.cleared += 1
+
+    return FakeView()
 
 
 @pytest.fixture
@@ -55,7 +69,7 @@ def tab(qt_app):
         def __init__(self) -> None:
             super().__init__()
             self.editor = QPlainTextEdit()
-            self.view = FakeView()
+            self.view = _fake_view()
             self._path: Path | None = None
             self._dirty = True
             self._suppress_change = False
@@ -248,7 +262,7 @@ def test_remove_preview_dir_removes_a_directory(tab, tmp_path):
     assert tab._remove_preview_dir(folder) is True  # already gone
 
 
-def test_remove_preview_dir_retries_until_the_view_lets_go(
+def test_remove_preview_dir_waits_for_the_blank_page_then_deletes_once(
     tab, tmp_path, monkeypatch
 ):
     import shutil
@@ -256,32 +270,128 @@ def test_remove_preview_dir_retries_until_the_view_lets_go(
     folder = tmp_path / "preview"
     folder.mkdir()
     real = shutil.rmtree
-    attempts: list[int] = []
+    seen: list[list[str]] = []
 
-    def flaky(path):
-        attempts.append(1)
-        if len(attempts) < 3:
-            raise PermissionError("still open")
+    def record(path):
+        seen.append(list(tab.view.urls))
         real(path)
 
-    monkeypatch.setattr(shutil, "rmtree", flaky)
+    monkeypatch.setattr(shutil, "rmtree", record)
     assert tab._remove_preview_dir(folder) is True
-    assert len(attempts) == 3
+    # One removal, and only after the view had been sent to the blank page
+    # and had reported it loaded.
+    assert seen == [["about:blank"]]
 
 
-def test_remove_preview_dir_gives_up_after_the_timeout(
+def test_remove_preview_dir_reports_a_file_still_held(
     tab, tmp_path, monkeypatch
 ):
     import shutil
-
-    import epy_export._ui.editor_tab as module
 
     def locked(_path):
         raise PermissionError("locked")
 
     monkeypatch.setattr(shutil, "rmtree", locked)
-    monkeypatch.setattr(module, "RELEASE_TIMEOUT_MS", 20)
     assert tab._remove_preview_dir(tmp_path) is False
+
+
+def test_a_view_that_never_reports_is_bounded(tab, tmp_path, monkeypatch):
+    import epy_export._ui.editor_tab as module
+
+    tab.view = _fake_view(reports=False)
+    monkeypatch.setattr(module, "RELEASE_TIMEOUT_MS", 20)
+    folder = tmp_path / "preview"
+    folder.mkdir()
+    assert tab._remove_preview_dir(folder) is True
+    assert not folder.exists()
+
+
+def test_cleanup_removes_the_preview_and_disarms_the_finalizer(tab):
+    tab._show_preview_html("<p>a</p>", preserve=False)
+    folder = tab._preview_tmp_dir
+    finalizer = tab._preview_tmp_finalizer
+    tab.cleanup_preview_tmp()
+    assert not folder.exists()
+    assert tab._preview_tmp_dir is None
+    assert tab._preview_tmp_finalizer is None
+    assert not finalizer.alive
+    tab.cleanup_preview_tmp()  # nothing left to remove
+
+
+def test_a_held_preview_is_removed_when_the_view_is_destroyed(
+    tab, monkeypatch
+):
+    import shutil
+
+    tab._show_preview_html("<p>a</p>", preserve=False)
+    folder = tab._preview_tmp_dir
+    real = shutil.rmtree
+
+    def held(path, ignore_errors=False):
+        if not ignore_errors:
+            raise PermissionError("still held")
+        real(path, ignore_errors=ignore_errors)
+
+    monkeypatch.setattr(shutil, "rmtree", held)
+    tab.cleanup_preview_tmp()
+    assert folder.exists()  # the engine still held it
+    assert tab._preview_tmp_finalizer.alive  # armed for interpreter exit
+    tab.view.destroyed.emit()
+    assert not folder.exists()
+
+
+def test_a_sweep_keeps_the_finalizer_while_the_folder_is_held(
+    tmp_path, monkeypatch
+):
+    import shutil
+    import weakref
+
+    from epy_export._ui.editor_tab import _sweep
+
+    folder = tmp_path / "preview"
+    folder.mkdir()
+    owner = type("Owner", (), {})()
+    finalizer = weakref.finalize(owner, lambda: None)
+    monkeypatch.setattr(shutil, "rmtree", lambda *_a, **_k: None)
+    _sweep(folder, finalizer)
+    assert folder.exists()
+    assert finalizer.alive
+    finalizer.detach()
+
+
+@pytest.mark.parametrize("removed", [True, False])
+def test_cleanup_of_a_preview_set_without_a_finalizer(
+    tab, tmp_path, monkeypatch, removed
+):
+    """A subclass may set the directory itself: nothing is left to disarm."""
+    monkeypatch.setattr(tab, "_remove_preview_dir", lambda _folder: removed)
+    tab._preview_tmp_dir = tmp_path
+    tab._preview_tmp_finalizer = None
+    tab.cleanup_preview_tmp()
+    assert tab._preview_tmp_dir is None
+    assert tab._preview_tmp_finalizer is None
+
+
+def test_a_real_web_view_lets_go_of_its_preview_under_load(tab):
+    """Several real engines, each closed right after its preview loaded.
+
+    No sleep: each step waits on the engine's own ``loadFinished``.
+    """
+    from PySide6.QtCore import QEventLoop
+    from PySide6.QtWebEngineWidgets import QWebEngineView
+
+    folders = []
+    for index in range(4):
+        view = QWebEngineView()
+        tab.view = view
+        loop = QEventLoop()
+        view.loadFinished.connect(loop.quit)
+        tab._show_preview_html(f"<p>{index}</p>" * 2000, preserve=False)
+        loop.exec()
+        folders.append(tab._preview_tmp_dir)
+        tab.cleanup_preview_tmp()
+        view.deleteLater()
+    assert [folder.exists() for folder in folders] == [False] * 4
 
 
 def test_error_page_escapes_the_message():
