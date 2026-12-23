@@ -10,6 +10,7 @@ import pytest
 from docx import Document
 from docx.document import Document as DocxDocument
 from docx.shared import Emu
+from docx.styles.style import CharacterStyle
 from PIL import Image
 
 from epy_export._core._markdown._docx import markdown_to_docx
@@ -96,7 +97,9 @@ def test_code_blocks_get_colours_and_unknown_languages_stay_plain(
         "```nosuchlang\nraw\n```\n\n```\nplain\n\nmore\n```\n\n"
         "```{=html}\n<b>raw</b>\n```\n\n    indented\n",
     )
-    assert "Source Code" in {p.style.name for p in document.paragraphs}
+    assert "Source Code" in {
+        p.style.name for p in document.paragraphs if p.style is not None
+    }
     assert "<w:color w:val=" in body
     assert "<b>raw</b>" not in body
 
@@ -298,7 +301,9 @@ def test_ensure_style_creates_every_kind_once() -> None:
     ):
         assert ensure_style(document, name) == name
         assert ensure_style(document, name) == name
-    assert document.styles["Source Code"].font.name
+    style = document.styles["Source Code"]
+    assert isinstance(style, CharacterStyle)  # a paragraph style is one too
+    assert style.font.name
 
 
 def test_a_reference_document_supplies_its_styles(tmp_path: Path) -> None:
