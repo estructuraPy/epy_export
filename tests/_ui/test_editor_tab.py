@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from epy_export._core._runtime import pin_system_icu
+from epy_export._core._runtimes import pin_system_icu
 
 pin_system_icu()
 
@@ -39,6 +39,8 @@ def _fake_view(*, reports: bool = True) -> Any:
 
         def load(self, url: Any) -> None:
             self.loaded.append(url)
+            if reports:
+                QTimer.singleShot(0, lambda: self.loadFinished.emit(True))
 
         def setUrl(self, url: Any) -> None:  # noqa: N802 (Qt name)
             self.urls.append(url.toString())
@@ -70,6 +72,7 @@ def tab(qt_app):
             super().__init__()
             self.editor = QPlainTextEdit()
             self.view = _fake_view()
+            self.view.loadFinished.connect(self._on_preview_load_finished)
             self._path: Path | None = None
             self._dirty = True
             self._suppress_change = False
@@ -288,20 +291,21 @@ def test_remove_preview_dir_reports_a_file_still_held(
 ):
     import shutil
 
-    import epy_export._ui.editor_tab as module
+    attempts: list[object] = []
 
-    def locked(_path):
+    def locked(path):
+        attempts.append(path)
         raise PermissionError("locked")
 
-    monkeypatch.setattr(module, "RELEASE_TIMEOUT_MS", 20)
     monkeypatch.setattr(shutil, "rmtree", locked)
     assert tab._remove_preview_dir(tmp_path) is False
+    assert attempts == [tmp_path]
 
 
-def test_remove_preview_dir_retries_at_the_next_load_report(
+def test_a_preview_still_loading_reports_before_the_blank_page(
     tab, tmp_path, monkeypatch
 ):
-    """A preview still loading reports first; the blank page reports next."""
+    """The in-flight load is waited for, then the blank page, then a delete."""
     import shutil
 
     from PySide6.QtCore import QTimer
@@ -309,25 +313,32 @@ def test_remove_preview_dir_retries_at_the_next_load_report(
     folder = tmp_path / "preview"
     folder.mkdir()
     real = shutil.rmtree
-    attempts: list[int] = []
+    events: list[str] = []
+    tab.view.loadFinished.connect(lambda _ok: events.append("report"))
+    real_set_url = tab.view.setUrl
 
-    def held_once(path):
-        attempts.append(len(attempts))
-        if len(attempts) == 1:
-            QTimer.singleShot(0, lambda: tab.view.loadFinished.emit(True))
-            raise PermissionError("held by the aborted preview load")
+    def set_url(url):
+        events.append("blank")
+        real_set_url(url)
+
+    def record(path):
+        events.append("delete")
         real(path)
 
-    monkeypatch.setattr(shutil, "rmtree", held_once)
+    tab._expect_render_load = True
+    QTimer.singleShot(0, lambda: tab.view.loadFinished.emit(True))
+    monkeypatch.setattr(tab.view, "setUrl", set_url)
+    monkeypatch.setattr(shutil, "rmtree", record)
     assert tab._remove_preview_dir(folder) is True
-    assert attempts == [0, 1]
-    assert not folder.exists()
+    assert events == ["report", "blank", "report", "delete"]
+    assert tab._expect_render_load is False
 
 
 def test_a_view_that_never_reports_is_bounded(tab, tmp_path, monkeypatch):
     import epy_export._ui.editor_tab as module
 
     tab.view = _fake_view(reports=False)
+    tab._expect_render_load = True
     monkeypatch.setattr(module, "RELEASE_TIMEOUT_MS", 20)
     folder = tmp_path / "preview"
     folder.mkdir()
@@ -412,6 +423,7 @@ def test_a_real_web_view_lets_go_of_its_preview_under_load(tab):
     folders = []
     for index in range(4):
         view = QWebEngineView()
+        view.loadFinished.connect(tab._on_preview_load_finished)
         tab.view = view
         loop = QEventLoop()
         view.loadFinished.connect(loop.quit)
@@ -426,13 +438,14 @@ def test_a_real_web_view_lets_go_of_its_preview_under_load(tab):
 def test_a_real_web_view_lets_go_of_a_preview_still_loading(tab):
     """A preview closed while still loading is removed all the same.
 
-    The engine reports the aborted load before the blank page.
+    The cleanup waits for the in-flight load's report before the blank page.
     """
     from PySide6.QtWebEngineWidgets import QWebEngineView
 
     folders = []
     for index in range(4):
         view = QWebEngineView()
+        view.loadFinished.connect(tab._on_preview_load_finished)
         tab.view = view
         tab._show_preview_html(f"<p>{index}</p>" * 2000, preserve=False)
         folders.append(tab._preview_tmp_dir)
