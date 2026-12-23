@@ -306,3 +306,16 @@ def test_every_name_a_consumer_takes_from_the_facade_is_on_the_door() -> None:
     assert {"engine_available", "DocsExportDialog", "RenderWorker"} <= set(
         door.__all__
     )
+
+
+def test_every_shipped_fix_names_a_module_that_holds_its_literal() -> None:
+    import importlib
+    import inspect
+
+    from epy_export import epy_suite_connect as door
+
+    assert door.SHIPPED_FIXES
+    for row in door.SHIPPED_FIXES:
+        assert set(row) == {"module", "literal"}
+        module = importlib.import_module(row["module"])
+        assert row["literal"] in inspect.getsource(module)

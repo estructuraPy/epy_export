@@ -67,7 +67,7 @@ from epy_export._core._frontmatter import (
     set_metadata_field,
     strip_front_matter,
 )
-from epy_export._core._i18n import DialogI18n
+from epy_export._core._i18n import DialogI18n, Translator
 from epy_export._core._i18n import is_change as i18n_is_change
 from epy_export._core._i18n import lookup as i18n_lookup
 from epy_export._core._i18n import notify_observers as i18n_notify_observers
@@ -328,6 +328,19 @@ from epy_export.epy_suite_connect._data._catalog import (
     engine_ids,
 )
 
+SHIPPED_FIXES: tuple[dict[str, str], ...] = (
+    {"module": "epy_export._core._identity", "literal": ORGANIZATION},
+    {
+        "module": "epy_export._core._pdf_stamp",
+        "literal": "PDF pages to join were not found: ",
+    },
+)
+"""Build probes for a frozen application: each module ships with its literal.
+
+epy_studio reads these rows from the door, so it names no private module of
+epy_export; every row's module holds its literal (checked by the tests).
+"""
+
 if TYPE_CHECKING:
     from epy_export._ui._branding import load_branding_pixmap
     from epy_export._ui._chrome_palette import apply_qt_palette
@@ -389,6 +402,8 @@ __all__ = [
     "CONTRACT_VERSION",
     "DEFAULT_THEME",
     "SCHEMATIC_ROLES",
+    "SHIPPED_FIXES",
+    "Translator",
     "ENGINES",
     "ENV_DOCS_PYTHON",
     "Engine",
