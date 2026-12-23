@@ -288,11 +288,40 @@ def test_remove_preview_dir_reports_a_file_still_held(
 ):
     import shutil
 
+    import epy_export._ui.editor_tab as module
+
     def locked(_path):
         raise PermissionError("locked")
 
+    monkeypatch.setattr(module, "RELEASE_TIMEOUT_MS", 20)
     monkeypatch.setattr(shutil, "rmtree", locked)
     assert tab._remove_preview_dir(tmp_path) is False
+
+
+def test_remove_preview_dir_retries_at_the_next_load_report(
+    tab, tmp_path, monkeypatch
+):
+    """A preview still loading reports first; the blank page reports next."""
+    import shutil
+
+    from PySide6.QtCore import QTimer
+
+    folder = tmp_path / "preview"
+    folder.mkdir()
+    real = shutil.rmtree
+    attempts: list[int] = []
+
+    def held_once(path):
+        attempts.append(len(attempts))
+        if len(attempts) == 1:
+            QTimer.singleShot(0, lambda: tab.view.loadFinished.emit(True))
+            raise PermissionError("held by the aborted preview load")
+        real(path)
+
+    monkeypatch.setattr(shutil, "rmtree", held_once)
+    assert tab._remove_preview_dir(folder) is True
+    assert attempts == [0, 1]
+    assert not folder.exists()
 
 
 def test_a_view_that_never_reports_is_bounded(tab, tmp_path, monkeypatch):
@@ -388,6 +417,24 @@ def test_a_real_web_view_lets_go_of_its_preview_under_load(tab):
         view.loadFinished.connect(loop.quit)
         tab._show_preview_html(f"<p>{index}</p>" * 2000, preserve=False)
         loop.exec()
+        folders.append(tab._preview_tmp_dir)
+        tab.cleanup_preview_tmp()
+        view.deleteLater()
+    assert [folder.exists() for folder in folders] == [False] * 4
+
+
+def test_a_real_web_view_lets_go_of_a_preview_still_loading(tab):
+    """A preview closed while still loading is removed all the same.
+
+    The engine reports the aborted load before the blank page.
+    """
+    from PySide6.QtWebEngineWidgets import QWebEngineView
+
+    folders = []
+    for index in range(4):
+        view = QWebEngineView()
+        tab.view = view
+        tab._show_preview_html(f"<p>{index}</p>" * 2000, preserve=False)
         folders.append(tab._preview_tmp_dir)
         tab.cleanup_preview_tmp()
         view.deleteLater()
