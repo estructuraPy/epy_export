@@ -83,8 +83,8 @@ def citation_options(
     A ``bibliography`` that resolves on disk enables citations; the style
     is optional. A style the owner declares is passed to the engine by its
     id; any other ``.csl`` file is passed as a path, and the engine reads
-    the citation family it declares. A style that resolves to nothing
-    selects the engine's default.
+    the citation family it declares. A style value that resolves to
+    nothing is refused by name.
 
     Args:
         metadata: The document front matter.
@@ -95,8 +95,16 @@ def citation_options(
         style_names: The declared style ids.
 
     Returns:
-        ``(bibliography file or None, style id / .csl path or None)``.
+        ``(bibliography file or None, style id / .csl path or None)``; the
+        style is ``None`` only when the document names none.
+
+    Raises:
+        StyleError: The document names a style that resolves to nothing.
     """
+    from epy_export._core._markdown_writers._cite_style import (  # noqa: PLC0415
+        StyleError,
+    )
+
     bib_value = metadata.get("bibliography")
     if not bib_value:
         return None, None
@@ -106,6 +114,11 @@ def citation_options(
     value = next((metadata[k] for k in style_keys if metadata.get(k)), None)
     csl_path = resolve_csl(value, base_dir)
     if csl_path is None:
+        if value:
+            raise StyleError(
+                f"citation style {value!r} is neither a declared style id "
+                f"({sorted(style_names())}) nor a .csl file"
+            )
         return bib_path, None
     style_id = csl_path.stem.removeprefix("csl_").replace("_", "-")
     if style_id in style_names():
@@ -125,18 +138,20 @@ def document_path(value: str, base_dir: Path | None) -> Path | None:
     return candidate if candidate.is_file() else None
 
 
-def citation_style(
-    value: str | None, base_dir: Path | None
-) -> str | Path | None:
+def citation_style(value: str | None, base_dir: Path | None) -> str | Path:
     """Return the citation style a document value stands for.
 
     An empty value is the declared default style; a style id is that id;
     any other value is a ``.csl`` file read against ``base_dir``, given
     back as its style id when its name is one, else as the path (the
-    engine reads the family it declares). A value that names nothing
-    resolves to ``None``, the engine's default.
+    engine reads the family it declares).
+
+    Raises:
+        StyleError: Naming the value, when it is neither a declared style
+            id nor a ``.csl`` file; the engine never picks a default for it.
     """
     from epy_export._core._markdown_writers._cite_style import (  # noqa: PLC0415
+        StyleError,
         load_styles,
     )
 
@@ -146,7 +161,10 @@ def citation_style(
         return key
     path = document_path(value or "", base_dir)
     if path is None:
-        return None
+        raise StyleError(
+            f"citation style {value!r} is neither a declared style id "
+            f"({sorted(styles.names)}) nor a .csl file"
+        )
     style_id = path.stem.removeprefix("csl_").replace("_", "-")
     return style_id if style_id in styles.names else path
 
@@ -161,10 +179,16 @@ def document_citations(
 
     The one reading of the family: a ``bibliography`` that names a file
     enables citations, and the first of ``style_keys`` the front matter
-    sets names the style (see :func:`citation_style`).
+    sets names the style (see :func:`citation_style`). A document without a
+    bibliography has no style to resolve.
 
     Returns:
-        ``(bibliography file or None, style id / .csl path or None)``.
+        ``(bibliography file or None, style id / .csl path or None)``; the
+        style is ``None`` only when there is no bibliography.
+
+    Raises:
+        StyleError: The style value is neither a declared style id nor a
+            ``.csl`` file.
     """
     bib_value = metadata.get("bibliography")
     bib_path = document_path(bib_value, base_dir) if bib_value else None
