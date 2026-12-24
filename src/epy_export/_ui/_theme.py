@@ -261,18 +261,30 @@ def validate_palette(colors: dict[str, str]) -> dict[str, str]:
     return clean
 
 
+THEME_KEYS = frozenset(
+    {
+        "id",
+        "display_name",
+        "palette",
+        "document_layout",
+        "typography",
+        "callouts",
+    }
+)
+"""Every top-level key a stored theme may carry."""
+
 THEME_SUFFIXES = (".json", ".epyson")
 """The suffixes a stored theme may carry (papers writes ``.epyson``)."""
 
 
 def read_theme_file(path: Path) -> UserTheme:
-    """Read one stored theme, in the suite's shape or in papers' shape.
+    """Read one stored theme, in the suite's one shape.
 
-    The file name stem is the theme id. A file with the flat eight-colour
-    ``palette`` is the suite's shape; one whose ``palette`` is nested
-    (``page``, ``code``, ``colors``) is an ``epy_papers`` theme and is
-    translated by :func:`_theme_style.from_papers`. ``typography`` and
-    ``callouts`` are optional blocks of the suite's shape.
+    The file name stem is the theme id. The flat eight-colour ``palette``
+    is required; ``typography`` and ``callouts`` are optional blocks. A
+    key outside :data:`THEME_KEYS` or :data:`PALETTE_KEYS` (the old nested
+    palette of ``page``/``code``/``colors``, ``font_families``,
+    ``treatment``, ``layout_name``) is refused by name, never translated.
 
     Raises:
         ThemeError: Naming the file, when it cannot be read, is not a JSON
@@ -296,27 +308,26 @@ def read_theme_file(path: Path) -> UserTheme:
     palette_raw = raw.get("palette")
     if not isinstance(palette_raw, dict):
         raise ThemeError(f"{where}: a theme needs a palette object")
-    typography: dict[str, Any] | None
-    callouts: dict[str, dict[str, str]] | None
-    if "page" in palette_raw:
-        colors, typography, callouts = _theme_style.from_papers(raw, where)
-    else:
-        try:
-            colors = validate_palette(palette_raw)
-        except ValueError as error:
-            raise ThemeError(f"{where}: {error}") from error
-        typography = (
-            _theme_style.parse_typography(
-                raw["typography"], f"{where}.typography"
-            )
-            if "typography" in raw
-            else None
-        )
-        callouts = (
-            _theme_style.parse_callouts(raw["callouts"], f"{where}.callouts")
-            if "callouts" in raw
-            else None
-        )
+    for key in raw:
+        if key not in THEME_KEYS:
+            raise ThemeError(f"{where}: unknown key {key!r}")
+    for key in palette_raw:
+        if key not in PALETTE_KEYS:
+            raise ThemeError(f"{where}: unknown palette key {key!r}")
+    try:
+        colors = validate_palette(palette_raw)
+    except ValueError as error:
+        raise ThemeError(f"{where}: {error}") from error
+    typography = (
+        _theme_style.parse_typography(raw["typography"], f"{where}.typography")
+        if "typography" in raw
+        else None
+    )
+    callouts = (
+        _theme_style.parse_callouts(raw["callouts"], f"{where}.callouts")
+        if "callouts" in raw
+        else None
+    )
     name = str(raw.get("display_name") or path.stem).strip()
     layout = str(raw.get("document_layout") or "corporate").strip()
     return UserTheme(
