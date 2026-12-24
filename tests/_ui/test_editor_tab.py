@@ -466,7 +466,20 @@ def test_a_real_web_view_lets_go_of_its_preview_under_load(tab):
         folders.append(tab._preview_tmp_dir)
         tab.cleanup_preview_tmp()
         view.deleteLater()
+    _destroy_deferred()
     assert [folder.exists() for folder in folders] == [False] * 4
+
+
+def _destroy_deferred() -> None:
+    """Destroy the views queued by ``deleteLater``.
+
+    A folder the engine still held after the blank page is removed by the
+    view's destroyed hook.
+    """
+    from PySide6.QtCore import QCoreApplication, QEvent
+
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    QCoreApplication.processEvents()
 
 
 def test_a_real_web_view_lets_go_of_a_preview_still_loading(tab):
@@ -485,6 +498,7 @@ def test_a_real_web_view_lets_go_of_a_preview_still_loading(tab):
         folders.append(tab._preview_tmp_dir)
         tab.cleanup_preview_tmp()
         view.deleteLater()
+    _destroy_deferred()
     assert [folder.exists() for folder in folders] == [False] * 4
 
 
