@@ -6,6 +6,8 @@ from dataclasses import dataclass
 from types import SimpleNamespace
 from typing import Any
 
+import pytest
+
 from epy_export._core._styles._identity_read import read_identity
 
 
@@ -86,6 +88,16 @@ def test_citation_options_without_a_style_leave_the_engine_default(tmp_path):
     assert _options(meta, None, tmp_path) == (tmp_path / "r.bib", None)
 
 
+def test_citation_options_refuse_a_style_value_that_resolves_to_nothing(
+    tmp_path,
+):
+    from epy_export._core._markdown_writers._cite_style import StyleError
+
+    meta = {"bibliography": "r.bib", "csl": "mla"}
+    with pytest.raises(StyleError, match="'mla'"):
+        _options(meta, None, tmp_path)
+
+
 def test_citation_options_pass_a_declared_style_by_id(tmp_path):
     meta = {"bibliography": "r.bib", "csl": "apa"}
     got = _options(meta, tmp_path / "csl_apa.csl", tmp_path)
@@ -112,14 +124,18 @@ def test_a_document_path_reads_against_the_document_and_needs_a_file(tmp_path):
 
 
 def test_a_style_value_resolves_to_an_id_a_file_or_nothing(tmp_path):
-    from epy_export._core._markdown_writers._cite_style import load_styles
+    from epy_export._core._markdown_writers._cite_style import (
+        StyleError,
+        load_styles,
+    )
     from epy_export._core._styles._identity_read import citation_style
 
     assert citation_style(None, None) == load_styles().default
     assert citation_style(" Modern-Language-Association ", None) == (
         "modern-language-association"
     )
-    assert citation_style("mla", None) is None
+    with pytest.raises(StyleError, match="'mla'.*neither a declared style id"):
+        citation_style("mla", None)
     assert citation_style("nature", None) == "nature"
     named = tmp_path / "csl_apa.csl"
     named.write_text("<style/>", encoding="utf-8")
@@ -127,7 +143,8 @@ def test_a_style_value_resolves_to_an_id_a_file_or_nothing(tmp_path):
     house = tmp_path / "house.csl"
     house.write_text("<style/>", encoding="utf-8")
     assert citation_style("house.csl", tmp_path) == house.resolve()
-    assert citation_style("absent.csl", tmp_path) is None
+    with pytest.raises(StyleError, match="absent.csl"):
+        citation_style("absent.csl", tmp_path)
 
 
 def test_document_citations_need_a_bibliography_then_read_the_first_style_key(
@@ -147,3 +164,15 @@ def test_document_citations_need_a_bibliography_then_read_the_first_style_key(
     assert document_citations(
         meta, tmp_path, style_keys=("citation-style", "csl")
     ) == (bib, "apa")
+
+
+def test_an_undeclared_style_value_is_refused_by_name_with_a_bibliography(
+    tmp_path,
+):
+    from epy_export._core._markdown_writers._cite_style import StyleError
+    from epy_export._core._styles._identity_read import document_citations
+
+    (tmp_path / "refs.bib").write_text("", encoding="utf-8")
+    meta = {"bibliography": "refs.bib", "csl": "mla"}
+    with pytest.raises(StyleError, match="'mla'"):
+        document_citations(meta, tmp_path)
