@@ -74,6 +74,7 @@ src/epy_export/
   _core/_frontmatters/    parse_front_matter() and friends
   _core/_pdf_stamps/      background, watermark, header, footer, metadata
   _core/_qt_printers/     pump, eval_js, wait_until, print_to_pdf
+  _core/_overflow_checks/ nothing may leave the page: PDF and DOM guard
   epy_suite_connect/      _contracts/ (what an engine is)
                           _data/      (which engines exist)
                           _adapters/  (how each is driven)

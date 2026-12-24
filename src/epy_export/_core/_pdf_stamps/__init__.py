@@ -40,11 +40,14 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
+from epy_export._core._overflow_checks import LayoutOverflowError, Overflow
+
 # Footer geometry / styling.
 _MARGIN_MM = 15.0
 _MM_TO_PT = 72.0 / 25.4
 _FONT_NAME = "helv"  # PyMuPDF base-14 Helvetica
 _FONT_SIZE = 8.0
+_MIN_FONT_SIZE = 6.0  # smallest size a long stamped text is scaled down to
 _GRAY = 0.45  # muted gray (0 = black, 1 = white)
 
 # Localized "Page X of Y" templates.
@@ -299,6 +302,30 @@ def _page_stamp(
     return (False, None)
 
 
+def _fitted_size(
+    pymupdf: Any, text: str, available: float, page_number: int
+) -> float:
+    """Return the size at which ``text`` fits ``available`` points.
+
+    Raises:
+        LayoutOverflowError: When it would have to print below the smallest
+            legible size: the text must be shortened.
+    """
+    width = pymupdf.get_text_length(
+        text, fontname=_FONT_NAME, fontsize=_FONT_SIZE
+    )
+    if width <= available:
+        return _FONT_SIZE
+    size = _FONT_SIZE * available / width
+    if size < _MIN_FONT_SIZE:
+        excess = (width * _MIN_FONT_SIZE / _FONT_SIZE - available) / _MM_TO_PT
+        raise LayoutOverflowError(
+            "page stamp",
+            [Overflow(page_number, "text", text[:60], "right", excess)],
+        )
+    return size
+
+
 def add_footer(
     pdf_path: Path,
     footer_text: str,
@@ -358,18 +385,26 @@ def add_footer(
         if stamp and (footer_text or label):
             box = page.mediabox
             baseline = box.y1 - margin
+            label_w = (
+                pymupdf.get_text_length(
+                    label, fontname=_FONT_NAME, fontsize=_FONT_SIZE
+                )
+                if label
+                else 0.0
+            )
             if footer_text:
+                gap = _FONT_SIZE if label else 0.0
+                available = box.width - 2 * margin - label_w - gap
                 page.insert_text(
                     (box.x0 + margin, baseline),
                     footer_text,
                     fontname=_FONT_NAME,
-                    fontsize=_FONT_SIZE,
+                    fontsize=_fitted_size(
+                        pymupdf, footer_text, available, index
+                    ),
                     color=gray,
                 )
             if label:
-                label_w = pymupdf.get_text_length(
-                    label, fontname=_FONT_NAME, fontsize=_FONT_SIZE
-                )
                 page.insert_text(
                     (box.x1 - margin - label_w, baseline),
                     label,
@@ -467,8 +502,11 @@ def add_header(
             col = i % _HEADER_COLS
             y_base = grid_top + row * row_h + row_h / 2 + _FONT_SIZE / 4
             x_left = grid_x + col * col_w
+            size = _fitted_size(
+                pymupdf, text, col_w - 2 * pad, page_index
+            )
             text_w = pymupdf.get_text_length(
-                text, fontname=_FONT_NAME, fontsize=_FONT_SIZE
+                text, fontname=_FONT_NAME, fontsize=size
             )
             if col == 0:
                 x = x_left + pad
@@ -480,7 +518,7 @@ def add_header(
                 (x, y_base),
                 text,
                 fontname=_FONT_NAME,
-                fontsize=_FONT_SIZE,
+                fontsize=size,
                 color=ink,
             )
     _save(document, pdf_path)

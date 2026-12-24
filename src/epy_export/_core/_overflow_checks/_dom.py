@@ -1,0 +1,144 @@
+"""Find what crosses its page box in a laid-out HTML document.
+
+A printed PDF cannot show what a web engine clipped away: a scroll box
+drops the glyphs it hides. The same rule is therefore asked of the rendered
+DOM, before printing and for documents that are delivered as HTML.
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Callable
+
+from epy_export._core._overflow_checks._model import (
+    LayoutOverflowError,
+    Overflow,
+)
+
+__all__ = ["dom_overflow_script", "find_dom_overflows", "require_dom_fits"]
+
+_MM_PER_PX = 25.4 / 96.0
+_TOLERANCE_PX = 2.0
+
+_SCRIPT = r"""
+(function (pageSelector, tolerance) {
+  var opaque = '.katex, mjx-container, svg, canvas, video, iframe, ' +
+      '.plotly-graph-div';
+  var hiddenParts = 'mjx-assistive-mml, .katex-mathml, script, style, aside';
+  var found = [];
+  var pages = document.querySelectorAll(pageSelector);
+  function report(page, element, edge, excess) {
+    var text = (element.textContent || '').trim().replace(/\s+/g, ' ');
+    found.push({page: page, kind: element.tagName.toLowerCase(),
+      excerpt: text.slice(0, 60) || (element.getAttribute('src') || '')
+        .slice(0, 60), edge: edge, excess: excess});
+  }
+  function fits(page, box, rect, element, scale) {
+    var sides = {left: box.left - rect.left, right: rect.right - box.right,
+      top: box.top - rect.top, bottom: rect.bottom - box.bottom};
+    var edge = Object.keys(sides).reduce(function (a, b) {
+      return sides[a] >= sides[b] ? a : b; });
+    var excess = sides[edge] / scale;
+    if (excess > tolerance) {
+      report(page, element, edge, excess);
+      return false;
+    }
+    return true;
+  }
+  function visit(page, box, node, scale) {
+    var style = window.getComputedStyle(node);
+    if (style.display === 'none' || style.visibility === 'hidden' ||
+        node.matches(hiddenParts)) { return; }
+    var rect = node.getBoundingClientRect();
+    if (rect.width > 0 && rect.height > 0 &&
+        !fits(page, box, rect, node, scale)) { return; }
+    if (node.clientWidth > 0 && !node.matches('svg') &&
+        node.scrollWidth - node.clientWidth > tolerance) {
+      report(page, node, 'right', node.scrollWidth - node.clientWidth);
+      return;
+    }
+    if (node.matches(opaque)) { return; }
+    for (var i = 0; i < node.childNodes.length; i++) {
+      var child = node.childNodes[i];
+      if (child.nodeType === 1) {
+        visit(page, box, child, scale);
+      } else if (child.nodeType === 3 && child.textContent.trim()) {
+        var range = document.createRange();
+        range.selectNodeContents(child);
+        var lines = range.getClientRects();
+        for (var j = 0; j < lines.length; j++) {
+          if (!fits(page, box, lines[j], node, scale)) { break; }
+        }
+      }
+    }
+  }
+  for (var p = 0; p < pages.length; p++) {
+    var box = pages[p].getBoundingClientRect();
+    var scale = pages[p].offsetWidth ? box.width / pages[p].offsetWidth : 1;
+    var children = pages[p].children;
+    for (var c = 0; c < children.length; c++) {
+      visit(p + 1, box, children[c], scale || 1);
+    }
+  }
+  return JSON.stringify({pages: pages.length, found: found});
+})(__SELECTOR__, __TOLERANCE__)
+"""
+
+
+def dom_overflow_script(page_selector: str) -> str:
+    """Return the JavaScript that reports what crosses each page box.
+
+    Args:
+        page_selector: CSS selector of the boxes content must stay in (a
+            paged document's content area, a slide).
+
+    Returns:
+        An expression evaluating to a JSON string.
+    """
+    return _SCRIPT.replace("__SELECTOR__", json.dumps(page_selector)).replace(
+        "__TOLERANCE__", str(_TOLERANCE_PX)
+    )
+
+
+def find_dom_overflows(
+    evaluate: Callable[[str], object], page_selector: str
+) -> list[Overflow]:
+    """Return what crosses its page box in the loaded document.
+
+    Args:
+        evaluate: Runs JavaScript in the page and returns its value.
+        page_selector: CSS selector of the page boxes.
+
+    Raises:
+        RuntimeError: When the page did not answer, or has no box that
+            matches: a check of nothing is not a passed check.
+    """
+    answer = evaluate(dom_overflow_script(page_selector))
+    if not isinstance(answer, str):
+        raise RuntimeError("the overflow check got no answer from the page")
+    data = json.loads(answer)
+    if not data["pages"]:
+        raise RuntimeError(f"no page box matches {page_selector!r}")
+    return [
+        Overflow(
+            item["page"],
+            item["kind"],
+            item["excerpt"],
+            item["edge"],
+            item["excess"] * _MM_PER_PX,
+        )
+        for item in data["found"]
+    ]
+
+
+def require_dom_fits(
+    evaluate: Callable[[str], object], page_selector: str, *, source: str
+) -> None:
+    """Raise when anything in the loaded document crosses its page box.
+
+    Raises:
+        LayoutOverflowError: Naming page, element, text and overshoot.
+    """
+    overflows = find_dom_overflows(evaluate, page_selector)
+    if overflows:
+        raise LayoutOverflowError(source, overflows)
