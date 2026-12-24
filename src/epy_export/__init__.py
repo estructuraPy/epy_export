@@ -51,7 +51,7 @@ from ._core._frontmatters import (
     set_metadata_field,
     strip_front_matter,
 )
-from ._core._identities import LEGACY_ORGANIZATIONS, ORGANIZATION
+from ._core._identities import ORGANIZATION
 from ._core._pdf_stamps import (
     add_footer,
     add_header,
@@ -86,7 +86,6 @@ from .epy_suite_connect._adapters._adapter import (
 from .epy_suite_connect._contracts._engine import (
     DOCUMENT_TYPES,
     Engine,
-    EngineUnavailableError,
     RenderOptions,
     appearances,
 )
@@ -111,8 +110,6 @@ __all__ = [
     "BackendUnavailableError",
     "ENGINES",
     "Engine",
-    "EngineUnavailableError",
-    "LEGACY_ORGANIZATIONS",
     "ORGANIZATION",
     "RenderFailedError",
     "RenderWorker",

@@ -140,7 +140,7 @@ def test_an_absent_engine_is_named_with_what_to_install(
     source: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(_adapter, "available", lambda _id: False)
-    with pytest.raises(_adapter.EngineUnavailableError) as raised:
+    with pytest.raises(_adapter.BackendUnavailableError) as raised:
         render(source, tmp_path, engine_id="reports", formats=("pdf",))
     assert "epy_reports" in str(raised.value)
 
@@ -211,7 +211,7 @@ def test_a_reported_success_that_wrote_nothing_is_refused(
     fake = _FakeAdapter(write=False)
     monkeypatch.setitem(_adapter._ADAPTERS, "reports", fake)
 
-    with pytest.raises(_adapter.EngineUnavailableError, match="wrote no"):
+    with pytest.raises(_adapter.BackendUnavailableError, match="wrote no"):
         render(source, tmp_path, engine_id="reports", formats=("pdf",))
 
 

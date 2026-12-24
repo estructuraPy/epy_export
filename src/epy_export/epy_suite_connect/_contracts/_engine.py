@@ -12,13 +12,11 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass
 
-from ..._core._backends import BackendUnavailableError
 from ..._core._styles._door import list_layout_ids
 
 __all__ = [
     "DOCUMENT_TYPES",
     "Engine",
-    "EngineUnavailableError",
     "RenderOptions",
     "appearances",
 ]
@@ -61,19 +59,6 @@ unreachable. This tuple is what a window is drawn from; a test compares
 it against the engine wherever the engine can be reached, so the two
 cannot drift in silence.
 """
-
-
-# One condition, one name. "The engine is not installed" and "the
-# backend could not be loaded" are the same fact, and giving it two
-# classes is exactly the duplication this library exists to end -- a
-# caller cannot know which of the two to catch, so it catches one and
-# the other escapes. Measured: a consumer's test asked for
-# EngineUnavailableError and got BackendUnavailableError from a code
-# path two frames deeper.
-#
-# The alias is kept because "engine" is the word this layer speaks in,
-# and the dispatcher's message says which ENGINE is missing.
-EngineUnavailableError = BackendUnavailableError
 
 
 @dataclass(frozen=True)

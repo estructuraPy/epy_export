@@ -19,11 +19,10 @@ from __future__ import annotations
 from collections.abc import Sequence
 from pathlib import Path
 
-from ..._core._backends import backend_route
+from ..._core._backends import BackendUnavailableError, backend_route
 from .._contracts._engine import (
     DOCUMENT_TYPES,
     Engine,
-    EngineUnavailableError,
     RenderOptions,
     appearances,
 )
@@ -132,7 +131,7 @@ def render(
         ValueError: When the source is not a file, no format was asked
             for, a format is outside this engine's set, or an option
             belongs to another engine.
-        EngineUnavailableError: When the engine is not installed.
+        BackendUnavailableError: When the engine is not installed.
         RenderFailedError: When it ran and produced nothing sound.
     """
     spec = engine(engine_id)
@@ -152,7 +151,7 @@ def render(
         _refuse_unknown_document_type(opts.document_type)
     _refuse_foreign_options(spec, opts)
     if not available(engine_id):
-        raise EngineUnavailableError(
+        raise BackendUnavailableError(
             f"{spec.label} is not installed, so this document cannot be "
             f"rendered through it. Install {spec.module}, or choose "
             f"another engine."
@@ -177,7 +176,7 @@ def render(
         # rather than trusting the return is the same lesson the LaTeX
         # log scan records, applied to every engine.
         if not target.is_file():
-            raise EngineUnavailableError(
+            raise BackendUnavailableError(
                 f"{spec.label} reported success but wrote no {fmt} at "
                 f"{target}."
             )

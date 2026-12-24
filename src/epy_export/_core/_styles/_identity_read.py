@@ -13,7 +13,6 @@ from pathlib import Path
 from typing import Any, TypeVar
 
 __all__ = [
-    "citation_aliases",
     "citation_options",
     "citation_style",
     "docs_asset",
@@ -126,31 +125,16 @@ def document_path(value: str, base_dir: Path | None) -> Path | None:
     return candidate if candidate.is_file() else None
 
 
-def citation_aliases() -> dict[str, str]:
-    """Return the short style names an author may type, each to its style id.
-
-    Read from ``_config/_citations/citation_style_aliases.epyson`` with the
-    user overlay, so a name added or removed there is offered or refused
-    everywhere at once.
-    """
-    from epy_export._core._loaders import read_config  # noqa: PLC0415
-
-    aliases: Mapping[str, str] = read_config(
-        "_citations", "citation_style_aliases"
-    )["aliases"]
-    return dict(aliases)
-
-
 def citation_style(
     value: str | None, base_dir: Path | None
 ) -> str | Path | None:
     """Return the citation style a document value stands for.
 
-    An empty value is the declared default style; a short name or a style
-    id is the declared style id; any other value is a ``.csl`` file read
-    against ``base_dir``, given back as its style id when its name is one,
-    else as the path (the engine reads the family it declares). A value
-    that names nothing resolves to ``None``, the engine's default.
+    An empty value is the declared default style; a style id is that id;
+    any other value is a ``.csl`` file read against ``base_dir``, given
+    back as its style id when its name is one, else as the path (the
+    engine reads the family it declares). A value that names nothing
+    resolves to ``None``, the engine's default.
     """
     from epy_export._core._markdown_writers._cite_style import (  # noqa: PLC0415
         load_styles,
@@ -158,7 +142,6 @@ def citation_style(
 
     styles = load_styles()
     key = (value or styles.default).strip().lower()
-    key = citation_aliases().get(key, key)
     if key in styles.names:
         return key
     path = document_path(value or "", base_dir)

@@ -288,7 +288,7 @@ def test_every_name_a_consumer_takes_from_the_facade_is_on_the_door() -> None:
     from epy_export import epy_suite_connect as door
 
     shared = (
-        "BackendUnavailableError", "DOCUMENT_TYPES", "EngineUnavailableError",
+        "BackendUnavailableError", "DOCUMENT_TYPES",
         "ORGANIZATION", "RenderOptions", "add_footer", "add_header",
         "add_metadata", "add_page_background", "add_watermark", "append_pdf",
         "appearances", "apply_chrome", "eval_js", "extract_anchor_pages",
@@ -296,7 +296,7 @@ def test_every_name_a_consumer_takes_from_the_facade_is_on_the_door() -> None:
         "require_pdfs", "write_text_atomic",
         # requested by epy_slides, epy_draft (suite_render), epy_studio and
         # epy_project (door_requests 2026-12-22)
-        "ENGINES", "ENV_DOCS_PYTHON", "Engine", "LEGACY_ORGANIZATIONS",
+        "ENGINES", "ENV_DOCS_PYTHON", "Engine",
         "RenderFailedError", "Route", "backend_present", "backend_route",
         "engine", "engine_ids", "installed", "print_to_pdf", "remove_temp",
         "scale_pages_to_width", "understood_by", "wait_until",
