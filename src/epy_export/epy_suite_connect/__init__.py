@@ -119,10 +119,14 @@ from epy_export._core._markdown_writers._snippets import (
 from epy_export._core._overflow_checks import (
     LayoutOverflowError,
     Overflow,
+    dom_fit_script,
     dom_overflow_script,
     find_dom_overflows,
+    find_latex_overflows,
     find_pdf_overflows,
+    fit_dom_elements,
     require_dom_fits,
+    require_latex_fits,
     require_pdf_fits,
 )
 from epy_export._core._pdf_stamps import (
@@ -242,6 +246,7 @@ from epy_export._core._styles._page_chrome import (
     page_chrome_css,
     page_chrome_data,
     page_sheet_mm,
+    page_text_block,
 )
 from epy_export._core._styles._pick import pick as pick_theme
 from epy_export._core._styles._theme_vars import (
@@ -419,8 +424,12 @@ if TYPE_CHECKING:
 __all__ = [
     "LayoutOverflowError",
     "Overflow",
+    "dom_fit_script",
     "dom_overflow_script",
     "find_dom_overflows",
+    "fit_dom_elements",
+    "require_latex_fits",
+    "find_latex_overflows",
     "find_pdf_overflows",
     "require_dom_fits",
     "require_pdf_fits",
@@ -609,6 +618,7 @@ __all__ = [
     "page_chrome_css",
     "page_chrome_data",
     "page_sheet_mm",
+    "page_text_block",
     "pick_theme",
     "primary_placeholder",
     "provider_prefs",

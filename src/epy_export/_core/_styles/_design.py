@@ -514,7 +514,18 @@ def _flow(c: _Colours, s: str) -> str:
 {s}.figure-group .subcaption, {s}figure .subcaption {{
   display: block; font-size: 0.85em; opacity: 0.85; margin-top: 0.25em;
 }}
-{s}table {{ max-width: 100%; }}
+{s}table {{ max-width: 100%; break-inside: auto; }}
+/* A row never splits across pages: a long table breaks between rows and
+   repeats its header. */
+{s}thead {{ display: table-header-group; }}
+{s}tr, {s}td, {s}th {{ break-inside: avoid; page-break-inside: avoid; }}
+/* A word longer than its column breaks instead of leaving it. */
+{s}p, {s}li, {s}dt, {s}dd, {s}td, {s}th, {s}blockquote, {s}figcaption,
+{s}caption, {s}h1, {s}h2, {s}h3, {s}h4, {s}h5, {s}h6 {{
+  overflow-wrap: break-word;
+}}
+{s}a, {s}p code, {s}li code {{ overflow-wrap: anywhere; }}
+{s}pre {{ white-space: pre-wrap; overflow-wrap: anywhere; }}
 {s}.table-wrap {{ max-width: 100%; }}
 {s}pre, {s}code {{ max-width: 100%; }}
 {s}.math, {s}.katex, {s}.katex-display {{ max-width: 100%; }}

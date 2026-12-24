@@ -11,8 +11,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - No-overflow guard: `require_pdf_fits` / `find_pdf_overflows` name every text
   span, image, drawing and annotation that crosses the page content area;
   `require_dom_fits` / `find_dom_overflows` ask the same of a rendered DOM.
+- `fit_dom_elements` scales an equation or table wider than its column, never
+  below the layout's smallest legible size.
+- `page_text_block(identity, format)` gives the text width, body size and
+  smallest legible size.
+- `require_latex_fits` / `find_latex_overflows` name the overfull boxes of a
+  LaTeX log.
+- The design CSS keeps table rows whole, repeats the header row, breaks long
+  words and code; pictures are never taller than the text block.
+- `add_header` / `add_footer` require `min_font_pt`; `page_chrome_data` returns
+  it from the layout (`header_footer.min_size_pt`).
 - `add_header` and `add_footer` scale a long text to its width and refuse one
-  that would print below 6 pt.
+  that would print below the layout's smallest legible size.
 
 ### Added
 

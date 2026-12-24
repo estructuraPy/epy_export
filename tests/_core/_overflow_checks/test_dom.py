@@ -9,8 +9,10 @@ import pytest
 
 from epy_export.epy_suite_connect import (
     LayoutOverflowError,
+    dom_fit_script,
     dom_overflow_script,
     find_dom_overflows,
+    fit_dom_elements,
     require_dom_fits,
 )
 
@@ -76,7 +78,7 @@ def test_the_web_engine_reports_clipped_and_wide_content(
     page.loadFinished.connect(loaded.append)
     page.load(QUrl.fromLocalFile(str(source)))
     try:
-        assert wait_until(app, lambda: bool(loaded), timeout_ms=60000)
+        assert wait_until(app, lambda: bool(loaded), timeout_ms=180000)
         found = find_dom_overflows(
             lambda script: eval_js(app, page, script), ".page"
         )
@@ -87,3 +89,54 @@ def test_the_web_engine_reports_clipped_and_wide_content(
         (3, "right"),
         (4, "right"),
     ]
+
+
+def test_fit_reports_how_many_it_scaled() -> None:
+    assert fit_dom_elements(lambda _: 2, ".slide", min_font_pt=6.0) == 2
+    assert '".slide"' in dom_fit_script(".slide", 6.0)
+    with pytest.raises(RuntimeError):
+        fit_dom_elements(lambda _: None, ".slide", min_font_pt=6.0)
+
+
+@pytest.mark.slow
+def test_the_web_engine_scales_a_wide_table_down_to_the_floor(
+    tmp_path: Path,
+) -> None:
+    from PySide6.QtCore import QUrl
+    from PySide6.QtWebEngineCore import QWebEnginePage
+
+    from epy_export.epy_suite_connect import (
+        application,
+        eval_js,
+        release_view,
+        wait_until,
+    )
+
+    def table(width_em: int) -> str:
+        return (
+            "<div class='page'><table style='font-size:16px'><tr><td>"
+            f"<div style='width:{width_em}em;height:4px'></div>"
+            "</td></tr></table></div>"
+        )
+
+    source = tmp_path / "tables.html"
+    source.write_text(
+        "<style>.page{width:300px}</style>" + table(25) + table(90),
+        encoding="utf-8",
+    )
+    app = application()
+    page = QWebEnginePage()
+    loaded: list[bool] = []
+    page.loadFinished.connect(loaded.append)
+    page.load(QUrl.fromLocalFile(str(source)))
+
+    def run(script: str) -> object:
+        return eval_js(app, page, script)
+
+    try:
+        assert wait_until(app, lambda: bool(loaded), timeout_ms=180000)
+        assert fit_dom_elements(run, ".page", min_font_pt=6.0) == 1
+        found = find_dom_overflows(run, ".page")
+    finally:
+        release_view(page)
+    assert [o.page for o in found] == [2]

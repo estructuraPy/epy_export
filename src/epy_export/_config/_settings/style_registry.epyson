@@ -93,6 +93,7 @@
     {"path": "header_footer.footer_rule_pt", "stage": "X3", "req": "REQ-X11", "reason": "page margin boxes belong to the paged presenter"},
     {"path": "header_footer.rule_color", "stage": "X3", "req": "REQ-X11", "reason": "page margin boxes belong to the paged presenter"},
     {"path": "header_footer.ink", "stage": "X3", "req": "REQ-X11", "reason": "page margin boxes belong to the paged presenter"},
+    {"path": "header_footer.min_size_pt", "stage": "X3", "req": "REQ-X11", "reason": "page margin boxes belong to the paged presenter"},
     {"path": "cover.**", "stage": "X3", "req": "REQ-X12", "reason": "the cover composition (fields, rules, band) is written by the cover presenter; only its decorations are drawn today"},
     {"path": "brand.**", "stage": "X3", "req": "REQ-X12", "reason": "the brand mark belongs to the cover and header presenter"},
     {"path": "tables.numeric_align", "stage": "X4", "req": "REQ-X13", "reason": "decimal alignment needs the table pre-processing"},

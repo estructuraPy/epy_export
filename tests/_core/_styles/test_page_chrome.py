@@ -13,6 +13,7 @@ from epy_export._core._styles._page_chrome import (
     page_chrome_css,
     page_chrome_data,
     page_sheet_mm,
+    page_text_block,
 )
 
 FIELDS = {
@@ -116,6 +117,27 @@ def test_the_chrome_data_is_the_identity_without_css():
     assert data["first_page"] == "none"
     assert len(data["sheet_mm"]) == 2 and len(data["margins_mm"]) == 4
     assert data["header_rule_mm"] > 0 and data["font_pt"] > 0
+    assert data["min_font_pt"] > 0
     assert all(isinstance(v, str) for v in data["header"].values())
     assert set(data["rule_rgb"]) <= set(range(256))
 
+
+def test_a_picture_is_never_taller_than_the_text_block():
+    css = _css()
+    assert "max-height: calc(" in css and "object-fit: contain" in css
+
+
+def test_the_text_block_is_the_sheet_less_its_side_margins():
+    sheet, _ = page_sheet_mm("corporate", "report")
+    margins = page_chrome_data(
+        "corporate", "report", language="es", fields=FIELDS
+    )["margins_mm"]
+    width, size, smallest = page_text_block("corporate", "report")
+    assert width == pytest.approx(sheet - margins[2] - margins[3])
+    assert size > smallest > 0
+
+
+def test_a_format_that_flows_in_columns_gives_one_column():
+    full, _, _ = page_text_block("corporate", "report")
+    column, _, _ = page_text_block("corporate", "magazine")
+    assert column < full / 1.5
