@@ -1,7 +1,0 @@
-{
-  "citation_id": "citation_style_aliases",
-  "version": "1.0.0",
-  "description": "Short names an author may type for a citation style (front matter 'csl:' or 'citation-style:', the View > Citation style menu, a journal profile), each mapped to the id of a style declared in markdown_citation_styles. The shipped table is the one the family offers; a user overlay may add or remove names.",
-  "audit_status": "unverified",
-  "aliases": {"ieee": "ieee", "apa": "apa", "chicago": "chicago-author-date", "harvard": "harvard-cite-them-right", "mla": "modern-language-association", "acs": "american-chemical-society", "ama": "american-medical-association", "vancouver": "elsevier-vancouver", "nature": "nature", "science": "science", "asce": "american-society-of-civil-engineers", "elsevier": "elsevier-harvard", "springer": "springer-basic-author-date", "apsa": "american-political-science-association"}
-}

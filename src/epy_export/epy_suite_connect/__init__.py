@@ -67,7 +67,7 @@ from epy_export._core._frontmatters import (
     set_metadata_field,
     strip_front_matter,
 )
-from epy_export._core._identities import LEGACY_ORGANIZATIONS, ORGANIZATION
+from epy_export._core._identities import ORGANIZATION
 from epy_export._core._markdown_writers import Repair as MathRepair
 from epy_export._core._markdown_writers import normalize_math
 from epy_export._core._markdown_writers._components import (
@@ -222,7 +222,6 @@ from epy_export._core._styles._identity_css import (
     identity_css_parts,
 )
 from epy_export._core._styles._identity_read import (
-    citation_aliases,
     citation_options,
     citation_style,
     docs_asset,
@@ -319,7 +318,6 @@ from epy_export.epy_suite_connect._adapters._native_slides import (
 from epy_export.epy_suite_connect._contracts._engine import (
     DOCUMENT_TYPES,
     Engine,
-    EngineUnavailableError,
     RenderOptions,
     appearances,
 )
@@ -418,7 +416,6 @@ __all__ = [
     "ENGINES",
     "ENV_DOCS_PYTHON",
     "Engine",
-    "LEGACY_ORGANIZATIONS",
     "RenderFailedError",
     "Route",
     "backend_present",
@@ -431,14 +428,12 @@ __all__ = [
     "scale_pages_to_width",
     "understood_by",
     "wait_until",
-    "citation_aliases",
     "citation_style",
     "document_citations",
     "document_path",
     "BackendUnavailableError",
     "DOCUMENT_TYPES",
     "DocsExportDialog",
-    "EngineUnavailableError",
     "ORGANIZATION",
     "RenderOptions",
     "RenderWorker",
