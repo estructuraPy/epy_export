@@ -8,6 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- No-overflow guard: `require_pdf_fits` / `find_pdf_overflows` name every text
+  span, image, drawing and annotation that crosses the page content area;
+  `require_dom_fits` / `find_dom_overflows` ask the same of a rendered DOM.
+- `add_header` and `add_footer` scale a long text to its width and refuse one
+  that would print below 6 pt.
+
+### Added
+
 - **Per-page folio compositions and a tilted, shifted pull quote** are read from
   `decorations.flow` (`folio_compositions`, `pull_quote.rotate_deg`,
   `pull_quote.shift_mm`); an identity that declares a pull quote sets it

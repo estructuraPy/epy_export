@@ -116,6 +116,15 @@ from epy_export._core._markdown_writers._snippets import (
 from epy_export._core._markdown_writers._snippets import (
     template as snippet_template,
 )
+from epy_export._core._overflow_checks import (
+    LayoutOverflowError,
+    Overflow,
+    dom_overflow_script,
+    find_dom_overflows,
+    find_pdf_overflows,
+    require_dom_fits,
+    require_pdf_fits,
+)
 from epy_export._core._pdf_stamps import (
     add_footer,
     add_header,
@@ -408,6 +417,13 @@ if TYPE_CHECKING:
     from epy_export._ui.xref_dialog import CrossRefDialog, kind_plural
 
 __all__ = [
+    "LayoutOverflowError",
+    "Overflow",
+    "dom_overflow_script",
+    "find_dom_overflows",
+    "find_pdf_overflows",
+    "require_dom_fits",
+    "require_pdf_fits",
     "CONTRACT_VERSION",
     "DEFAULT_THEME",
     "SCHEMATIC_ROLES",

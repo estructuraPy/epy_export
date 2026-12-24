@@ -760,3 +760,29 @@ def test_a_footer_segment_style_and_language_are_both_stamped(
 
     number = "ii" if style == "roman" else "2"
     assert number in text
+
+
+def test_long_stamped_texts_are_scaled_to_fit_or_refused(tmp_path) -> None:
+    import pymupdf
+
+    from epy_export.epy_suite_connect import (
+        LayoutOverflowError,
+        add_footer,
+        add_header,
+        require_pdf_fits,
+    )
+
+    path = tmp_path / "stamped.pdf"
+    document = pymupdf.open()
+    document.new_page(width=595, height=842)
+    document.save(path)
+    document.close()
+
+    header = ["A header cell longer than its column by a little " * 1]
+    add_header(path, [*header, "centre", "right"])
+    add_footer(path, "Footer text " * 12, page_numbers=True)
+    require_pdf_fits(path, margins_mm=(10, 10, 12, 12), two_sided=False)
+    with pytest.raises(LayoutOverflowError, match="right edge"):
+        add_footer(path, "Footer text " * 80, page_numbers=False)
+    with pytest.raises(LayoutOverflowError):
+        add_header(path, ["x" * 300])
