@@ -1,4 +1,4 @@
-"""Stored theme blocks: papers' shape loads, the superset round-trips."""
+"""Stored theme blocks: the one shape loads, every other shape is refused."""
 
 from __future__ import annotations
 
@@ -18,17 +18,35 @@ def _scales() -> dict[str, dict[str, object]]:
     }
 
 
+def suite_theme() -> dict[str, object]:
+    """A theme in the suite's one shape (fixture, not real data)."""
+    return {
+        "id": "suite-sample",
+        "display_name": "Suite sample",
+        "palette": dict(_theme.PALETTES["craft"]),
+        "document_layout": "corporate",
+        "typography": {
+            "fonts": {
+                "text": "Calibri",
+                "text_fallback": "Arial, sans-serif",
+                "code": "Consolas",
+                "code_fallback": "monospace",
+            },
+            "scales": _scales(),
+            "heading_color": "#00217e",
+            "mark_color": "#ca9a24",
+        },
+        "callouts": {
+            kind: {"bg": "#eaf2fb", "border": "#2f6fbf"}
+            for kind in _theme_style.CALLOUT_KINDS
+        },
+    }
+
+
 def papers_theme() -> dict[str, object]:
-    """A theme in the shape ``epy_papers`` writes (fixture, not real data)."""
+    """A theme in the old ``epy_papers`` shape, which is refused."""
     return {
         "display_name": "Papers sample",
-        "layout_name": "papers-sample",
-        "font_family_ref": "default",
-        "font_families": {
-            "default": {"primary": "Calibri", "fallback": "Arial, sans-serif"},
-            "mono_code": {"primary": "Consolas", "fallback": "monospace"},
-        },
-        "typography": {"scales": _scales()},
         "palette": {
             "page": {
                 "background": [255, 255, 255],
@@ -36,19 +54,7 @@ def papers_theme() -> dict[str, object]:
                 "header_color": [0, 33, 126],
             },
             "code": {"background": [245, 245, 245], "text": [26, 26, 26]},
-            "border_color": [200, 200, 200],
-            "caption_color": [26, 26, 26],
-            "colors": {
-                "primary": [0, 33, 126],
-                "secondary": [9, 105, 218],
-                "quaternary": [202, 154, 36],
-            },
-        },
-        "callouts": {
-            "types": {
-                kind: {"bg": "#EAF2FB", "border": [47, 111, 191]}
-                for kind in _theme_style.CALLOUT_KINDS
-            }
+            "colors": {"primary": [0, 33, 126]},
         },
     }
 
@@ -62,29 +68,57 @@ def themes_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return directory
 
 
-def test_a_papers_theme_file_loads_unchanged(themes_dir: Path) -> None:
+def test_a_suite_theme_file_loads_unchanged(themes_dir: Path) -> None:
     themes_dir.mkdir()
-    path = themes_dir / "papers-sample.epyson"
-    path.write_text(json.dumps(papers_theme()), encoding="utf-8")
+    path = themes_dir / "suite-sample.epyson"
+    path.write_text(json.dumps(suite_theme()), encoding="utf-8")
     before = path.read_text(encoding="utf-8")
 
     _theme.reload_user_themes()
-    theme = _theme.read_user_theme("papers-sample")
+    theme = _theme.read_user_theme("suite-sample")
 
     assert path.read_text(encoding="utf-8") == before
-    assert theme.name == "Papers sample"
-    assert theme.palette["primary"] == "#00217e"
-    assert theme.palette["accent"] == "#0969da"
-    assert theme.palette["surface"] == "#ffffff"
-    assert theme.palette["surface_alt"] == "#f5f5f5"
-    assert theme.palette["on_primary"] == "#ffffff"
+    assert theme.name == "Suite sample"
+    assert theme.palette == _theme.PALETTES["craft"]
     assert theme.typography["fonts"]["text"] == "Calibri"
     assert theme.typography["fonts"]["code_fallback"] == "monospace"
     assert theme.typography["scales"]["h1"] == {"size": 12.0, "weight": 700}
     assert theme.typography["heading_color"] == "#00217e"
     assert theme.typography["mark_color"] == "#ca9a24"
     assert theme.callouts["note"] == {"bg": "#eaf2fb", "border": "#2f6fbf"}
-    assert _theme.theme_palette("papers-sample") == theme.palette
+    assert _theme.theme_palette("suite-sample") == theme.palette
+
+
+def test_a_papers_theme_file_is_refused_by_file_and_key(
+    themes_dir: Path,
+) -> None:
+    themes_dir.mkdir()
+    path = themes_dir / "papers-sample.epyson"
+    path.write_text(json.dumps(papers_theme()), encoding="utf-8")
+
+    with pytest.raises(ThemeError, match=r"papers-sample\.epyson.*'page'"):
+        _theme.read_theme_file(path)
+    _theme.reload_user_themes()
+    assert "papers-sample" not in _theme.names()
+    assert not hasattr(_theme_style, "from_papers")
+
+
+def test_a_top_level_key_outside_the_shape_is_refused(
+    themes_dir: Path,
+) -> None:
+    themes_dir.mkdir()
+    for key in ("font_families", "treatment", "layout_name"):
+        path = themes_dir / "old.epyson"
+        stored = json.dumps(suite_theme() | {key: "x"})
+        path.write_text(stored, encoding="utf-8")
+        with pytest.raises(ThemeError, match=rf"old\.epyson.*{key!r}"):
+            _theme.read_theme_file(path)
+
+
+def test_the_papers_callouts_form_is_refused() -> None:
+    callouts = {"types": suite_theme()["callouts"]}
+    with pytest.raises(ThemeError, match="missing note"):
+        _theme_style.parse_callouts(callouts, "t")
 
 
 def test_a_json_file_wins_over_an_epyson_of_the_same_id(
@@ -92,7 +126,7 @@ def test_a_json_file_wins_over_an_epyson_of_the_same_id(
 ) -> None:
     themes_dir.mkdir()
     (themes_dir / "x.epyson").write_text(
-        json.dumps(papers_theme() | {"display_name": "Epyson"}),
+        json.dumps(suite_theme() | {"display_name": "Epyson"}),
         encoding="utf-8",
     )
     (themes_dir / "x.json").write_text(
@@ -242,15 +276,6 @@ def test_block_validation_names_the_key() -> None:
     with pytest.raises(ThemeError, match="not a colour"):
         _theme_style.hex_color([1, 2], "x")
     assert _theme_style.hex_color("ABCDEF", "x") == "#abcdef"
-
-
-def test_papers_files_missing_a_part_are_refused() -> None:
-    raw = papers_theme()
-    del raw["palette"]["page"]["header_color"]  # type: ignore[attr-defined]
-    with pytest.raises(ThemeError, match="missing header_color"):
-        _theme_style.from_papers(raw, "f")
-    with pytest.raises(ThemeError, match="expected an object"):
-        _theme_style.from_papers({"palette": {}}, "f")
 
 
 def test_the_editor_defaults_come_from_every_identity() -> None:

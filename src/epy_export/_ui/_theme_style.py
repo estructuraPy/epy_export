@@ -13,10 +13,9 @@ not only the chrome loses nothing:
 ``callouts``
     ``{kind: {"bg": hex, "border": hex}}`` for the five callout kinds.
 
-A theme file written by ``epy_papers`` (``font_families``, a nested
-``palette`` of ``page``/``code``/``colors``, ``callouts.types``) is read by
-:func:`from_papers` into the same shape, so no stored theme has to be
-converted by hand. Nothing here imports Qt.
+A file in any other shape (for example the nested ``palette`` of ``page``,
+``code`` and ``colors`` that ``epy_papers`` once wrote) is refused by name,
+never translated. Nothing here imports Qt.
 """
 
 from __future__ import annotations
@@ -34,7 +33,6 @@ __all__ = [
     "UserTheme",
     "contrast",
     "dump_theme",
-    "from_papers",
     "hex_color",
     "identity_values",
     "mix",
@@ -80,7 +78,7 @@ class UserTheme:
 def hex_color(value: object, where: str) -> str:
     """Return ``value`` as lowercase ``#rrggbb``.
 
-    Accepts ``#rrggbb``, ``rrggbb`` or an ``[r, g, b]`` list of 0..255.
+    Accepts ``#rrggbb`` or ``rrggbb``.
 
     Raises:
         ThemeError: Naming ``where``, when ``value`` is no colour.
@@ -89,12 +87,6 @@ def hex_color(value: object, where: str) -> str:
         match = _HEX.fullmatch(value.strip())
         if match:
             return f"#{match.group(1).lower()}"
-    elif (
-        isinstance(value, list | tuple)
-        and len(value) == 3
-        and all(isinstance(c, int) and 0 <= c <= 255 for c in value)
-    ):
-        return "#{:02x}{:02x}{:02x}".format(*value)
     raise ThemeError(f"{where}: {value!r} is not a colour such as #1d5fd1")
 
 
@@ -203,125 +195,23 @@ def parse_typography(raw: object, where: str) -> dict[str, Any]:
 def parse_callouts(raw: object, where: str) -> dict[str, dict[str, str]]:
     """Validate a callouts block and return it normalised.
 
-    Accepts ``{kind: {"bg", "border"}}`` or the ``{"types": {...}}`` form
-    ``epy_papers`` writes.
+    Accepts ``{kind: {"bg", "border"}}``.
 
     Raises:
         ThemeError: Naming ``where`` and the kind, when one is missing or a
             colour is invalid.
     """
     block = _mapping(raw, where)
-    kinds = (
-        _mapping(block["types"], f"{where}.types")
-        if "types" in block
-        else block
-    )
-    _require(kinds, CALLOUT_KINDS, where)
+    _require(block, CALLOUT_KINDS, where)
     clean: dict[str, dict[str, str]] = {}
     for kind in CALLOUT_KINDS:
-        entry = _mapping(kinds[kind], f"{where}.{kind}")
+        entry = _mapping(block[kind], f"{where}.{kind}")
         _require(entry, ("bg", "border"), f"{where}.{kind}")
         clean[kind] = {
             "bg": hex_color(entry["bg"], f"{where}.{kind}.bg"),
             "border": hex_color(entry["border"], f"{where}.{kind}.border"),
         }
     return clean
-
-
-def from_papers(
-    raw: Mapping[str, Any], where: str
-) -> tuple[dict[str, str], dict[str, Any], dict[str, dict[str, str]]]:
-    """Read an ``epy_papers`` theme as ``(palette, typography, callouts)``.
-
-    The papers palette names the page, the code block and three accents;
-    the suite palette's ``surface`` is the page, ``surface_alt`` the code
-    block, ``accent`` the link colour and ``muted`` the caption colour. The
-    heading and highlight colours, which the suite palette has no key for,
-    land in the typography block.
-
-    Raises:
-        ThemeError: Naming ``where`` and the key, when the file lacks a
-            part the papers editor always writes.
-    """
-    palette_raw = _mapping(raw.get("palette"), f"{where}.palette")
-    page = _mapping(palette_raw.get("page"), f"{where}.palette.page")
-    code = _mapping(palette_raw.get("code"), f"{where}.palette.code")
-    accents = _mapping(palette_raw.get("colors"), f"{where}.palette.colors")
-    _require(
-        page, ("background", "text", "header_color"), f"{where}.palette.page"
-    )
-    _require(code, ("background",), f"{where}.palette.code")
-    _require(
-        accents,
-        ("primary", "secondary", "quaternary"),
-        f"{where}.palette.colors",
-    )
-    _require(
-        palette_raw, ("border_color", "caption_color"), f"{where}.palette"
-    )
-    primary = hex_color(accents["primary"], f"{where}.palette.colors.primary")
-    palette = {
-        "primary": primary,
-        "accent": hex_color(
-            accents["secondary"], f"{where}.palette.colors.secondary"
-        ),
-        "surface": hex_color(
-            page["background"], f"{where}.palette.page.background"
-        ),
-        "surface_alt": hex_color(
-            code["background"], f"{where}.palette.code.background"
-        ),
-        "text": hex_color(page["text"], f"{where}.palette.page.text"),
-        "muted": hex_color(
-            palette_raw["caption_color"], f"{where}.palette.caption_color"
-        ),
-        "border": hex_color(
-            palette_raw["border_color"], f"{where}.palette.border_color"
-        ),
-        "on_primary": contrast(primary),
-    }
-    families = _mapping(raw.get("font_families"), f"{where}.font_families")
-    _require(raw, ("font_family_ref",), where)
-    _require(
-        families,
-        (str(raw["font_family_ref"]), "mono_code"),
-        f"{where}.font_families",
-    )
-    text_family = _mapping(
-        families[str(raw["font_family_ref"])], f"{where}.font_families.text"
-    )
-    code_family = _mapping(
-        families["mono_code"], f"{where}.font_families.mono_code"
-    )
-    _require(
-        text_family, ("primary", "fallback"), f"{where}.font_families.text"
-    )
-    _require(
-        code_family,
-        ("primary", "fallback"),
-        f"{where}.font_families.mono_code",
-    )
-    typography = parse_typography(
-        {
-            "fonts": {
-                "text": text_family["primary"],
-                "text_fallback": text_family["fallback"],
-                "code": code_family["primary"],
-                "code_fallback": code_family["fallback"],
-            },
-            "scales": _mapping(
-                raw.get("typography"), f"{where}.typography"
-            ).get("scales"),
-            "heading_color": page["header_color"],
-            "mark_color": accents["quaternary"],
-        },
-        f"{where}.typography",
-    )
-    return (
-        palette,
-        typography,
-        parse_callouts(raw.get("callouts"), f"{where}.callouts"),
-    )
 
 
 def _stack(family: str, fallback: str | None, role_var: str) -> str:
