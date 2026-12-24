@@ -37,6 +37,7 @@ __all__ = [
 _PLACEHOLDER = re.compile(r"\{(\$)?([a-z_]+)(?:\|([a-z]+))?\}")
 _DOI_PREFIX = re.compile(r"^https?://(?:dx\.)?doi\.org/", re.IGNORECASE)
 _SMALL_AFTER_COLON = re.compile(r"[:?!]\s+$")
+_COMMA_ENDINGS = (",", ",\u201d")
 
 
 @dataclass(frozen=True)
@@ -179,8 +180,21 @@ def _merge(runs: list[Run]) -> tuple[Run, ...]:
         if merged:
             before = merged[-1].text
             doubled = text.startswith(".") and before.endswith((".", "?", "!"))
-            if doubled or (text.startswith(",") and before.endswith(",")):
+            after_comma = text.startswith(",") and before.rstrip().endswith(
+                _COMMA_ENDINGS
+            )
+            if text.startswith(".") and before.rstrip().endswith(",\u201d"):
+                # The title's closing comma gives way to the full stop.
+                prev = merged.pop()
+                closed = prev.text.rstrip()[:-2] + ".\u201d"
+                merged.append(
+                    Run(closed, prev.italic, prev.bold, prev.sup, prev.href)
+                )
                 text = text[1:]
+            elif doubled or after_comma:
+                text = text[1:]
+                if before.endswith(" "):
+                    text = text.lstrip()
             if not text:
                 continue
         run = Run(text, run.italic, run.bold, run.sup, run.href)

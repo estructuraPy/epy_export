@@ -255,3 +255,43 @@ def test_in_text_author_date_without_a_locator() -> None:
     assert runs_text(apa.cite([CitationItem("smith2020")], in_text=True)) == (
         "Smith & Doe (2020)"
     )
+
+
+STANDARDS = parse_bibtex(
+    r"""
+@standard{full, author = {Smith, John}, title = {Seismic Code},
+  howpublished = {Technical Standard}, organization = {BSI}, year = {2019},
+  url = {https://x.org}}
+@standard{no_container, title = {Seismic Code}, organization = {ACI},
+  year = {2019}}
+@standard{no_author, author = {Smith, John}, title = {Seismic Code},
+  year = {2019}}
+@standard{no_year, title = {Seismic Code}, organization = {BSI}}
+@standard{title_only, title = {Seismic Code}}
+"""
+)
+
+
+def _standards(*keys: str) -> dict[str, str]:
+    bib = Bibliography(STANDARDS, "ieee", "en")
+    bib.register(keys)
+    return {r.key: runs_text(r.runs) for r in bib.rows()}
+
+
+def test_complete_standard_entry_has_its_exact_string() -> None:
+    assert _standards("full")["full"] == (
+        "J. Smith, “Seismic code,” Technical Standard, BSI, 2019. "
+        "[Online]. Available at: https://x.org."
+    )
+
+
+def test_absent_fields_leave_no_separator_behind() -> None:
+    rows = _standards("no_container", "no_author", "no_year", "title_only")
+    assert rows["no_container"] == "“Seismic code,” ACI, 2019."
+    assert rows["no_author"] == "J. Smith, “Seismic code,” 2019."
+    assert rows["no_year"] == "“Seismic code,” BSI."
+    assert rows["title_only"] == "“Seismic code.”"
+    for text in rows.values():
+        assert ", ," not in text
+        assert ",," not in text
+        assert "  " not in text
