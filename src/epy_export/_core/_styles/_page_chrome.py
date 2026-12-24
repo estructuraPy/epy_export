@@ -16,7 +16,12 @@ from typing import Any
 from epy_export._core._styles import _door
 from epy_export._core._styles._css import Declarations, num, rule
 
-__all__ = ["page_chrome_css", "page_chrome_data", "page_sheet_mm"]
+__all__ = [
+    "page_chrome_css",
+    "page_chrome_data",
+    "page_sheet_mm",
+    "page_text_block",
+]
 
 #: Slot tokens whose text depends on the page; the others are fixed text.
 PAGE_TOKENS = ("page", "page_of_total", "sheet_of_total")
@@ -123,13 +128,24 @@ def _sheet_rules(style: Mapping[str, Any]) -> list[str]:
         )
 
     size = f"{num(width)}mm {num(height)}mm"
+    # A picture is never taller than the text block, less room for its
+    # caption; its proportions are kept.
+    pictures = rule(
+        "img",
+        [
+            ("max-height", f"calc({num(height - top - bottom)}mm - 4em)"),
+            ("object-fit", "contain"),
+        ],
+    )
     if not pagination.two_sided:
         return [
+            pictures,
             "@page {\n"
             f"  size: {size};\n  margin: {margin(inner, outer)};\n"
             "}"
         ]
     return [
+        pictures,
         f"@page {{ size: {size}; }}",
         f"@page :right {{ margin: {margin(inner, outer)}; }}",
         f"@page :left {{ margin: {margin(outer, inner)}; }}",
@@ -223,6 +239,38 @@ def page_sheet_mm(identity_id: str, format_id: str) -> tuple[float, float]:
     return (float(width), float(height))
 
 
+def page_text_block(
+    identity_id: str, format_id: str
+) -> tuple[float, float, float]:
+    """Return the room a line of body text has and the size it is set in.
+
+    Args:
+        identity_id: A layout id the owner publishes.
+        format_id: A document profile id the owner publishes.
+
+    Returns:
+        ``(width_mm, body_font_pt, min_font_pt)``: the sheet less its side
+        margins (one column of it where the body flows in columns), the
+        size of the body text, and the smallest legible size the layout
+        allows a scaled element.
+    """
+    layout = _door.load_layout(identity_id)
+    style = _door.compose_style(layout, _door.load_document_profile(format_id))
+    pagination = _door.pagination_spec(style)
+    _top, _bottom, inner, outer = pagination.margins_mm
+    width = float(pagination.sheet_mm[0]) - float(inner) - float(outer)
+    composition = style.get("composition")
+    if composition is not None and composition["mode"] == "flow":
+        first = composition["grid"]["sections"][0]
+        columns = int(first["columns"])
+        width = (width - float(first["gutter_mm"]) * (columns - 1)) / columns
+    return (
+        width,
+        float(style["type_scale"]["body"]["size_pt"]),
+        float(_door.header_footer_spec(style).min_size_pt),
+    )
+
+
 def _slot_templates(
     style: Mapping[str, Any],
     spec: Any,
@@ -268,7 +316,8 @@ def page_chrome_data(
         outer), ``two_sided``, ``first_page`` (``none`` keeps page one
         silent), ``header`` and ``footer`` (slot -> text with ``{page}`` and
         ``{pages}`` placeholders), ``header_rule_mm``, ``footer_rule_mm``,
-        ``rule_rgb``, ``ink_rgb`` and ``font_pt``.
+        ``rule_rgb``, ``ink_rgb``, ``font_pt`` and ``min_font_pt`` (the
+        smallest legible size the layout allows a scaled text).
     """
     layout = _door.load_layout(identity_id)
     style = _door.compose_style(layout, _door.load_document_profile(format_id))
@@ -286,5 +335,6 @@ def page_chrome_data(
         "rule_rgb": tuple(int(v) for v in spec.rule_color),
         "ink_rgb": tuple(int(v) for v in spec.ink),
         "font_pt": float(spec.font_pt),
+        "min_font_pt": float(spec.min_size_pt),
     }
 

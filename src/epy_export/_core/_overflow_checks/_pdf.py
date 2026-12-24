@@ -5,7 +5,8 @@ passes when it lies inside that area, or entirely inside one margin band
 (running header and footer, a margin column, a decoration). It overflows
 when it leaves the sheet, or when it starts in one zone and ends in the
 other: that is what a line, a table, a figure or an equation that is too
-wide or too tall does.
+wide or too tall does. A picture or a shape that ends exactly on the edge
+of the sheet is a declared bleed: an element that overflows runs past it.
 """
 
 from __future__ import annotations
@@ -137,6 +138,14 @@ def _excess(
     )
 
 
+def _bleeds(kind: str, box: _Box, sheet: _Box, slack: float) -> bool:
+    """Whether a picture or shape is set flush with an edge of the sheet."""
+    return kind in ("image", "drawing") and any(
+        abs(value - edge) <= slack
+        for value, edge in zip(box, sheet, strict=True)
+    )
+
+
 def find_pdf_overflows(
     pdf_path: str | Path,
     *,
@@ -179,14 +188,13 @@ def find_pdf_overflows(
             for kind, excerpt, box in _elements(page, pymupdf):
                 if _is_background(kind, box, sheet, slack):
                     continue
-                worst = _excess(box, sheet, content, slack)
+                bled = _bleeds(kind, box, sheet, slack)
+                worst = _excess(box, sheet, sheet if bled else content, slack)
                 if worst is None:
                     continue
                 edge, points = worst
                 found.append(
-                    Overflow(
-                        number, kind, excerpt, edge, points * _MM_PER_PT
-                    )
+                    Overflow(number, kind, excerpt, edge, points * _MM_PER_PT)
                 )
     return found
 

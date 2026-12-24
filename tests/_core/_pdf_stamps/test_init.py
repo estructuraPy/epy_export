@@ -104,13 +104,17 @@ def test_background_keeps_the_outline(outlined_pdf: Path) -> None:
 
 def test_footer_keeps_the_outline(outlined_pdf: Path) -> None:
     before = _outline_titles(outlined_pdf)
-    _pdf_stamp.add_footer(outlined_pdf, "footer text", page_numbers=True)
+    _pdf_stamp.add_footer(
+        outlined_pdf, "footer text", page_numbers=True, min_font_pt=6.0
+    )
     assert _outline_titles(outlined_pdf) == before
 
 
 def test_header_keeps_the_outline(outlined_pdf: Path) -> None:
     before = _outline_titles(outlined_pdf)
-    _pdf_stamp.add_header(outlined_pdf, ["left", "middle", "right"])
+    _pdf_stamp.add_header(
+        outlined_pdf, ["left", "middle", "right"], min_font_pt=6.0
+    )
     assert _outline_titles(outlined_pdf) == before
 
 
@@ -120,17 +124,17 @@ def test_scaling_keeps_the_outline(outlined_pdf: Path) -> None:
     assert _outline_titles(outlined_pdf) == before
 
 
-def test_the_whole_chain_keeps_it(
-    outlined_pdf: Path, stamp_png: Path
-) -> None:
+def test_the_whole_chain_keeps_it(outlined_pdf: Path, stamp_png: Path) -> None:
     # Stamping once proves less than stamping the way an application
     # does: each stamper rewrites the file the previous one produced, so
     # a loss anywhere along the chain surfaces here and nowhere else.
     before = _outline_titles(outlined_pdf)
     _pdf_stamp.add_page_background(outlined_pdf, "#f5f5f5")
     _pdf_stamp.add_watermark(outlined_pdf, stamp_png)
-    _pdf_stamp.add_header(outlined_pdf, ["a", "b", "c"])
-    _pdf_stamp.add_footer(outlined_pdf, "footer", page_numbers=True)
+    _pdf_stamp.add_header(outlined_pdf, ["a", "b", "c"], min_font_pt=6.0)
+    _pdf_stamp.add_footer(
+        outlined_pdf, "footer", page_numbers=True, min_font_pt=6.0
+    )
     _pdf_stamp.add_metadata(
         outlined_pdf, creator="epy_export", producer="epy_export"
     )
@@ -179,9 +183,7 @@ def destination_pdf(tmp_path: Path) -> Path:
     return out
 
 
-def _named(
-    path: Path, anchors: dict[str, int], *, pages: int = 2
-) -> Path:
+def _named(path: Path, anchors: dict[str, int], *, pages: int = 2) -> Path:
     """Write ``pages`` blank pages with a named destination per anchor.
 
     ``anchors`` maps a name to a 0-based page. The destinations go in the
@@ -305,42 +307,50 @@ def test_page_stamp_with_segments_restarts_numbering_per_section() -> None:
     # Page 1-2 roman front matter; page 3+ arabic body, restarting at 1.
     segments = [(1, "roman"), (3, "arabic")]
     assert _pdf_stamp._page_stamp(1, 1, 10, "en", segments, True) == (
-        True, "i",
+        True,
+        "i",
     )
     assert _pdf_stamp._page_stamp(2, 1, 10, "en", segments, True) == (
-        True, "ii",
+        True,
+        "ii",
     )
     assert _pdf_stamp._page_stamp(3, 1, 10, "en", segments, True) == (
-        True, "1",
+        True,
+        "1",
     )
     assert _pdf_stamp._page_stamp(4, 1, 10, "en", segments, True) == (
-        True, "2",
+        True,
+        "2",
     )
 
 
 def test_page_stamp_with_segments_and_numbers_off_still_stamps() -> None:
     segments = [(1, "roman")]
     assert _pdf_stamp._page_stamp(1, 1, 10, "en", segments, False) == (
-        True, None,
+        True,
+        None,
     )
 
 
 def test_page_stamp_before_the_first_segment_is_unstamped() -> None:
     segments = [(3, "arabic")]
     assert _pdf_stamp._page_stamp(1, 1, 10, "en", segments, True) == (
-        False, None,
+        False,
+        None,
     )
 
 
 def test_page_stamp_without_segments_and_numbers_off_still_stamps() -> None:
     assert _pdf_stamp._page_stamp(2, 1, 5, "en", None, False) == (
-        True, None,
+        True,
+        None,
     )
 
 
 def test_page_stamp_without_segments_before_start_is_unstamped() -> None:
     assert _pdf_stamp._page_stamp(1, 3, 5, "en", None, True) == (
-        False, None,
+        False,
+        None,
     )
 
 
@@ -348,13 +358,15 @@ def test_footer_with_nothing_to_stamp_does_nothing(
     outlined_pdf: Path,
 ) -> None:
     before = outlined_pdf.read_bytes()
-    _pdf_stamp.add_footer(outlined_pdf, "", page_numbers=False)
+    _pdf_stamp.add_footer(
+        outlined_pdf, "", page_numbers=False, min_font_pt=6.0
+    )
     assert outlined_pdf.read_bytes() == before
 
 
 def test_header_with_no_cells_does_nothing(outlined_pdf: Path) -> None:
     before = outlined_pdf.read_bytes()
-    _pdf_stamp.add_header(outlined_pdf, ["", "", ""])
+    _pdf_stamp.add_header(outlined_pdf, ["", "", ""], min_font_pt=6.0)
     assert outlined_pdf.read_bytes() == before
 
 
@@ -367,7 +379,10 @@ def _texts(path: Path) -> list[str]:
 def test_header_skips_pages_before_start_page(outlined_pdf: Path) -> None:
     # outlined_pdf carries 3 pages; start_page=2 must leave page 1 alone.
     _pdf_stamp.add_header(
-        outlined_pdf, ["LEFT", "MID", "RIGHT"], start_page=2
+        outlined_pdf,
+        ["LEFT", "MID", "RIGHT"],
+        start_page=2,
+        min_font_pt=6.0,
     )
     texts = _texts(outlined_pdf)
     assert "LEFT" not in texts[0]
@@ -376,7 +391,9 @@ def test_header_skips_pages_before_start_page(outlined_pdf: Path) -> None:
 
 
 def test_header_with_six_cells_draws_a_second_row(outlined_pdf: Path) -> None:
-    _pdf_stamp.add_header(outlined_pdf, ["A", "B", "C", "D", "E", "F"])
+    _pdf_stamp.add_header(
+        outlined_pdf, ["A", "B", "C", "D", "E", "F"], min_font_pt=6.0
+    )
     text = _texts(outlined_pdf)[0]
     assert "D" in text
     assert "E" in text
@@ -386,7 +403,7 @@ def test_header_with_six_cells_draws_a_second_row(outlined_pdf: Path) -> None:
 def test_header_skips_an_empty_cell_within_the_grid(
     outlined_pdf: Path,
 ) -> None:
-    _pdf_stamp.add_header(outlined_pdf, ["A", "", "C"])
+    _pdf_stamp.add_header(outlined_pdf, ["A", "", "C"], min_font_pt=6.0)
     text = _texts(outlined_pdf)[0]
     assert "A" in text
     assert "C" in text
@@ -601,7 +618,7 @@ def test_where_a_page_is_joined_decides_whether_it_is_numbered(
     """
     document = _pdf(tmp_path / "doc.pdf", 2)
     append_pdf(document, _pdf(tmp_path / "annex.pdf", 1))
-    add_footer(document, "", page_numbers=True)
+    add_footer(document, "", page_numbers=True, min_font_pt=6.0)
     prepend_pdf(document, _pdf(tmp_path / "cover.pdf", 1))
 
     stamped = [text.strip() for text in _texts(document)]
@@ -669,7 +686,11 @@ def test_the_footer_draws_each_half_on_its_own(
     outlined_pdf: Path,
 ) -> None:
     _pdf_stamp.add_footer(
-        outlined_pdf, text, page_numbers=numbers, start_page=2
+        outlined_pdf,
+        text,
+        page_numbers=numbers,
+        start_page=2,
+        min_font_pt=6.0,
     )
 
     pages = _texts(outlined_pdf)
@@ -737,9 +758,20 @@ def test_the_page_label_follows_the_language_tag(
 @pytest.mark.parametrize(
     ("number", "numeral"),
     [
-        (1, "i"), (2, "ii"), (3, "iii"), (4, "iv"), (5, "v"), (6, "vi"),
-        (9, "ix"), (10, "x"), (40, "xl"), (49, "xlix"), (90, "xc"),
-        (400, "cd"), (900, "cm"), (2026, "mmxxvi"),
+        (1, "i"),
+        (2, "ii"),
+        (3, "iii"),
+        (4, "iv"),
+        (5, "v"),
+        (6, "vi"),
+        (9, "ix"),
+        (10, "x"),
+        (40, "xl"),
+        (49, "xlix"),
+        (90, "xc"),
+        (400, "cd"),
+        (900, "cm"),
+        (2026, "mmxxvi"),
     ],
 )
 def test_every_roman_step_is_written(number: int, numeral: str) -> None:
@@ -752,8 +784,12 @@ def test_a_footer_segment_style_and_language_are_both_stamped(
     style: str, language: str, outlined_pdf: Path
 ) -> None:
     _pdf_stamp.add_footer(
-        outlined_pdf, "", page_numbers=True, lang=language,
+        outlined_pdf,
+        "",
+        page_numbers=True,
+        lang=language,
         segments=[(1, style)],
+        min_font_pt=6.0,
     )
 
     text = _texts(outlined_pdf)[1]
@@ -779,10 +815,12 @@ def test_long_stamped_texts_are_scaled_to_fit_or_refused(tmp_path) -> None:
     document.close()
 
     header = ["A header cell longer than its column by a little " * 1]
-    add_header(path, [*header, "centre", "right"])
-    add_footer(path, "Footer text " * 12, page_numbers=True)
+    add_header(path, [*header, "centre", "right"], min_font_pt=6.0)
+    add_footer(path, "Footer text " * 12, min_font_pt=6.0, page_numbers=True)
     require_pdf_fits(path, margins_mm=(10, 10, 12, 12), two_sided=False)
     with pytest.raises(LayoutOverflowError, match="right edge"):
-        add_footer(path, "Footer text " * 80, page_numbers=False)
+        add_footer(
+            path, "Footer text " * 80, min_font_pt=6.0, page_numbers=False
+        )
     with pytest.raises(LayoutOverflowError):
-        add_header(path, ["x" * 300])
+        add_header(path, ["x" * 300], min_font_pt=6.0)

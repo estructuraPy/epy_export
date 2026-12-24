@@ -15,16 +15,58 @@ from epy_export._core._overflow_checks._model import (
     Overflow,
 )
 
-__all__ = ["dom_overflow_script", "find_dom_overflows", "require_dom_fits"]
+__all__ = [
+    "dom_fit_script",
+    "dom_overflow_script",
+    "find_dom_overflows",
+    "fit_dom_elements",
+    "require_dom_fits",
+]
 
 _MM_PER_PX = 25.4 / 96.0
 _TOLERANCE_PX = 2.0
+_PX_PER_PT = 96.0 / 72.0
+
+_FIT_SCRIPT = r"""
+(function (pageSelector, tolerance, floor) {
+  var wide = 'mjx-container, .katex-display, .katex, table';
+  var scaled = 0;
+  function block(node) {
+    while (node.parentElement &&
+        window.getComputedStyle(node).display.indexOf('inline') === 0) {
+      node = node.parentElement;
+    }
+    return node;
+  }
+  document.querySelectorAll(pageSelector).forEach(function (page) {
+    page.querySelectorAll(wide).forEach(function (element) {
+      var host = block(element.parentElement);
+      var style = window.getComputedStyle(host);
+      var room = host.clientWidth - parseFloat(style.paddingLeft) -
+          parseFloat(style.paddingRight);
+      var need = Math.max(element.offsetWidth || 0, element.scrollWidth);
+      element.querySelectorAll(':scope > svg, :scope > mjx-math').forEach(
+        function (child) {
+          need = Math.max(need, child.getBoundingClientRect().width);
+        });
+      if (room <= 0 || need - room <= tolerance) { return; }
+      var size = parseFloat(window.getComputedStyle(element).fontSize) *
+          room / need * 0.98;
+      if (size < floor) { return; }
+      element.style.fontSize = size + 'px';
+      scaled += 1;
+    });
+  });
+  return scaled;
+})(__SELECTOR__, __TOLERANCE__, __FLOOR__)
+"""
 
 _SCRIPT = r"""
 (function (pageSelector, tolerance) {
   var opaque = '.katex, mjx-container, svg, canvas, video, iframe, ' +
       '.plotly-graph-div';
-  var hiddenParts = 'mjx-assistive-mml, .katex-mathml, script, style, aside';
+  var hiddenParts = 'mjx-assistive-mml, .katex-mathml, script, style, ' +
+      'aside.notes';
   var found = [];
   var pages = document.querySelectorAll(pageSelector);
   function report(page, element, edge, excess) {
@@ -52,12 +94,14 @@ _SCRIPT = r"""
     var rect = node.getBoundingClientRect();
     if (rect.width > 0 && rect.height > 0 &&
         !fits(page, box, rect, node, scale)) { return; }
-    if (node.clientWidth > 0 && !node.matches('svg') &&
-        node.scrollWidth - node.clientWidth > tolerance) {
-      report(page, node, 'right', node.scrollWidth - node.clientWidth);
-      return;
+    function hidesContent() {
+      var excess = node.scrollWidth - node.clientWidth;
+      if (node.clientWidth > 0 && !node.matches('svg') && excess > tolerance) {
+        report(page, node, 'right', excess);
+      }
     }
-    if (node.matches(opaque)) { return; }
+    if (node.matches(opaque)) { hidesContent(); return; }
+    var before = found.length;
     for (var i = 0; i < node.childNodes.length; i++) {
       var child = node.childNodes[i];
       if (child.nodeType === 1) {
@@ -71,6 +115,9 @@ _SCRIPT = r"""
         }
       }
     }
+    // Name the innermost offender; a wrapper is named only when nothing
+    // inside it explains what it hides.
+    if (found.length === before) { hidesContent(); }
   }
   for (var p = 0; p < pages.length; p++) {
     var box = pages[p].getBoundingClientRect();
@@ -98,6 +145,47 @@ def dom_overflow_script(page_selector: str) -> str:
     return _SCRIPT.replace("__SELECTOR__", json.dumps(page_selector)).replace(
         "__TOLERANCE__", str(_TOLERANCE_PX)
     )
+
+
+def dom_fit_script(page_selector: str, min_font_pt: float) -> str:
+    """Return the JavaScript that scales what is wider than its column.
+
+    Equations and tables that no line breaking could fit are reduced, never
+    below ``min_font_pt``: what would need less is left for the guard to
+    refuse.
+
+    Args:
+        page_selector: CSS selector of the page boxes.
+        min_font_pt: The smallest legible size the layout declares.
+
+    Returns:
+        An expression evaluating to the number of elements scaled.
+    """
+    return (
+        _FIT_SCRIPT.replace("__SELECTOR__", json.dumps(page_selector))
+        .replace("__TOLERANCE__", str(_TOLERANCE_PX))
+        .replace("__FLOOR__", str(min_font_pt * _PX_PER_PT))
+    )
+
+
+def fit_dom_elements(
+    evaluate: Callable[[str], object],
+    page_selector: str,
+    *,
+    min_font_pt: float,
+) -> int:
+    """Scale the elements wider than their column in the loaded document.
+
+    Returns:
+        How many were scaled.
+
+    Raises:
+        RuntimeError: When the page did not answer.
+    """
+    answer = evaluate(dom_fit_script(page_selector, min_font_pt))
+    if not isinstance(answer, (int, float)):
+        raise RuntimeError("the fitting pass got no answer from the page")
+    return int(answer)
 
 
 def find_dom_overflows(

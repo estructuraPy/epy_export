@@ -116,7 +116,7 @@ def test_off_sheet_is_reported_even_on_a_bleed_page(tmp_path: Path) -> None:
 
 
 def test_bleed_page_may_cross_the_margins(tmp_path: Path) -> None:
-    path = _pdf(tmp_path / "cover.pdf", _image((0, 100, 100, 150)))
+    path = _pdf(tmp_path / "cover.pdf", _image((5, 100, 100, 150)))
     assert _find(path, bleed_pages=(1,)) == []
     assert _find(path) != []
 
@@ -152,4 +152,11 @@ def test_rotated_text_is_measured_and_blank_spans_skipped(
         _text(100, 100, "     "),
         _text(100, 120, "a"),
     )
+    assert _find(path) == []
+
+
+def test_a_shape_flush_with_the_sheet_edge_is_a_declared_bleed(
+    tmp_path: Path,
+) -> None:
+    path = _pdf(tmp_path / "stripe.pdf", _image((0, 50, 60, 200)))
     assert _find(path) == []

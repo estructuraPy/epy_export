@@ -47,7 +47,6 @@ _MARGIN_MM = 15.0
 _MM_TO_PT = 72.0 / 25.4
 _FONT_NAME = "helv"  # PyMuPDF base-14 Helvetica
 _FONT_SIZE = 8.0
-_MIN_FONT_SIZE = 6.0  # smallest size a long stamped text is scaled down to
 _GRAY = 0.45  # muted gray (0 = black, 1 = white)
 
 # Localized "Page X of Y" templates.
@@ -303,7 +302,11 @@ def _page_stamp(
 
 
 def _fitted_size(
-    pymupdf: Any, text: str, available: float, page_number: int
+    pymupdf: Any,
+    text: str,
+    available: float,
+    page_number: int,
+    min_font_pt: float,
 ) -> float:
     """Return the size at which ``text`` fits ``available`` points.
 
@@ -317,8 +320,8 @@ def _fitted_size(
     if width <= available:
         return _FONT_SIZE
     size = _FONT_SIZE * available / width
-    if size < _MIN_FONT_SIZE:
-        excess = (width * _MIN_FONT_SIZE / _FONT_SIZE - available) / _MM_TO_PT
+    if size < min_font_pt:
+        excess = (width * min_font_pt / _FONT_SIZE - available) / _MM_TO_PT
         raise LayoutOverflowError(
             "page stamp",
             [Overflow(page_number, "text", text[:60], "right", excess)],
@@ -330,6 +333,7 @@ def add_footer(
     pdf_path: Path,
     footer_text: str,
     *,
+    min_font_pt: float,
     page_numbers: bool,
     lang: str = "en",
     start_page: int = 1,
@@ -341,6 +345,7 @@ def add_footer(
     ``True``, a page-number string at the bottom-right.
 
     Args:
+        min_font_pt: Smallest size the layout lets a long text shrink to.
         pdf_path: Path to an existing PDF; overwritten with the stamped
             version.
         footer_text: Static text drawn at the bottom-left.  May be empty.
@@ -400,7 +405,7 @@ def add_footer(
                     footer_text,
                     fontname=_FONT_NAME,
                     fontsize=_fitted_size(
-                        pymupdf, footer_text, available, index
+                        pymupdf, footer_text, available, index, min_font_pt
                     ),
                     color=gray,
                 )
@@ -425,6 +430,7 @@ def add_header(
     pdf_path: Path,
     cells: list[str],
     *,
+    min_font_pt: float,
     lang: str = "en",  # noqa: ARG001 — reserved for future l10n
     start_page: int = 1,
 ) -> None:
@@ -441,6 +447,7 @@ def add_header(
     the document body.
 
     Args:
+        min_font_pt: Smallest size the layout lets a long text shrink to.
         pdf_path: Path to an existing PDF; overwritten with the stamped
             version.
         cells: Up to 6 strings for the header grid.  Missing cells default to
@@ -503,7 +510,7 @@ def add_header(
             y_base = grid_top + row * row_h + row_h / 2 + _FONT_SIZE / 4
             x_left = grid_x + col * col_w
             size = _fitted_size(
-                pymupdf, text, col_w - 2 * pad, page_index
+                pymupdf, text, col_w - 2 * pad, page_index, min_font_pt
             )
             text_w = pymupdf.get_text_length(
                 text, fontname=_FONT_NAME, fontsize=size
