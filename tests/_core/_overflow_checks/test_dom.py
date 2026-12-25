@@ -63,10 +63,13 @@ def test_the_web_engine_reports_clipped_and_wide_content(
     html = (
         "<style>.page{width:300px;height:400px}"
         "pre{overflow:auto;white-space:pre}</style>"
-        "<div class='page'><p>short</p></div>"
+        "<div class='page'><p>short</p>"
+        # Paints nothing: a wrapper is judged by what it holds.
+        "<div style='width:500px;height:10px'></div></div>"
         f"<div class='page'><p>{token}</p></div>"
         f"<div class='page'><pre>{token}</pre></div>"
-        "<div class='page'><div style='width:500px;height:10px'></div></div>"
+        "<div class='page'>"
+        "<div style='width:500px;height:10px;background:#000'></div></div>"
         "<div class='page'><img style='display:block;width:100%;height:9px'>"
         "</div>"
     )
