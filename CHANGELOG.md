@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   below the layout's smallest legible size.
 - `page_text_block(identity, format)` gives the text width, body size and
   smallest legible size.
+- A LaTeX body breaks long code lines and URLs and stretches a tight line
+  (`fvextra`, `xurl`, `emergencystretch`).
 - `require_latex_fits` / `find_latex_overflows` name the overfull boxes of a
   LaTeX log.
 - The design CSS keeps table rows whole, repeats the header row, breaks long

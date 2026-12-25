@@ -30,6 +30,7 @@ _PX_PER_PT = 96.0 / 72.0
 _FIT_SCRIPT = r"""
 (function (pageSelector, tolerance, floor) {
   var wide = 'mjx-container, .katex-display, .katex, table';
+  var hiddenParts = 'mjx-assistive-mml, .katex-mathml';
   var scaled = 0;
   function block(node) {
     while (node.parentElement &&
@@ -44,11 +45,15 @@ _FIT_SCRIPT = r"""
       var style = window.getComputedStyle(host);
       var room = host.clientWidth - parseFloat(style.paddingLeft) -
           parseFloat(style.paddingRight);
-      var need = Math.max(element.offsetWidth || 0, element.scrollWidth);
-      element.querySelectorAll(':scope > svg, :scope > mjx-math').forEach(
-        function (child) {
-          need = Math.max(need, child.getBoundingClientRect().width);
-        });
+      // A formula's assistive copy is clipped out of sight but still
+      // counts in scrollWidth, so only its drawn children are measured.
+      var need = element.matches('table') ?
+          Math.max(element.offsetWidth, element.scrollWidth) :
+          element.offsetWidth || 0;
+      Array.prototype.forEach.call(element.children, function (child) {
+        if (child.matches(hiddenParts)) { return; }
+        need = Math.max(need, child.getBoundingClientRect().width);
+      });
       if (room <= 0 || need - room <= tolerance) { return; }
       var size = parseFloat(window.getComputedStyle(element).fontSize) *
           room / need * 0.98;
@@ -87,20 +92,43 @@ _SCRIPT = r"""
     }
     return true;
   }
+  // A box that paints nothing is not seen: what it holds is judged instead.
+  // A paginating engine leaves such wrappers spanning its off-page columns.
+  function paints(node, style) {
+    return node.matches('img, hr, table, input, textarea, select, button, ' +
+        'object, embed, ' + opaque) ||
+        style.backgroundColor !== 'rgba(0, 0, 0, 0)' ||
+        style.backgroundImage !== 'none' || style.boxShadow !== 'none' ||
+        ['Top', 'Right', 'Bottom', 'Left'].some(function (side) {
+          return parseFloat(style['border' + side + 'Width']) > 0;
+        });
+  }
   function visit(page, box, node, scale) {
     var style = window.getComputedStyle(node);
     if (style.display === 'none' || style.visibility === 'hidden' ||
         node.matches(hiddenParts)) { return; }
     var rect = node.getBoundingClientRect();
-    if (rect.width > 0 && rect.height > 0 &&
+    if (rect.width > 0 && rect.height > 0 && paints(node, style) &&
         !fits(page, box, rect, node, scale)) { return; }
+    // Only a box that clips or scrolls hides what outgrows it; anything else
+    // shows it, where the rectangles of the content itself are measured.
     function hidesContent() {
+      if (style.overflowX === 'visible') { return; }
       var excess = node.scrollWidth - node.clientWidth;
       if (node.clientWidth > 0 && !node.matches('svg') && excess > tolerance) {
         report(page, node, 'right', excess);
       }
     }
-    if (node.matches(opaque)) { hidesContent(); return; }
+    if (node.matches(opaque)) {
+      for (var k = 0; k < node.children.length; k++) {
+        var drawn = node.children[k];
+        var area = drawn.getBoundingClientRect();
+        if (!drawn.matches(hiddenParts) && area.width > 0 && area.height > 0 &&
+            !fits(page, box, area, drawn, scale)) { return; }
+      }
+      hidesContent();
+      return;
+    }
     var before = found.length;
     for (var i = 0; i < node.childNodes.length; i++) {
       var child = node.childNodes[i];

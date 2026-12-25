@@ -57,7 +57,10 @@ def test_code_fence_hr_quote_and_page_break() -> None:
         '::: page-break\n:::\n\n<div class="page-break"></div>\n\n'
         "<p>drop</p>\n"
     )
-    assert "\\begin{verbatim}\nx = 1\n\\end{verbatim}" in out
+    assert (
+        "\\begin{Verbatim}[breaklines,breakanywhere]\nx = 1\n\\end{Verbatim}"
+        in out
+    )
     assert "\\rule{0.5\\linewidth}{0.5pt}" in out
     assert "\\begin{quote}\nq\n\\end{quote}" in out
     assert out.count("\\newpage") == 2

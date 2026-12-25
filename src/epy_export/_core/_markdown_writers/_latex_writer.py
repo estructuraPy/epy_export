@@ -36,6 +36,9 @@ SUPPORT_PREAMBLE = r"""\usepackage{amsmath,amssymb}
 \usepackage{array}
 \usepackage[normalem]{ulem}
 \usepackage{hyperref}
+\usepackage{xurl}
+\usepackage{fvextra}
+\setlength{\emergencystretch}{3em}
 \newenvironment{epyreferences}[1]
  {\begin{list}{}{\setlength{\itemindent}{0pt}\setlength{\leftmargin}{0pt}%
   \setlength{\parsep}{0pt}\setlength{\itemsep}{0.5\baselineskip}%
@@ -178,7 +181,11 @@ class LatexWriter:
             raw = info[2:].rstrip("}").strip()
             return (token.content if raw == "latex" else ""), index + 1
         body = token.content.removesuffix("\n")
-        return f"\\begin{{verbatim}}\n{body}\n\\end{{verbatim}}\n\n", index + 1
+        return (
+            "\\begin{Verbatim}[breaklines,breakanywhere]\n"
+            f"{body}\n\\end{{Verbatim}}\n\n",
+            index + 1,
+        )
 
     def _b_hr(self, tokens: Sequence[Token], index: int) -> tuple[str, int]:
         return (
