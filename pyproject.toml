@@ -19,6 +19,12 @@ classifiers = ["License :: OSI Approved :: MIT License"]
 # transitive dependency they never chose.
 dependencies = []
 
+[project.urls]
+Homepage = "https://github.com/estructuraPy/epy_export"
+Repository = "https://github.com/estructuraPy/epy_export"
+Issues = "https://github.com/estructuraPy/epy_export/issues"
+Changelog = "https://github.com/estructuraPy/epy_export/blob/main/CHANGELOG.md"
+
 [project.optional-dependencies]
 # What each engine actually needs, so a caller pays only for what it uses.
 pdf = ["PyMuPDF>=1.24", "Pillow>=10.0"]
