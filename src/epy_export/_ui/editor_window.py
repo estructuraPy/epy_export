@@ -31,6 +31,7 @@ from PySide6.QtWidgets import (
 
 from epy_export import zepy
 from epy_export._core._files._templates import delete_template, list_templates
+from epy_export._ui.view_modes import ViewModes
 
 if TYPE_CHECKING:
     from PySide6.QtWidgets import QMainWindow
@@ -91,6 +92,7 @@ class EditorWindowMixin(_Base):
         act_italic: QAction
         act_inline_code: QAction
         act_link: QAction
+        view_modes: ViewModes
         templates_menu: QMenu
         act_save_template: QAction
         apply_template_menu: QMenu
@@ -152,6 +154,25 @@ class EditorWindowMixin(_Base):
         act.setShortcut(QKeySequence(shortcut))
         act.triggered.connect(lambda: self._on_active_tab(method))
         return act
+
+    def _build_view_modes(self, bar: QToolBar) -> None:
+        """Put the view modes on ``bar`` and apply them to every tab.
+
+        Call it once the tab widget exists. The application then guards what
+        edits the text with ``self.view_modes.guard_menus`` and ``guard``.
+        """
+        self.view_modes = ViewModes(
+            self._app_name, self._i18n.current_language, self
+        )
+        self.view_modes.add_to(bar)
+        self.tabs.currentChanged.connect(lambda _i: self._follow_view_mode())
+        self._follow_view_mode()
+
+    def _follow_view_mode(self) -> None:
+        """Apply the view mode to the editor and preview of the active tab."""
+        tab = self._current_tab()
+        if tab is not None:
+            self.view_modes.attach(tab.editor, tab.view)
 
     def _add_dropdown(self, bar: QToolBar, text: str, menu: QMenu) -> None:
         """Add a popup-style QToolButton to ``bar`` that opens ``menu``."""
@@ -453,7 +474,7 @@ class EditorWindowMixin(_Base):
     def _assistant_apply(self, text: str) -> bool:
         """Replace the selection, or insert at the caret, with the proposal."""
         tab = self._current_tab()
-        if tab is None:
+        if tab is None or tab.editor.isReadOnly():
             return False
         cursor = tab.editor.textCursor()
         cursor.insertText(text)

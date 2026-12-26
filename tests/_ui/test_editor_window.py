@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import uuid
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -627,3 +628,31 @@ def test_assistant_context_describes_the_active_document(window, tmp_path):
     assert context["notes"] == str(tab.path)
     tab.path = None
     assert window._assistant_context()["notes"] == ""
+
+
+def test_view_modes_follow_every_tab(window):
+    from PySide6.QtCore import QSettings
+    from PySide6.QtWidgets import QLabel, QToolBar
+
+    from epy_export._core._identities import ORGANIZATION
+    from epy_export._ui.view_modes import PREVIEW_VIEW, SPLIT_VIEW
+
+    name = f"mixin_view_modes_{uuid.uuid4().hex}"
+    window._app_name = name
+    window._i18n = SimpleNamespace(current_language=lambda: "en")
+    bar = QToolBar(window)
+    window._build_view_modes(bar)  # no tab yet: nothing to follow
+    assert len(bar.actions()) == 3
+
+    tabs = [window._create_tab(), window._create_tab()]
+    for tab in tabs:
+        tab.view = QLabel(tab)
+    window.tabs.setCurrentIndex(1)
+    window.view_modes.set_mode(PREVIEW_VIEW)
+    window.tabs.setCurrentIndex(0)
+
+    assert all(tab.editor.isReadOnly() for tab in tabs)
+    assert window._assistant_apply("x") is False
+    window.view_modes.set_mode(SPLIT_VIEW)
+    assert window._assistant_apply("x") is True
+    QSettings(ORGANIZATION, name).clear()

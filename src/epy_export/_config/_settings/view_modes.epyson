@@ -1,0 +1,14 @@
+{
+  "setting_id": "view_modes",
+  "version": "1.0.0",
+  "description": "View modes of an editor with a preview: source only, split, and preview only (read mode). Declares the initial mode, the shortcut of each mode and its bilingual label and tooltip.",
+  "audit_status": "n_a",
+  "audit_notes": "Interface choices, not engineering data. Function keys are used because Ctrl+Alt+digit is AltGr+digit on Spanish keyboards and types characters such as the at sign; F5 already refreshes the preview.",
+  "references": {"entries": []},
+  "default_mode": "split",
+  "modes": {
+    "source": {"shortcut": "F6", "es": "Solo fuente", "en": "Source only", "tip_es": "Mostrar solo el texto fuente", "tip_en": "Show the source text only"},
+    "split": {"shortcut": "F7", "es": "Vista dividida", "en": "Split view", "tip_es": "Mostrar el texto fuente y la vista previa", "tip_en": "Show the source text and the preview"},
+    "preview": {"shortcut": "F8", "es": "Modo lectura", "en": "Read mode", "tip_es": "Mostrar solo la vista previa, sin edición", "tip_en": "Show the preview only, without editing"}
+  }
+}

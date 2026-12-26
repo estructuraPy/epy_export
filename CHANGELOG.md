@@ -6,6 +6,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.0] — 2026-12-26
+
+### Added
+
+- View modes for editors with a preview: source only (F6), split (F7) and
+  preview only, read mode (F8). `ViewModes` keeps the mode per application;
+  `EditorWindowMixin._build_view_modes` applies it to every tab, and the
+  assistant no longer writes into a read-only buffer.
+
 ## [0.5.2] — 2026-12-26
 
 ### Changed

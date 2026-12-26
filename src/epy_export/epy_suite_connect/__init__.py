@@ -419,6 +419,12 @@ if TYPE_CHECKING:
         DoorThemeStore,
         ThemeStore,
     )
+    from epy_export._ui.view_modes import (
+        PREVIEW_VIEW,
+        SOURCE_VIEW,
+        SPLIT_VIEW,
+        ViewModes,
+    )
     from epy_export._ui.workflow_guide import WorkflowGuide
     from epy_export._ui.xref_dialog import CrossRefDialog, kind_plural
 
@@ -527,6 +533,10 @@ __all__ = [
     "ThemePreview",
     "ThemeStore",
     "UserTheme",
+    "PREVIEW_VIEW",
+    "SOURCE_VIEW",
+    "SPLIT_VIEW",
+    "ViewModes",
     "WorkflowGuide",
     "WorkspaceError",
     "allocate_folder",
@@ -747,6 +757,10 @@ _QT_EXPORTS = {
     "load_branding_pixmap": "_branding",
     "grab_widget": "_screenshot",
     "pump": "_screenshot",
+    "PREVIEW_VIEW": "view_modes",
+    "SOURCE_VIEW": "view_modes",
+    "SPLIT_VIEW": "view_modes",
+    "ViewModes": "view_modes",
 }
 
 
