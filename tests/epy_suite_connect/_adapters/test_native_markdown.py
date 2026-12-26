@@ -13,6 +13,7 @@ from epy_export.epy_suite_connect import (
     CitationStyleError,
     MarkdownEngineError,
     citation_style_names,
+    keep_docx_rows_whole,
     latex_support_preamble,
     markdown_to_docx,
     markdown_to_html,
@@ -90,6 +91,8 @@ def test_a_missing_extra_is_a_named_error(
     with pytest.raises(MarkdownEngineError, match="markdown"):
         markdown_to_docx("x\n", tmp_path / "o.docx")
     with pytest.raises(MarkdownEngineError, match="markdown"):
+        keep_docx_rows_whole(tmp_path / "o.docx")
+    with pytest.raises(MarkdownEngineError, match="markdown"):
         markdown_to_latex("x\n")
     with pytest.raises(MarkdownEngineError, match="markdown"):
         latex_support_preamble()
@@ -115,3 +118,15 @@ def test_latex_body_with_citations(tmp_path: Path) -> None:
     assert "See [1]." in body
     assert "\\begin{epyreferences}" in body
     assert "epyreferences" in latex_support_preamble()
+
+
+def test_the_door_keeps_the_rows_of_a_written_document(
+    tmp_path: Path,
+) -> None:
+    target = tmp_path / "o.docx"
+    document = Document()
+    document.add_table(rows=1, cols=1)
+    document.save(str(target))
+    keep_docx_rows_whole(target)
+    xml = Document(str(target)).element.body.xml
+    assert xml.count("w:cantSplit") == 1

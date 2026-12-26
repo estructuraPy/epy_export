@@ -6,8 +6,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.2] — 2026-12-26
+
+### Changed
+
+- The wait for the web view while a preview directory is removed is bounded
+  at 90 s: a loaded machine needed 30.5 s for one report.
+
 ### Added
 
+- A Word table row never splits across pages: `markdown_to_docx` writes it
+  so, and `keep_docx_rows_whole` does it for a document another program wrote.
 - No-overflow guard: `require_pdf_fits` / `find_pdf_overflows` name every text
   span, image, drawing and annotation that crosses the page content area;
   `require_dom_fits` / `find_dom_overflows` ask the same of a rendered DOM.

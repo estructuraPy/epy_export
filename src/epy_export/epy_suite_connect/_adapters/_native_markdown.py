@@ -24,6 +24,7 @@ __all__ = [
     "CitationStyleError",
     "MarkdownEngineError",
     "citation_style_names",
+    "keep_docx_rows_whole",
     "latex_support_preamble",
     "markdown_to_docx",
     "markdown_to_html",
@@ -49,6 +50,24 @@ def citation_style_names() -> tuple[str, ...]:
     )
 
     return load_styles().names
+
+
+def keep_docx_rows_whole(path: Path) -> None:
+    """Keep every table row of a Word document on one page.
+
+    Args:
+        path: The ``.docx`` to rewrite in place.
+
+    Raises:
+        MarkdownEngineError: The ``markdown`` extra is not installed.
+    """
+    try:
+        from ..._core._markdown_writers._docx import (  # noqa: PLC0415
+            keep_docx_rows_whole as keep,
+        )
+    except ImportError as error:
+        raise _missing(error) from error
+    keep(path)
 
 
 def markdown_to_html(

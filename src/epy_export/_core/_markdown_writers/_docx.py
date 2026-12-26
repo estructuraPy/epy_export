@@ -24,6 +24,8 @@ from pathlib import Path
 
 from docx import Document
 from docx.document import Document as DocxDocument
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
 
 from epy_export._core._markdown_writers._docx_writer import DocxWriter
 from epy_export._core._markdown_writers._html_reader import (
@@ -31,7 +33,7 @@ from epy_export._core._markdown_writers._html_reader import (
     parse_markdown,
 )
 
-__all__ = ["markdown_to_docx"]
+__all__ = ["keep_docx_rows_whole", "markdown_to_docx"]
 
 
 def _clear_body(document: DocxDocument) -> None:
@@ -40,6 +42,32 @@ def _clear_body(document: DocxDocument) -> None:
     for child in list(body):
         if not child.tag.endswith("}sectPr"):
             body.remove(child)
+
+
+def _keep_rows_whole(document: DocxDocument) -> None:
+    """Forbid Word to split a table row across pages.
+
+    A row that holds another table (the frame Quarto puts around a
+    captioned table) is left as it is: it has to break with that table. A
+    row taller than a page still breaks, as the Word format defines.
+    """
+    for row in document.element.body.iter(qn("w:tr")):
+        if next(row.iter(qn("w:tbl")), None) is not None:
+            continue
+        props = row.get_or_add_trPr()
+        if props.find(qn("w:cantSplit")) is None:
+            props.append(OxmlElement("w:cantSplit"))
+
+
+def keep_docx_rows_whole(path: Path) -> None:
+    """Rewrite the ``.docx`` at ``path`` so no table row splits across pages.
+
+    Args:
+        path: A Word document, whatever program wrote it.
+    """
+    document = Document(str(path))
+    _keep_rows_whole(document)
+    document.save(str(path))
 
 
 def markdown_to_docx(
@@ -76,4 +104,5 @@ def markdown_to_docx(
         props.title = meta["title"]
     if meta.get("author"):
         props.author = meta["author"]
+    _keep_rows_whole(document)
     document.save(str(target))
