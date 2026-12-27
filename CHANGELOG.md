@@ -6,6 +6,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `split_document`, `join_chunks` and `seed_counters_js`: a long paginated
+  document is cut before its level-1 sections, printed in parts and joined
+  with its links and bookmarks.
+
 ### Changed
 
 - BREAKING: a project `.zepy` (schema 2) carries the `.kepy` store itself,

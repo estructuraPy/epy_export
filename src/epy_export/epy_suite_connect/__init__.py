@@ -129,6 +129,13 @@ from epy_export._core._overflow_checks import (
     require_latex_fits,
     require_pdf_fits,
 )
+from epy_export._core._pdf_chunks import (
+    Chunk,
+    ChunkedDocument,
+    join_chunks,
+    seed_counters_js,
+    split_document,
+)
 from epy_export._core._pdf_stamps import (
     add_footer,
     add_header,
@@ -440,6 +447,11 @@ __all__ = [
     "find_pdf_overflows",
     "require_dom_fits",
     "require_pdf_fits",
+    "Chunk",
+    "ChunkedDocument",
+    "join_chunks",
+    "seed_counters_js",
+    "split_document",
     "CONTRACT_VERSION",
     "DEFAULT_THEME",
     "SCHEMATIC_ROLES",
