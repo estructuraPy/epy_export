@@ -65,7 +65,7 @@ from ._core._pdf_stamps import (
     scale_pages_to_width,
 )
 from ._core._qt_printers import (
-    eval_js,
+    await_js,
     print_to_pdf,
     pump,
     remove_temp,
@@ -132,7 +132,7 @@ __all__ = [
     "docs_export_dialog",
     "engine",
     "engine_ids",
-    "eval_js",
+    "await_js",
     "extract_anchor_pages",
     "installed",
     "is_truthy",

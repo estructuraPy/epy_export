@@ -54,7 +54,7 @@ def test_the_web_engine_reports_clipped_and_wide_content(
 
     from epy_export.epy_suite_connect import (
         application,
-        eval_js,
+        await_js,
         release_view,
         wait_until,
     )
@@ -83,7 +83,7 @@ def test_the_web_engine_reports_clipped_and_wide_content(
     try:
         assert wait_until(app, lambda: bool(loaded), timeout_ms=180000)
         found = find_dom_overflows(
-            lambda script: eval_js(app, page, script), ".page"
+            lambda script: await_js(app, page, script), ".page"
         )
     finally:
         release_view(page)
@@ -110,7 +110,7 @@ def test_the_web_engine_scales_a_wide_table_down_to_the_floor(
 
     from epy_export.epy_suite_connect import (
         application,
-        eval_js,
+        await_js,
         release_view,
         wait_until,
     )
@@ -134,7 +134,7 @@ def test_the_web_engine_scales_a_wide_table_down_to_the_floor(
     page.load(QUrl.fromLocalFile(str(source)))
 
     def run(script: str) -> object:
-        return eval_js(app, page, script)
+        return await_js(app, page, script)
 
     try:
         assert wait_until(app, lambda: bool(loaded), timeout_ms=180000)
@@ -143,3 +143,53 @@ def test_the_web_engine_scales_a_wide_table_down_to_the_floor(
     finally:
         release_view(page)
     assert [o.page for o in found] == [2]
+
+
+@pytest.mark.slow
+def test_a_long_document_is_fitted_whole_however_long_it_takes(
+    tmp_path: Path,
+) -> None:
+    from PySide6.QtCore import QElapsedTimer, QUrl
+    from PySide6.QtWebEngineCore import QWebEnginePage
+
+    from epy_export.epy_suite_connect import (
+        application,
+        await_js,
+        release_view,
+        wait_until,
+    )
+
+    pages, floor_pt = 600, 6.0
+    sheet = (
+        "<div class='page'><table style='font-size:16px'><tr><td>"
+        "<div style='width:25em;height:4px'></div>"
+        "</td></tr></table></div>"
+    )
+    source = tmp_path / "long.html"
+    source.write_text(
+        "<style>.page{width:300px}</style>" + sheet * pages, encoding="utf-8"
+    )
+    app = application()
+    page = QWebEnginePage()
+    loaded: list[bool] = []
+    page.loadFinished.connect(loaded.append)
+    page.load(QUrl.fromLocalFile(str(source)))
+
+    def run(script: str) -> object:
+        return await_js(app, page, script)
+
+    try:
+        assert wait_until(app, lambda: bool(loaded), timeout_ms=180000)
+        # A script busier than the 4000 ms a fixed budget once allowed.
+        clock = QElapsedTimer()
+        clock.start()
+        assert run(
+            "(function(){const t=Date.now();"
+            "while(Date.now()-t<6000){}return 7;})()"
+        ) == 7
+        assert clock.elapsed() >= 6000
+        assert fit_dom_elements(run, ".page", min_font_pt=floor_pt) == pages
+        require_dom_fits(run, ".page", source="long")
+    finally:
+        release_view(page)
+

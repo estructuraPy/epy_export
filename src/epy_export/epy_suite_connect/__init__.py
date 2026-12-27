@@ -143,7 +143,7 @@ from epy_export._core._pdf_stamps import (
 )
 from epy_export._core._qt_printers import (
     application,
-    eval_js,
+    await_js,
     print_to_pdf,
     release_view,
     remove_temp,
@@ -478,7 +478,7 @@ __all__ = [
     "appearances",
     "apply_chrome",
     "engine_available",
-    "eval_js",
+    "await_js",
     "extract_anchor_pages",
     "load_backend",
     "pin_system_icu",

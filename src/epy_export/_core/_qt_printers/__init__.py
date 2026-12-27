@@ -36,7 +36,7 @@ if TYPE_CHECKING:
 
 __all__ = [
     "application",
-    "eval_js",
+    "await_js",
     "print_to_pdf",
     "pump",
     "readiness_report",
@@ -106,32 +106,46 @@ def pump(app: Any, ms: int) -> None:
         app.processEvents(QEventLoop.ProcessEventsFlag.AllEvents, 30)
 
 
-def eval_js(
-    app: Any, page: Any, expr: str, *, timeout_ms: int = 4000
-) -> object:
-    """Evaluate ``expr`` in the page and return its result.
+def await_js(app: Any, page: Any, expr: str) -> object:
+    """Evaluate ``expr`` in the page and wait until the page has answered.
+
+    The callback of ``runJavaScript`` is the completion signal. There is no
+    deadline: a script over a long document takes as long as the document
+    needs. The wait ends without an answer only when the process that runs
+    the page's scripts is gone.
 
     Args:
         app: The ``QApplication``.
         page: The ``QWebEnginePage``.
         expr: JavaScript to evaluate.
-        timeout_ms: How long to wait for the answer.
 
     Returns:
-        Whatever the expression evaluated to, or None on timeout. Note
-        that JavaScript ``undefined`` also arrives as None, so a caller
-        distinguishing "not answered" from "undefined" must ask for an
-        expression that cannot be undefined.
-    """
-    from PySide6.QtCore import QElapsedTimer, QEventLoop  # noqa: PLC0415
+        Whatever the expression evaluated to (None for ``undefined`` or a
+        script that threw).
 
-    box: dict[str, object] = {"value": None}
-    page.runJavaScript(expr, lambda v: box.__setitem__("value", v))
-    clock = QElapsedTimer()
-    clock.start()
-    while box["value"] is None and clock.elapsed() < timeout_ms:
-        app.processEvents(QEventLoop.ProcessEventsFlag.AllEvents, 30)
-    return box["value"]
+    Raises:
+        RuntimeError: When the page's render process ends first.
+    """
+    from PySide6.QtCore import QEventLoop  # noqa: PLC0415
+
+    answered: list[object] = []
+    ended: list[str] = []
+
+    def terminated(status: object, exit_code: int) -> None:
+        ended.append(f"{getattr(status, 'name', status)}, exit {exit_code}")
+
+    page.renderProcessTerminated.connect(terminated)
+    try:
+        page.runJavaScript(expr, answered.append)
+        while not answered and not ended:
+            app.processEvents(QEventLoop.ProcessEventsFlag.AllEvents, 30)
+    finally:
+        page.renderProcessTerminated.disconnect(terminated)
+    if not answered:
+        raise RuntimeError(
+            f"the page's render process ended before answering: {ended[0]}"
+        )
+    return answered[0]
 
 
 def wait_until(

@@ -291,7 +291,7 @@ def test_every_name_a_consumer_takes_from_the_facade_is_on_the_door() -> None:
         "BackendUnavailableError", "DOCUMENT_TYPES",
         "ORGANIZATION", "RenderOptions", "add_footer", "add_header",
         "add_metadata", "add_page_background", "add_watermark", "append_pdf",
-        "appearances", "apply_chrome", "eval_js", "extract_anchor_pages",
+        "appearances", "apply_chrome", "await_js", "extract_anchor_pages",
         "load_backend", "pin_system_icu", "prepend_pdf", "render",
         "require_pdfs", "write_text_atomic",
         # requested by epy_slides, epy_draft (suite_render), epy_studio and

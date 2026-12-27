@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - BREAKING: a project `.zepy` (schema 2) carries the `.kepy` store itself,
   so every table survives a restore, not only the section histories. A
   package narrowed to sections carries only those sections and their assets.
+- BREAKING: `eval_js(..., timeout_ms=)` is replaced by `await_js`, which waits
+  for the page's completion signal with no deadline, so the fit and overflow
+  passes work on a document of any length. Only the death of the page's render
+  process ends the wait without an answer.
 
 ### Fixed
 

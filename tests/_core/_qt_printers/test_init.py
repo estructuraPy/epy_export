@@ -45,12 +45,16 @@ class _FakeSignal:
     def connect(self, slot: Callable[..., object]) -> None:
         self.slot = slot
 
+    def disconnect(self, _slot: Callable[..., object]) -> None:
+        self.slot = None
+
 
 class _FakePage:
     """Answers JavaScript, and prints when asked."""
 
     def __init__(self, *, ready_after: int = 0, prints_ok: bool = True):
         self.pdfPrintingFinished = _FakeSignal()  # noqa: N815 (Qt name)
+        self.renderProcessTerminated = _FakeSignal()  # noqa: N815 (Qt name)
         self.asked = 0
         self.printed_to: Path | None = None
         self._ready_after = ready_after
@@ -102,32 +106,53 @@ def test_pump_spins_the_loop_for_the_given_budget() -> None:
 
 def test_javascript_answers_come_back() -> None:
     app, page = _FakeApp(), _FakePage()
-    assert _qt_print.eval_js(app, page, "window.ready") is True
+    assert _qt_print.await_js(app, page, "window.ready") is True
+    assert page.renderProcessTerminated.slot is None
 
 
-def test_javascript_pumps_while_the_answer_is_pending() -> None:
-    # _FakePage above answers synchronously, so the loop in eval_js
-    # never actually spins -- this is the deferred-answer case, where
-    # the callback only fires after the loop has pumped a few times.
-    pumped = {"count": 0}
-    delivered: dict[str, object] = {}
+class _PendingPage:
+    """Keeps the callback, so a test decides when the answer arrives."""
 
-    class _DeferredPage:
-        def runJavaScript(self, _expr, callback) -> None:  # noqa: N802
-            delivered["callback"] = callback
+    def __init__(self) -> None:
+        self.renderProcessTerminated = _FakeSignal()  # noqa: N815 (Qt name)
+        self.callback: Callable[[str], None] | None = None
 
-    class _SlowApp:
-        def processEvents(self, *_a, **_k) -> None:  # noqa: N802
-            pumped["count"] += 1
-            if pumped["count"] == 2:
-                cast("Callable[[str], Any]", delivered["callback"])("answer")
+    def runJavaScript(self, _expr, callback) -> None:  # noqa: N802
+        self.callback = callback
 
-    result = _qt_print.eval_js(
-        _SlowApp(), _DeferredPage(), "window.ready", timeout_ms=5000
+
+class _ScriptedApp:
+    """Runs ``on_pump`` once the loop has been pumped ``after`` times."""
+
+    def __init__(self, after: int, on_pump: Callable[[], None]) -> None:
+        self.pumps = 0
+        self._after, self._on_pump = after, on_pump
+
+    def processEvents(self, *_a: object, **_k: object) -> None:  # noqa: N802
+        self.pumps += 1
+        if self.pumps == self._after:
+            self._on_pump()
+
+
+def test_javascript_is_awaited_until_the_page_signals_completion() -> None:
+    # No deadline: the answer arrives after however long the script needs,
+    # and only the callback ends the wait.
+    page = _PendingPage()
+    app = _ScriptedApp(500, lambda: cast("Any", page.callback)("answer"))
+
+    assert _qt_print.await_js(app, page, "slow()") == "answer"
+    assert app.pumps == 500
+
+
+def test_a_dead_render_process_ends_the_wait_with_an_error() -> None:
+    page = _PendingPage()
+    app = _ScriptedApp(
+        3, lambda: cast("Any", page.renderProcessTerminated.slot)("Crashed", 9)
     )
 
-    assert result == "answer"
-    assert pumped["count"] >= 2
+    with pytest.raises(RuntimeError, match="Crashed, exit 9"):
+        _qt_print.await_js(app, page, "slow()")
+    assert page.renderProcessTerminated.slot is None
 
 
 def test_printing_reports_what_the_engine_reported() -> None:
