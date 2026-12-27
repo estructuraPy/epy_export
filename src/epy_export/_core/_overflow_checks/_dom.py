@@ -80,6 +80,25 @@ _SCRIPT = r"""
       excerpt: text.slice(0, 60) || (element.getAttribute('src') || '')
         .slice(0, 60), edge: edge, excess: excess});
   }
+  function crosses(box, rect, scale) {
+    return Math.max(box.left - rect.left, rect.right - box.right,
+      box.top - rect.top, rect.bottom - box.bottom) / scale > tolerance;
+  }
+  // Preserved spaces hang past the end of a wrapped line and draw nothing:
+  // a text is judged by where its words are.
+  function judgeWords(page, box, text, element, scale) {
+    var word = /\S+/g;
+    var range = document.createRange();
+    for (var run = word.exec(text.textContent); run;
+        run = word.exec(text.textContent)) {
+      range.setStart(text, run.index);
+      range.setEnd(text, run.index + run[0].length);
+      var rects = range.getClientRects();
+      for (var j = 0; j < rects.length; j++) {
+        if (!fits(page, box, rects[j], element, scale)) { return; }
+      }
+    }
+  }
   function fits(page, box, rect, element, scale) {
     var sides = {left: box.left - rect.left, right: rect.right - box.right,
       top: box.top - rect.top, bottom: rect.bottom - box.bottom};
@@ -137,9 +156,10 @@ _SCRIPT = r"""
       } else if (child.nodeType === 3 && child.textContent.trim()) {
         var range = document.createRange();
         range.selectNodeContents(child);
-        var lines = range.getClientRects();
-        for (var j = 0; j < lines.length; j++) {
-          if (!fits(page, box, lines[j], node, scale)) { break; }
+        if (Array.prototype.some.call(range.getClientRects(), function (line) {
+              return crosses(box, line, scale);
+            })) {
+          judgeWords(page, box, child, node, scale);
         }
       }
     }

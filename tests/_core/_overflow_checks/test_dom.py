@@ -187,9 +187,57 @@ def test_a_long_document_is_fitted_whole_however_long_it_takes(
             "(function(){const t=Date.now();"
             "while(Date.now()-t<6000){}return 7;})()"
         ) == 7
-        assert clock.elapsed() >= 6000
+        # Well past the old budget; the two clocks differ by a millisecond.
+        assert clock.elapsed() > 4000
         assert fit_dom_elements(run, ".page", min_font_pt=floor_pt) == pages
         require_dom_fits(run, ".page", source="long")
     finally:
         release_view(page)
+
+
+@pytest.mark.slow
+def test_hanging_spaces_are_accepted_and_a_long_word_is_not(
+    tmp_path: Path,
+) -> None:
+    from PySide6.QtCore import QUrl
+    from PySide6.QtWebEngineCore import QWebEnginePage
+
+    from epy_export.epy_suite_connect import (
+        application,
+        await_js,
+        release_view,
+        wait_until,
+    )
+
+    def code(*lines: str) -> str:
+        body = "\n".join(
+            f"<span id='cb1-{n}'><span class='va'>{line}</span></span>"
+            for n, line in enumerate(lines, 1)
+        )
+        return f"<div class='page'><pre><code>{body}</code></pre></div>"
+
+    source = tmp_path / "code.html"
+    source.write_text(
+        "<style>.page{width:300px;margin:0 0 9px}"
+        "pre{margin:0;white-space:pre-wrap;font:16px monospace}</style>"
+        # A comment aligned far to the right: the break falls in the
+        # spaces, which hang past the column and draw nothing.
+        + code("value = call()" + " " * 60 + "# note", "x" + " " * 90)
+        # One identifier no line can hold, inside a highlighted line.
+        + code("name = " + "long_identifier_" * 6),
+        encoding="utf-8",
+    )
+    app = application()
+    page = QWebEnginePage()
+    loaded: list[bool] = []
+    page.loadFinished.connect(loaded.append)
+    page.load(QUrl.fromLocalFile(str(source)))
+    try:
+        assert wait_until(app, lambda: bool(loaded), timeout_ms=180000)
+        found = find_dom_overflows(
+            lambda script: await_js(app, page, script), ".page"
+        )
+    finally:
+        release_view(page)
+    assert [(o.page, o.edge) for o in found] == [(2, "right")]
 

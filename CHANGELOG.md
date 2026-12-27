@@ -18,6 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The overflow check no longer refuses a code line for the preserved spaces that
+  hang past a wrapped line; a text is judged by where its words are.
 - A namespaced document is restored to an older version through its owner's
   door instead of being refused.
 - A preview directory is no longer left behind when the web engine releases
