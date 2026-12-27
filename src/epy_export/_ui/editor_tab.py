@@ -128,8 +128,18 @@ def _sleep_ms(ms: int) -> None:
 
 
 def _run_loop_ms(ms: int) -> None:
+    """Process events for ``ms`` milliseconds.
+
+    The loop is quit by a timer of its own, started here. The static
+    ``QTimer.singleShot`` is not used: replaced by one that calls at once
+    (as widget tests do), it quits the loop before ``exec``, the quit is
+    lost and ``exec`` never returns.
+    """
     loop = QEventLoop()
-    QTimer.singleShot(ms, loop.quit)
+    timer = QTimer()
+    timer.setSingleShot(True)
+    timer.timeout.connect(loop.quit)
+    timer.start(ms)
     loop.exec()
 
 

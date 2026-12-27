@@ -40,12 +40,20 @@ def _fake_view(*, reports: bool = True) -> Any:
         def load(self, url: Any) -> None:
             self.loaded.append(url)
             if reports:
-                QTimer.singleShot(0, lambda: self.loadFinished.emit(True))
+                self._report_later()
 
         def setUrl(self, url: Any) -> None:  # noqa: N802 (Qt name)
             self.urls.append(url.toString())
             if reports:
-                QTimer.singleShot(0, lambda: self.loadFinished.emit(True))
+                self._report_later()
+
+        def _report_later(self) -> None:
+            # A timer of its own, not the static singleShot a test may
+            # replace: the report never arrives inside the call.
+            timer = QTimer(self)
+            timer.setSingleShot(True)
+            timer.timeout.connect(lambda: self.loadFinished.emit(True))
+            timer.start(0)
 
         def history(self) -> SimpleNamespace:
             return SimpleNamespace(clear=self._clear)
@@ -313,6 +321,46 @@ def test_remove_preview_dir_reports_a_file_still_held(
     assert len(attempts) > 1
     (message,) = [r.getMessage() for r in caplog.records]
     assert "still held 120 ms" in message and str(tmp_path) in message
+
+
+def test_cleanup_ends_when_single_shot_calls_at_once(tab, monkeypatch, caplog):
+    """A held preview and a synchronous ``singleShot`` must not hang.
+
+    A widget test replaces ``QTimer.singleShot`` with a direct call. The
+    wait between removal attempts used it to quit its event loop, so the
+    quit came before ``exec`` and cleanup never returned.
+    """
+    import logging
+    import shutil
+
+    from PySide6.QtCore import QTimer
+
+    import epy_export._ui.editor_tab as module
+
+    tab._show_preview_html("<p>a</p>", preserve=False)
+    folder = tab._preview_tmp_dir
+    real = shutil.rmtree
+    released: list[bool] = []
+
+    def held(path, ignore_errors=False):
+        if path == folder and not released:
+            raise PermissionError("still held")
+        real(path, ignore_errors=ignore_errors)
+
+    monkeypatch.setattr(shutil, "rmtree", held)
+    monkeypatch.setattr(module, "RELEASE_GRACE_MS", 60)
+    monkeypatch.setattr(module, "RELEASE_POLL_MS", 10)
+    monkeypatch.setattr(
+        QTimer, "singleShot", staticmethod(lambda _ms, fn: fn())
+    )
+    with caplog.at_level(logging.WARNING, logger=module.__name__):
+        tab.cleanup_preview_tmp()
+    (message,) = [r.getMessage() for r in caplog.records]
+    assert "still held 60 ms" in message and str(folder) in message
+    assert folder.exists()
+    released.append(True)
+    tab.view.destroyed.emit()
+    assert not folder.exists()
 
 
 def test_a_preview_still_loading_reports_before_the_blank_page(
