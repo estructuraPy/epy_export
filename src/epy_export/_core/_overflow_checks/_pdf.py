@@ -73,14 +73,16 @@ def _elements(page: Any, fitz: Any) -> Iterator[tuple[str, str, _Box]]:
         excerpt = f"{info['width']} x {info['height']} px"
         x0, y0, x1, y1 = info["bbox"]
         yield "image", excerpt, (x0, y0, x1, y1)
-    for path in page.get_drawings():
+    # The raw form: a page of a book holds thousands of paths, and building
+    # an object for each of their points took most of the check.
+    for path in page.get_cdrawings():
         if _painted(path):
-            rect = path["rect"]
+            x0, y0, x1, y1 = path["rect"]
             excerpt = (
-                f"{rect.width * _MM_PER_PT:.0f} x "
-                f"{rect.height * _MM_PER_PT:.0f} mm"
+                f"{(x1 - x0) * _MM_PER_PT:.0f} x "
+                f"{(y1 - y0) * _MM_PER_PT:.0f} mm"
             )
-            yield "drawing", excerpt, (rect.x0, rect.y0, rect.x1, rect.y1)
+            yield "drawing", excerpt, (x0, y0, x1, y1)
     for annot in page.annots():
         content = annot.info.get("content", "")[:_EXCERPT]
         rect = annot.rect
