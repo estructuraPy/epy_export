@@ -17,6 +17,10 @@ __all__ = ["content", "diff", "restore", "version_diff", "versions"]
 
 BACKEND = "epy_kepygit"
 
+#: A document path that starts with ``<library>/`` of the suite is
+#: namespaced: only its owner writes there.
+NAMESPACE_PREFIX = "epy_"
+
 
 def _store(db_path: str | Path) -> Any:
     kepygit = load_backend(BACKEND, why="version a kepy store")
@@ -54,7 +58,9 @@ def restore(
 ) -> int:
     """Append a version with an older version's text; return its number.
 
-    ``author`` is the user's declared identity; there is no default.
+    ``author`` is the user's declared identity; there is no default. A
+    document in a library namespace is restored through that library's
+    door of the store.
 
     Raises:
         ValueError: When ``author`` is blank.
@@ -64,6 +70,13 @@ def restore(
             "restoring a version needs the author: declare the user's "
             "identity first"
         )
+    kepygit = load_backend(BACKEND, why="version a kepy store")
+    library, separator, name = path.partition("/")
+    if separator and library.startswith(NAMESPACE_PREFIX):
+        with kepygit.ProjectStore(
+            db_path, library=library, author=author
+        ) as store:
+            return store.restore(name, version).version
     with _store(db_path) as git:
         return git.restore(path, version, author=author).version
 

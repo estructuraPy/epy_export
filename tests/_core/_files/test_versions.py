@@ -41,6 +41,22 @@ def test_restoring_appends_a_new_version_with_the_old_text(
     assert v.content(store, "a.md", 3) == "one\n"
 
 
+def test_a_namespaced_document_is_restored_through_its_owner(
+    tmp_path: Path,
+) -> None:
+    db = tmp_path / "p.kepy"
+    with kepygit.ProjectStore(db, library="epy_units", author="Ana") as s:
+        s.write("preferences", {"length": "m"})
+        s.write("preferences", {"length": "mm"})
+
+    number = v.restore(db, "epy_units/preferences", 1, author="Luis")
+
+    with kepygit.ProjectStore(db, library="epy_units") as s:
+        assert number == 3
+        assert s.read("epy_units/preferences") == {"length": "m"}
+        assert s.versions("epy_units/preferences")[-1].author == "Luis"
+
+
 def test_restoring_without_an_author_is_refused_by_name(store: Path) -> None:
     with pytest.raises(ValueError, match="needs the author"):
         v.restore(store, "a.md", 1, author=" ")

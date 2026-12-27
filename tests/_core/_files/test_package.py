@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import zipfile
+from contextlib import closing
 from pathlib import Path
 
 import epy_kepygit as kepygit  # noqa: E402 - the sibling the sections are versioned by
@@ -80,7 +82,7 @@ def test_a_round_trip_returns_what_kepygit_holds(
             assert [v["text"] for v in document["versions"]] == [
                 git.content(name, h.version) for h in held
             ]
-    assert back["schema_version"] == pkg.schema_version() == 1
+    assert back["schema_version"] == pkg.schema_version() == 2
     assert (back["title"], back["app"]) == ("Synthetic", "test")
     listing = {a["path"]: a for a in back["assets"]}
     assert sorted(listing) == ["answer.md", "quotes/offer.pdf"]
@@ -194,8 +196,6 @@ def test_the_reader_refuses_what_is_not_a_project_package(
         pkg.read_project_package(junk)
 
     good = pkg.package_project(kepy, tmp_path / "g.zepy", assets_root=assets)
-    import zipfile  # noqa: PLC0415
-
     tampered = tmp_path / "t.zepy"
     with zipfile.ZipFile(good) as src, zipfile.ZipFile(tampered, "w") as dst:
         for info in src.infolist():
@@ -273,21 +273,6 @@ def test_restore_refuses_overwrites_and_undeclared_paths(
     assert not (tmp_path / "new.kepy").exists()
 
 
-def test_restore_refuses_a_version_it_cannot_rebuild(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    kepy = tmp_path / "v.kepy"
-    with kepygit.KepyGit(kepy) as git:
-        _commit(git, "a.txt", "one\n")
-    z = pkg.package_project(kepy, tmp_path / "v.zepy")
-    real = pkg.read_project_package(z)
-    real["documents"]["a.txt"]["versions"][0]["version"] = 7
-    monkeypatch.setattr(pkg, "read_project_package", lambda _p: real)
-
-    with pytest.raises(pkg.PackageError, match="'a.txt' version 7"):
-        pkg.restore_project_package(z, tmp_path / "w.kepy", tmp_path / "a")
-
-
 def test_the_author_of_each_version_travels_with_the_package(
     project: tuple[Path, Path], tmp_path: Path
 ) -> None:
@@ -302,16 +287,109 @@ def test_the_author_of_each_version_travels_with_the_package(
     assert authors == {"Ana"}
 
 
-def test_restore_refuses_a_version_that_records_no_author(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+def _tables(db: Path) -> dict[str, tuple[str, list[tuple]]]:
+    """Every table of a store: its declaration and its rows."""
+    with closing(sqlite3.connect(db)) as conn:
+        declared = conn.execute(
+            "SELECT name, sql FROM sqlite_master WHERE type = 'table'"
+        ).fetchall()
+        return {
+            name: (
+                sql,
+                sorted(
+                    conn.execute(f'SELECT * FROM "{name}"').fetchall(),
+                    key=repr,
+                ),
+            )
+            for name, sql in declared
+        }
+
+
+def _full_store(tmp_path: Path) -> Path:
+    """A store with state rows, a namespaced document and an asset."""
+    kepy = tmp_path / "full.kepy"
+    with kepygit.ProjectStore(
+        kepy, library="epy_quoting", author="Ana"
+    ) as store:
+        store.write("offer", {"total": 1})
+        store.write("offer", {"total": 2})
+        store.put_asset("letter", b"%PDF synthetic letter", "application/pdf")
+    with closing(sqlite3.connect(kepy)) as conn:
+        conn.execute("CREATE TABLE state (key TEXT PRIMARY KEY, value BLOB)")
+        conn.executemany(
+            "INSERT INTO state VALUES (?, ?)",
+            [("model", b"\x00\x01model"), ("boq", b"rows"), ("quote", None)],
+        )
+        conn.commit()
+    return kepy
+
+
+def test_every_table_of_the_store_survives_the_round_trip(
+    tmp_path: Path,
 ) -> None:
-    kepy = tmp_path / "n.kepy"
-    with kepygit.KepyGit(kepy) as git:
-        git.commit("a.txt", "one\n", author="Ana")
-    with sqlite3.connect(kepy) as db:  # an older store wrote no author
-        db.execute("UPDATE kepy_versions SET author = ''")
-    z = pkg.package_project(kepy, tmp_path / "n.zepy")
-    monkeypatch.setattr(pkg, "read_project_package", pkg.read_project_package)
-    with pytest.raises(pkg.PackageError, match="'a.txt' version 1 records no"):
-        pkg.restore_project_package(z, tmp_path / "m.kepy", tmp_path / "b")
-    assert not (tmp_path / "m.kepy").exists()
+    kepy = _full_store(tmp_path)
+
+    z = pkg.package_project(kepy, tmp_path / "f.zepy")
+    back = pkg.restore_project_package(
+        z, tmp_path / "back" / "full.kepy", tmp_path / "a"
+    )
+
+    assert {"state", "kepy_versions", "kepy_blobs", "kepy_assets"} <= set(
+        _tables(kepy)
+    )
+    assert _tables(back) == _tables(kepy)
+
+
+def test_a_narrowed_package_carries_only_its_sections(
+    tmp_path: Path,
+) -> None:
+    kepy = _full_store(tmp_path)
+
+    z = pkg.package_project(
+        kepy, tmp_path / "n.zepy", sections=["epy_quoting/offer"]
+    )
+    back = pkg.restore_project_package(
+        z, tmp_path / "n.kepy", tmp_path / "a"
+    )
+
+    tables = _tables(back)
+    assert set(tables) == {"kepy_versions", "kepy_blobs", "kepy_assets"}
+    assert tables["kepy_assets"][1] == []
+    assert [r for r in tables["kepy_versions"][1]] == [
+        r
+        for r in _tables(kepy)["kepy_versions"][1]
+        if r[0] == "epy_quoting/offer"
+    ]
+    member = tmp_path / "member.kepy"
+    with zipfile.ZipFile(z) as archive:
+        member.write_bytes(archive.read("project.kepy"))
+    assert b"synthetic letter" not in member.read_bytes()
+    assert b"\x00\x01model" not in member.read_bytes()
+
+
+def test_a_narrowed_package_keeps_the_assets_its_sections_name(
+    tmp_path: Path,
+) -> None:
+    kepy = _full_store(tmp_path)
+
+    z = pkg.package_project(
+        kepy, tmp_path / "l.zepy", sections=["epy_quoting/letter"]
+    )
+    back = pkg.restore_project_package(
+        z, tmp_path / "l.kepy", tmp_path / "a"
+    )
+
+    with kepygit.ProjectStore(back, library="epy_quoting") as store:
+        assert store.read_asset("epy_quoting/letter") == (
+            b"%PDF synthetic letter"
+        )
+
+
+def test_a_file_that_is_not_a_store_is_refused_by_name(
+    tmp_path: Path,
+) -> None:
+    junk = tmp_path / "junk.kepy"
+    junk.write_bytes(b"this is not a database, " * 64)
+
+    with pytest.raises(pkg.PackageError, match="junk.kepy is not a .kepy"):
+        pkg.package_project(junk, tmp_path / "j.zepy")

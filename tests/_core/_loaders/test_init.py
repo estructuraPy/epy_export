@@ -43,7 +43,7 @@ def test_a_removed_entry_is_refused_only_for_itself(home: Path) -> None:
     (folder / "snippets.removed").write_text("", encoding="utf-8")
     with pytest.raises(FileNotFoundError, match="_settings/snippets"):
         read_setting("snippets")
-    assert "sections_member" in read_setting("project_package")
+    assert "store_member" in read_setting("project_package")
 
 
 def test_an_entry_that_is_not_an_object_is_refused(

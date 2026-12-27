@@ -6,6 +6,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- BREAKING: a project `.zepy` (schema 2) carries the `.kepy` store itself,
+  so every table survives a restore, not only the section histories. A
+  package narrowed to sections carries only those sections and their assets.
+
+### Fixed
+
+- A namespaced document is restored to an older version through its owner's
+  door instead of being refused.
+- A preview directory is no longer left behind when the web engine releases
+  its file a moment after reporting the blank page: the removal is retried
+  within a declared grace, on close and when the view is destroyed.
+
 ## [0.6.0] — 2026-12-26
 
 ### Added
