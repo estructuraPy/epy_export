@@ -276,7 +276,8 @@ def test_remove_preview_dir_waits_for_the_blank_page_then_deletes_once(
     seen: list[list[str]] = []
 
     def record(path):
-        seen.append(list(tab.view.urls))
+        if path == folder:
+            seen.append(list(tab.view.urls))
         real(path)
 
     monkeypatch.setattr(shutil, "rmtree", record)
@@ -287,19 +288,31 @@ def test_remove_preview_dir_waits_for_the_blank_page_then_deletes_once(
 
 
 def test_remove_preview_dir_reports_a_file_still_held(
-    tab, tmp_path, monkeypatch
+    tab, tmp_path, monkeypatch, caplog
 ):
+    import logging
     import shutil
 
-    attempts: list[object] = []
+    import epy_export._ui.editor_tab as module
 
-    def locked(path):
+    attempts: list[object] = []
+    real = shutil.rmtree
+
+    def locked(path, ignore_errors=False):
+        if path != tmp_path:  # another tab's preview, swept on the way
+            real(path, ignore_errors=ignore_errors)
+            return
         attempts.append(path)
         raise PermissionError("locked")
 
     monkeypatch.setattr(shutil, "rmtree", locked)
-    assert tab._remove_preview_dir(tmp_path) is False
-    assert attempts == [tmp_path]
+    monkeypatch.setattr(module, "RELEASE_GRACE_MS", 120)
+    monkeypatch.setattr(module, "RELEASE_POLL_MS", 10)
+    with caplog.at_level(logging.WARNING, logger=module.__name__):
+        assert tab._remove_preview_dir(tmp_path) is False
+    assert len(attempts) > 1
+    (message,) = [r.getMessage() for r in caplog.records]
+    assert "still held 120 ms" in message and str(tmp_path) in message
 
 
 def test_a_preview_still_loading_reports_before_the_blank_page(
@@ -397,19 +410,25 @@ def test_a_held_preview_is_removed_when_the_view_is_destroyed(
 ):
     import shutil
 
+    import epy_export._ui.editor_tab as module
+
     tab._show_preview_html("<p>a</p>", preserve=False)
     folder = tab._preview_tmp_dir
     real = shutil.rmtree
 
+    released: list[bool] = []
+
     def held(path, ignore_errors=False):
-        if not ignore_errors:
+        if not released:
             raise PermissionError("still held")
         real(path, ignore_errors=ignore_errors)
 
     monkeypatch.setattr(shutil, "rmtree", held)
+    monkeypatch.setattr(module, "RELEASE_GRACE_MS", 0)
     tab.cleanup_preview_tmp()
     assert folder.exists()  # the engine still held it
     assert tab._preview_tmp_finalizer.alive  # armed for interpreter exit
+    released.append(True)
     tab.view.destroyed.emit()
     assert not folder.exists()
 
@@ -420,17 +439,55 @@ def test_a_sweep_keeps_the_finalizer_while_the_folder_is_held(
     import shutil
     import weakref
 
+    import epy_export._ui.editor_tab as module
     from epy_export._ui.editor_tab import _sweep
 
     folder = tmp_path / "preview"
     folder.mkdir()
     owner = type("Owner", (), {})()
     finalizer = weakref.finalize(owner, lambda: None)
-    monkeypatch.setattr(shutil, "rmtree", lambda *_a, **_k: None)
+
+    def held(_path):
+        raise PermissionError("still held")
+
+    monkeypatch.setattr(shutil, "rmtree", held)
+    monkeypatch.setattr(module, "RELEASE_GRACE_MS", 30)
+    monkeypatch.setattr(module, "RELEASE_POLL_MS", 10)
     _sweep(folder, finalizer)
     assert folder.exists()
     assert finalizer.alive
     finalizer.detach()
+
+
+@pytest.mark.parametrize("path", ["cleanup", "destroyed"])
+def test_a_file_released_after_the_blank_page_is_still_removed(
+    tab, monkeypatch, path
+):
+    """The engine lets go a moment late: the removal is retried."""
+    import shutil
+
+    import epy_export._ui.editor_tab as module
+
+    tab._show_preview_html("<p>a</p>", preserve=False)
+    folder = tab._preview_tmp_dir
+    real = shutil.rmtree
+    refusals: list[str] = []
+
+    def released_on_the_fourth_attempt(target, ignore_errors=False):
+        if len(refusals) < 3:
+            refusals.append(str(target))
+            raise PermissionError("still held")
+        real(target, ignore_errors=ignore_errors)
+
+    monkeypatch.setattr(shutil, "rmtree", released_on_the_fourth_attempt)
+    monkeypatch.setattr(module, "RELEASE_POLL_MS", 5)
+    if path == "cleanup":
+        tab.cleanup_preview_tmp()
+        assert tab._preview_tmp_finalizer is None
+    else:
+        tab.view.destroyed.emit()
+    assert not folder.exists()
+    assert len(refusals) == 3
 
 
 @pytest.mark.parametrize("removed", [True, False])

@@ -13,7 +13,9 @@ from __future__ import annotations
 import logging
 import shutil
 import tempfile
+import time
 import weakref
+from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar
 
@@ -37,6 +39,12 @@ else:
 #: its preview directory is removed; it bounds a view that never reports.
 #: Declared, with the reason for its value, in ``preview_release.epyson``.
 RELEASE_TIMEOUT_MS = int(read_setting("preview_release")["release_timeout_ms"])
+
+#: The engine closes the preview file a little after it has reported the
+#: blank page, and reports nothing when it does: the removal is retried this
+#: often, for at most this long.
+RELEASE_GRACE_MS = int(read_setting("preview_release")["release_grace_ms"])
+RELEASE_POLL_MS = int(read_setting("preview_release")["release_poll_ms"])
 
 _LOG = logging.getLogger(__name__)
 
@@ -101,14 +109,38 @@ def _delete_tree(folder: Path) -> bool:
     return True
 
 
-def _sweep(folder: Path, finalizer: weakref.finalize) -> None:
-    """Try to remove a preview directory; disarm its finalizer once it is gone.
+def _delete_released(folder: Path, wait: Callable[[int], None]) -> bool:
+    """Delete ``folder`` as soon as its files are released.
 
-    Called from a ``destroyed`` signal, where nothing can wait: a file the
-    engine still holds is left for the next attempt or for the finalizer.
+    ``wait`` passes ``RELEASE_POLL_MS`` between attempts; after
+    ``RELEASE_GRACE_MS`` the answer is ``False``.
     """
-    shutil.rmtree(folder, ignore_errors=True)
-    if not folder.exists():
+    deadline = time.monotonic() + RELEASE_GRACE_MS / 1000
+    while not _delete_tree(folder):
+        if time.monotonic() >= deadline:
+            return False
+        wait(RELEASE_POLL_MS)
+    return True
+
+
+def _sleep_ms(ms: int) -> None:
+    time.sleep(ms / 1000)
+
+
+def _run_loop_ms(ms: int) -> None:
+    loop = QEventLoop()
+    QTimer.singleShot(ms, loop.quit)
+    loop.exec()
+
+
+def _sweep(folder: Path, finalizer: weakref.finalize) -> None:
+    """Remove a preview directory; disarm its finalizer once it is gone.
+
+    Called from a ``destroyed`` signal, where no event loop may run: the
+    wait for the engine to release the file is a plain sleep. A file still
+    held after the grace is left for the next attempt or for the finalizer.
+    """
+    if _delete_released(folder, _sleep_ms):
         finalizer.detach()
 
 
@@ -345,7 +377,16 @@ class EditorTabMixin(_Base):
                 folder,
             )
             return False
-        return _delete_tree(folder)
+        if _delete_released(folder, _run_loop_ms):
+            return True
+        _LOG.warning(
+            "%s: the preview file is still held %d ms after the blank page "
+            "loaded; %s is left in place for the view's destroyed hook",
+            type(self).__name__,
+            RELEASE_GRACE_MS,
+            folder,
+        )
+        return False
 
     def cleanup_preview_tmp(self) -> None:
         """Delete the temp directory backing the live preview (call on close).
