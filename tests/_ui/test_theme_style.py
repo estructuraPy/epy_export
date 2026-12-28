@@ -80,6 +80,7 @@ def test_a_suite_theme_file_loads_unchanged(themes_dir: Path) -> None:
     assert path.read_text(encoding="utf-8") == before
     assert theme.name == "Suite sample"
     assert theme.palette == _theme.PALETTES["craft"]
+    assert theme.typography is not None and theme.callouts is not None
     assert theme.typography["fonts"]["text"] == "Calibri"
     assert theme.typography["fonts"]["code_fallback"] == "monospace"
     assert theme.typography["scales"]["h1"] == {"size": 12.0, "weight": 700}
@@ -171,6 +172,7 @@ def test_the_superset_round_trips_and_leaves_leaves_on_one_line(
     stored = _theme.read_user_theme(theme_id)
     text = (themes_dir / "full.json").read_text(encoding="utf-8")
 
+    assert stored.typography is not None
     assert stored.typography["scales"]["h2"] == {"size": 13.0, "weight": 700}
     assert stored.callouts == callouts
     assert '"h1": {"size": 12.0, "weight": 700}' in text

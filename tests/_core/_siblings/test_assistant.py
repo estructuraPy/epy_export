@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sys
 import types
+from typing import Any
 
 import pytest
 
@@ -11,10 +12,10 @@ from epy_export._core._siblings import _assistant
 
 
 def _stub_agent(monkeypatch, *, panel_ok: bool, built: list[dict]) -> None:
-    door = types.ModuleType("epy_agent.epy_suite_connect")
+    door: Any = types.ModuleType("epy_agent.epy_suite_connect")
     door.panel_available = lambda: panel_ok
     door.create_panel = lambda **kwargs: built.append(kwargs) or "panel"
-    package = types.ModuleType("epy_agent")
+    package: Any = types.ModuleType("epy_agent")
     package.epy_suite_connect = door
     monkeypatch.setitem(sys.modules, "epy_agent", package)
     monkeypatch.setitem(sys.modules, "epy_agent.epy_suite_connect", door)

@@ -178,12 +178,15 @@ def find_blocks(markdown: str, kinds: Collection[str]) -> list[DiagramBlock]:
 def fence(owner: DiagramOwner, kind: str, source: str) -> str:
     """Return the fenced block that inserts ``source`` as ``kind``.
 
+    The block is written in the suite's one form, ``diagram <kind>``, which
+    both render engines read.
+
     Raises:
         DiagramError: On an unknown kind or a source the owner rejects.
     """
     refuse_unknown_kind(owner, kind)
     owner.diagram_validate(kind, source)
-    return f"```{kind}\n{source.rstrip()}\n```\n"
+    return f"```diagram {kind}\n{source.rstrip()}\n```\n"
 
 
 def expand_blocks(

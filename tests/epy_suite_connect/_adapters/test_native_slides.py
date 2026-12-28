@@ -56,7 +56,9 @@ def test_pptx_round_trip(tmp_path: Path) -> None:
         slide_level=2,
     )
     deck = Presentation(str(target))
-    assert deck.slides[0].shapes.title.text == "T"
+    title = deck.slides[0].shapes.title
+    assert title is not None
+    assert title.text == "T"
     assert len(deck.slides) == 2
 
 

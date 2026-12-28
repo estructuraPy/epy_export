@@ -19,6 +19,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from epy_kepygit.epy_suite_connect import dumps_epyson
+
+from epy_export._core._loaders import read_setting
+
 __all__ = [
     "FORMAT_VERSION",
     "MANIFEST_NAME",
@@ -144,13 +148,7 @@ def pack(
         with zipfile.ZipFile(
             scratch, "w", compression=zipfile.ZIP_DEFLATED
         ) as archive:
-            archive.writestr(
-                MANIFEST_NAME,
-                json.dumps(
-                    manifest, ensure_ascii=False, indent=2
-                )
-                + "\n",
-            )
+            archive.writestr(MANIFEST_NAME, dumps_epyson(manifest) + "\n")
             for name, data in payloads:
                 archive.writestr(name, data)
         scratch.replace(output)
@@ -165,19 +163,9 @@ def read_manifest(path: str | Path) -> dict[str, Any]:
     archive = Path(path)
     try:
         with zipfile.ZipFile(archive) as handle:
-            names = set(handle.namelist())
-            if MANIFEST_NAME in names:
-                body = json.loads(
-                    handle.read(MANIFEST_NAME).decode("utf-8")
-                )
-            elif "manifiesto.epyson" in names:
-                body = json.loads(
-                    handle.read("manifiesto.epyson").decode("utf-8")
-                )
-            else:
-                raise ValueError(
-                    f"missing {MANIFEST_NAME} or manifiesto.epyson"
-                )
+            if MANIFEST_NAME not in handle.namelist():
+                raise ValueError(f"missing {MANIFEST_NAME}")
+            body = json.loads(handle.read(MANIFEST_NAME).decode("utf-8"))
     except (OSError, KeyError, ValueError, zipfile.BadZipFile) as exc:
         raise ValueError(
             f"{archive.name} is not a readable .zepy: {exc}"
@@ -258,7 +246,7 @@ def first_markdown(path: str | Path) -> Path:
     candidates = sorted(folder.rglob("*.md"))
     if not candidates:
         raise ValueError(f"{Path(path).name} contains no Markdown document")
-    preferred = ("seguimiento.md", "report.md", "demo.md", "README.md")
+    preferred = read_setting("project_package")["main_documents"]
     by_name = {item.name: item for item in candidates}
     for name in preferred:
         if name in by_name:

@@ -114,7 +114,7 @@ def test_expand_names_the_line_and_kind_of_a_rejected_block() -> None:
 
 def test_fence_builds_a_block_after_validating() -> None:
     assert dg.fence(Owner(), "timeline", "2020: a\n\n") == (
-        "```timeline\n2020: a\n```\n"
+        "```diagram timeline\n2020: a\n```\n"
     )
     with pytest.raises(ValueError, match="not allowed"):
         dg.fence(Owner(), "timeline", "bad")

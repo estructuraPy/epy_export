@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any, cast
+
 import pytest
 
 from epy_export._core._runtimes import pin_system_icu
@@ -43,9 +45,18 @@ class Owner:
         return f"<p>{kind}|{identity_id}|{language}|{source}</p>"
 
 
+def _owner(kind: type[Owner] = Owner) -> Any:
+    """A stand-in owner: the dialog reads only the diagram verbs."""
+    return kind()
+
+
 class EmptyOwner(Owner):
     def diagram_kinds(self) -> tuple[str, ...]:
         return ()
+
+
+def _text(dialog: di.DiagramInsertDialog) -> str:
+    return cast(QTextBrowser, dialog._view).toPlainText()
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -56,7 +67,7 @@ def qt_app(qt_session_app):
 def _dialog(**options) -> di.DiagramInsertDialog:
     options.setdefault("view_factory", QTextBrowser)
     return di.DiagramInsertDialog(
-        Owner(), language="es", identity_id="academic", **options
+        _owner(), language="es", identity_id="academic", **options
     )
 
 
@@ -68,7 +79,7 @@ def test_the_picker_lists_the_owners_kinds_in_the_language() -> None:
     assert dialog.kind() == "flowchart"
     assert dialog.windowTitle() == "Insertar diagrama"
     english = di.DiagramInsertDialog(
-        Owner(), language="en", identity_id="x", view_factory=QTextBrowser
+        _owner(), language="en", identity_id="x", view_factory=QTextBrowser
     )
     assert english._kinds.itemText(0) == "Flowchart"
     assert english.windowTitle() == "Insert diagram"
@@ -79,7 +90,7 @@ def test_the_editor_starts_from_the_sample_and_previews_it() -> None:
 
     assert dialog.source() == "flowchart sample"
     assert "flowchart|academic|es|flowchart sample" in (
-        dialog._view.toPlainText()
+        _text(dialog)
     )
     assert dialog.can_insert()
     assert dialog.status() == "El diagrama es válido."
@@ -108,13 +119,13 @@ def test_switching_kind_replaces_a_sample_but_keeps_typed_text() -> None:
 
 def test_a_bad_source_blocks_insertion_and_keeps_the_last_preview() -> None:
     dialog = _dialog()
-    good = dialog._view.toPlainText()
+    good = _text(dialog)
 
     dialog.set_source("bad")
 
     assert not dialog.can_insert()
     assert dialog.status() == "token 'bad' is not allowed"
-    assert dialog._view.toPlainText() == good
+    assert _text(dialog) == good
     with pytest.raises(DiagramError, match="not allowed"):
         dialog.markdown()
     seen: list[str] = []
@@ -130,23 +141,23 @@ def test_accepting_emits_the_fenced_block() -> None:
     seen: list[str] = []
     dialog.inserted.connect(seen.append)
 
-    assert dialog.markdown() == "```flowchart\na --> b\n```\n"
+    assert dialog.markdown() == "```diagram flowchart\na --> b\n```\n"
     dialog.accept()
 
-    assert seen == ["```flowchart\na --> b\n```\n"]
+    assert seen == ["```diagram flowchart\na --> b\n```\n"]
     assert dialog.result() == 1
 
 
 def test_unknown_language_kind_and_an_empty_owner_are_refused() -> None:
     with pytest.raises(DiagramError, match="'fr'"):
         di.DiagramInsertDialog(
-            Owner(), language="fr", identity_id="x", view_factory=QTextBrowser
+            _owner(), language="fr", identity_id="x", view_factory=QTextBrowser
         )
     with pytest.raises(DiagramError, match="'pie'"):
         _dialog(kind="pie")
     with pytest.raises(DiagramError, match="no diagram kind"):
         di.DiagramInsertDialog(
-            EmptyOwner(),
+            _owner(EmptyOwner),
             language="en",
             identity_id="x",
             view_factory=QTextBrowser,
@@ -157,7 +168,7 @@ def test_the_default_preview_is_the_web_engine_view() -> None:
     from PySide6.QtWebEngineWidgets import QWebEngineView
 
     dialog = di.DiagramInsertDialog(
-        Owner(), language="en", identity_id="academic"
+        _owner(), language="en", identity_id="academic"
     )
 
     assert isinstance(dialog._view, QWebEngineView)

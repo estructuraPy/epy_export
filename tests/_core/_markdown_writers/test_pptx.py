@@ -3,18 +3,26 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any, cast
 
 from pptx import Presentation
+from pptx.util import Emu
 
 from epy_export._core._markdown_writers._html_reader import citation_setup
 from epy_export._core._markdown_writers._pptx import markdown_to_pptx
 
 
+def _title(slide: Any) -> str:
+    return slide.shapes.title.text
+
+
 def _reference(tmp_path: Path) -> Path:
     deck = Presentation()
     layout = deck.slide_layouts[1]
-    deck.slides.add_slide(layout).shapes.title.text = "sample"
-    deck.slide_width = 12192000
+    title = deck.slides.add_slide(layout).shapes.title
+    assert title is not None
+    title.text = "sample"
+    deck.slide_width = Emu(12192000)
     path = tmp_path / "ref.pptx"
     deck.save(str(path))
     return path
@@ -29,7 +37,7 @@ def test_a_reference_deck_keeps_its_size_and_loses_its_slides(
     )
     deck = Presentation(str(target))
     assert deck.slide_width == 12192000
-    assert [s.shapes.title.text for s in deck.slides] == ["Only"]
+    assert [_title(s) for s in deck.slides] == ["Only"]
 
 
 def test_no_reference_uses_the_default_template(tmp_path: Path) -> None:
@@ -71,11 +79,11 @@ def test_citations_and_language_reach_the_slides(tmp_path: Path) -> None:
     )
     deck = Presentation(str(target))
     texts = [
-        shape.text_frame.text
+        cast(Any, shape).text_frame.text
         for slide in deck.slides
         for shape in slide.shapes
         if shape.has_text_frame
     ]
     assert any("[1]" in t and "see" in t for t in texts)
     assert any("Doe" in t for t in texts)
-    assert deck.slides[-1].shapes.title.text == "Notas"
+    assert _title(deck.slides[-1]) == "Notas"

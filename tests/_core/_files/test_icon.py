@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import cast
 
 import pytest
 from PIL import Image
@@ -19,8 +20,10 @@ def test_a_wide_logo_is_centred_on_a_square_canvas() -> None:
     src = Image.new("RGBA", (40, 20), (200, 30, 30, 255))
     canvas = _icon.letterbox(src, 16)
     assert canvas.size == (16, 16)
-    assert canvas.getpixel((8, 8))[3] == 255
-    assert canvas.getpixel((8, 0))[3] == 0
+    pixel = cast(tuple[int, ...], canvas.getpixel((8, 8)))
+    border = cast(tuple[int, ...], canvas.getpixel((8, 0)))
+    assert pixel[3] == 255
+    assert border[3] == 0
 
 
 def test_an_opaque_logo_is_letterboxed_without_a_mask() -> None:

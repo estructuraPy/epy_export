@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from types import SimpleNamespace
+from typing import Any
 
 import pytest
 
@@ -51,7 +52,7 @@ _LAYOUT = {
         "colors": {kind: [10, 20, 30] for kind in CALLOUT_KINDS},
     },
 }
-_FAMILIES = {
+_FAMILIES: dict[str, Any] = {
     role: SimpleNamespace(family=family)
     for role, family in (
         ("body", "Body Sans"),

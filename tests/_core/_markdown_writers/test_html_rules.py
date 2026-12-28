@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 from epy_export._core._markdown_writers._html_reader import (
     CitationSetup,
@@ -13,7 +14,7 @@ from epy_export._core._markdown_writers._html_reader import (
 from epy_export._core._markdown_writers._html_rules import auto_id
 
 
-def _p(source: str, **kwargs: bool) -> str:
+def _p(source: str, **kwargs: Any) -> str:
     return markdown_to_html(source, **kwargs)
 
 

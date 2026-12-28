@@ -93,13 +93,14 @@ def test_pack_cleans_the_partial_file_when_the_rename_fails(
     assert not (tmp_path / "blocked.zepy.part").exists()
 
 
-def test_read_manifest_accepts_the_legacy_name(tmp_path: Path) -> None:
-    archive = tmp_path / "legacy.zepy"
-    with zipfile.ZipFile(archive, "w") as handle:
-        handle.writestr(
-            "manifiesto.epyson", json.dumps({"kind": "legacy"})
-        )
-    assert zepy.read_manifest(archive)["kind"] == "legacy"
+def test_the_manifest_keeps_each_file_on_one_line(tmp_path: Path) -> None:
+    folder = tmp_path / "case"
+    folder.mkdir()
+    (folder / "report.md").write_text("# R", encoding="utf-8")
+    target = zepy.pack(folder, tmp_path / "case.zepy")
+    with zipfile.ZipFile(target) as handle:
+        lines = handle.read(zepy.MANIFEST_NAME).decode("utf-8").splitlines()
+    assert any('"report.md"' in line and "{" in line for line in lines)
 
 
 def test_read_manifest_refuses_a_package_without_a_manifest(

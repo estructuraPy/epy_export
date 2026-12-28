@@ -168,6 +168,7 @@ def test_the_metadata_written_is_the_metadata_asked_for(
         info = document.metadata
         info_xref = int(document.xref_get_key(-1, "Info")[1].split()[0])
         rights = document.xref_get_key(info_xref, "Copyright")[1]
+    assert info is not None
     assert info["title"] == "Título"
     assert info["author"] == "Acme"
     assert info["creator"] == "epy_export"
@@ -421,6 +422,7 @@ def test_metadata_writes_subject_and_keywords_when_given(
     )
     with pymupdf.open(str(outlined_pdf)) as document:
         info = document.metadata
+    assert info is not None
     assert info["subject"] == "Structural report"
     assert info["keywords"] == "concrete, seismic"
 

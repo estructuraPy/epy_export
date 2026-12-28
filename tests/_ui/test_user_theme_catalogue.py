@@ -178,3 +178,12 @@ def test_each_custom_theme_is_built_on_its_identity() -> None:
     )
 
     assert merged == {"corporate": "C", "academic": "A", "mine": "mine<C"}
+
+
+def test_a_corrupt_theme_is_left_out_and_named(tmp_path) -> None:
+    catalogue = UserThemeCatalogue("epy_test", lambda: ["corporate"])
+    directory = tmp_path / "themes"
+    directory.mkdir()
+    (directory / "broken.epyson").write_text("{bad", encoding="utf-8")
+    with pytest.warns(UserWarning, match="broken.epyson"):
+        assert catalogue.read_all(directory) == {}

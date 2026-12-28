@@ -90,10 +90,13 @@ def test_selected_kind_is_none_without_a_current_item(qapp):
 def test_accept_and_reject_buttons_close_the_dialog(qapp):
     dlg = DesignBlockDialog()
     box = dlg.findChild(QDialogButtonBox)
+    assert isinstance(box, QDialogButtonBox)
     box.accepted.emit()
     assert dlg.result() == QDialog.DialogCode.Accepted
     dlg = DesignBlockDialog()
-    dlg.findChild(QDialogButtonBox).rejected.emit()
+    box = dlg.findChild(QDialogButtonBox)
+    assert isinstance(box, QDialogButtonBox)
+    box.rejected.emit()
     assert dlg.result() == QDialog.DialogCode.Rejected
 
 

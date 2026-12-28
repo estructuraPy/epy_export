@@ -700,7 +700,9 @@ def test_the_edit_menu_entry_edits_the_theme_in_force(
     )
     controller.attach(QMenu())
     wanted = theme_manager._tr("es", "edit")
-    entry = next(a for a in controller.menu.actions() if a.text() == wanted)
+    menu = controller.menu
+    assert menu is not None
+    entry = next(a for a in menu.actions() if a.text() == wanted)
 
     entry.trigger()
 

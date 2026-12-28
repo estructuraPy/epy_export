@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -79,6 +80,12 @@ def scratch_settings(tmp_path, monkeypatch):
     return scratch
 
 
+def _shown(gallery: Any) -> Any:
+    """The gallery, which the dialog under test must have built."""
+    assert gallery is not None
+    return gallery
+
+
 def _dialog(tmp_path: Path, app_name: str = "epy_slides"):
     from epy_export._ui.docs_export_dialog import DocsExportDialog
 
@@ -128,8 +135,8 @@ def test_the_layout_gallery_carries_what_the_owner_publishes(
     qt_app, scratch_settings, tmp_path: Path
 ) -> None:
     dialog = _dialog(tmp_path)
-    layouts = list(dialog._gallery.ids())
-    kinds = list(dialog._doc_gallery.ids())
+    layouts = list(_shown(dialog._gallery).ids())
+    kinds = list(_shown(dialog._doc_gallery).ids())
 
     assert layouts == list(appearances())
     assert kinds == list(format_ids())
@@ -155,7 +162,7 @@ def test_each_application_remembers_in_its_own_scope(
     # last-used values, which is why the scope is passed in rather than
     # fixed. The window is the same; the memory is not.
     slides = _dialog(tmp_path, "epy_slides")
-    slides._gallery.set_current_id("technical")
+    _shown(slides._gallery).set_current_id("technical")
     slides.persist_settings()
 
     papers = _dialog(tmp_path, "epy_papers")
@@ -169,8 +176,8 @@ def test_the_choices_survive_the_window(
     qt_app, scratch_settings, tmp_path: Path
 ) -> None:
     dialog = _dialog(tmp_path)
-    dialog._gallery.set_current_id("technical")
-    dialog._doc_gallery.set_current_id("notebook")
+    _shown(dialog._gallery).set_current_id("technical")
+    _shown(dialog._doc_gallery).set_current_id("notebook")
     dialog.persist_settings()
     assert _dialog(tmp_path).layout_name == "technical"
     assert _dialog(tmp_path).document_type == "notebook"

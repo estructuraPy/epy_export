@@ -11,6 +11,7 @@ theme files come from. Nothing here imports Qt at module level.
 from __future__ import annotations
 
 import re
+import warnings
 from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -85,9 +86,10 @@ class UserThemeCatalogue:
     def read_all(self, directory: Path) -> dict[str, UserTheme]:
         """Return every readable stored custom theme of ``directory``.
 
-        A file the export door refuses is skipped: one corrupt theme among
-        many must not hide the rest. So is a theme whose identity ePy Docs
-        does not publish: there is nothing to build it on.
+        A file the export door refuses is left out, so one corrupt theme
+        among many does not hide the rest; so is a theme whose identity ePy
+        Docs does not publish, as there is nothing to build it on. Each one
+        left out is reported by name in a ``UserWarning``.
         """
         published = self.layouts()
         stored: dict[str, UserTheme] = {}
@@ -96,10 +98,17 @@ class UserThemeCatalogue:
                 continue
             try:
                 user = read_theme_file(path)
-            except ThemeError:
+            except ThemeError as error:
+                warnings.warn(f"user theme left out: {error}", stacklevel=2)
                 continue
-            if user.document_layout in published:
-                stored[user.id] = user
+            if user.document_layout not in published:
+                warnings.warn(
+                    f"user theme left out: {path.name}: ePy Docs publishes "
+                    f"no identity {user.document_layout!r}",
+                    stacklevel=2,
+                )
+                continue
+            stored[user.id] = user
         return stored
 
     def save(

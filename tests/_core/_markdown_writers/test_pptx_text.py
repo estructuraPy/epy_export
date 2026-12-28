@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import zipfile
 from pathlib import Path
+from typing import Any, cast
 
 from PIL import Image
 from pptx import Presentation
+from pptx.presentation import Presentation as Deck
 from pptx.slide import Slide
 
 from epy_export._core._markdown_writers._html_reader import citation_setup
@@ -21,7 +23,7 @@ def _png(tmp_path: Path, name: str = "a.png", size: int = 40) -> Path:
     return path
 
 
-def _make(tmp_path: Path, source: str, **kwargs: object) -> Presentation:
+def _make(tmp_path: Path, source: str, **kwargs: object) -> Deck:
     target = tmp_path / "out.pptx"
     markdown_to_pptx(source, target, **kwargs)  # type: ignore[arg-type]
     return Presentation(str(target))
@@ -29,13 +31,15 @@ def _make(tmp_path: Path, source: str, **kwargs: object) -> Presentation:
 
 def _shape_text(slide: Slide) -> list[str]:
     return [
-        shape.text_frame.text for shape in slide.shapes if shape.has_text_frame
+        cast(Any, shape).text_frame.text
+        for shape in slide.shapes
+        if shape.has_text_frame
     ]
 
 
 def _paragraphs(slide: Slide, index: int = 1) -> list:
     shape = [s for s in slide.shapes if s.has_text_frame][index]
-    return list(shape.text_frame._txBody.findall(f"{A}p"))
+    return list(cast(Any, shape).text_frame._txBody.findall(f"{A}p"))
 
 
 def test_paragraphs_have_no_bullet_and_items_have_one(tmp_path: Path) -> None:
@@ -59,7 +63,8 @@ def test_an_ordered_list_keeps_its_start(tmp_path: Path) -> None:
 
 def test_task_items_carry_their_box(tmp_path: Path) -> None:
     deck = _make(tmp_path, "## A\n\n- [x] done\n- [ ] open\n- plain\n")
-    texts = [p.text for p in deck.slides[0].shapes[1].text_frame.paragraphs]
+    body = cast(Any, deck.slides[0].shapes[1])
+    texts = [p.text for p in body.text_frame.paragraphs]
     assert texts == ["☑ done", "☐ open", "plain"]
 
 

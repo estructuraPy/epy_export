@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any
+from typing import Any, cast
 
 import pytest
 
@@ -255,7 +255,7 @@ def _suite_plan() -> Plan:
                 path=["model", "walls", "[W-12]", "thickness"],
                 record={"id": "W-12", "name": "Masonry wall W-12"},
                 changed_by={
-                    "mine": stamp, "theirs": {**stamp, "author": "Eva"},
+                    "mine": dict(stamp), "theirs": {**stamp, "author": "Eva"},
                 },
             ),
             Clash(
@@ -426,7 +426,7 @@ def test_a_declared_field_shows_its_unit_precision_and_label() -> None:
         language="en",
     )
     assert _texts(box)[:3] == ["0.20 m", "0.25 m", "0.15 m"]
-    head = box._detail_layout.itemAt(0).widget().text()
+    head = cast(Any, box._detail_layout.itemAt(0).widget()).text()
     assert head == "Element W-12 (Masonry wall W-12): Wall thickness"
     box.deleteLater()
 
@@ -448,8 +448,8 @@ def test_a_declared_field_holding_text_or_a_flag_is_left_alone() -> None:
         ],
         sides=("a", "b"),
     )
-    plan.clashes[0].field_unit = "m"
-    plan.clashes[0].field_decimals = 2
+    cast(Any, plan.clashes[0]).field_unit = "m"
+    cast(Any, plan.clashes[0]).field_decimals = 2
     box = rd.ReconcileDialog(plan, language="en")
     assert _texts(box)[:3] == ["hello", "true", "[1]"]
     assert box._manual_edit.placeholderText() == "m"
@@ -462,7 +462,7 @@ def test_a_stored_instant_without_an_offset_is_shown_as_written() -> None:
 
 def test_a_document_clash_names_the_section_of_its_paragraphs() -> None:
     plan = _suite_plan()
-    plan.clashes[1].heading = "Design loads"
+    cast(Any, plan.clashes[1]).heading = "Design loads"
     box = rd.ReconcileDialog(plan, language="en")
     assert box._list.item(1).text().startswith(
         "Document memoria, section Design loads, paragraphs 3 to 4"
