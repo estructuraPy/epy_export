@@ -99,6 +99,8 @@ def reg(monkeypatch: pytest.MonkeyPatch) -> FakeWinreg:
     monkeypatch.setitem(sys.modules, "winreg", fake)
     monkeypatch.setattr(sys, "platform", "win32")
     monkeypatch.setattr(sys, "frozen", False, raising=False)
+    # The real ``which`` follows the faked platform into Windows-only calls.
+    monkeypatch.setattr(shutil, "which", lambda name: None)
     return fake
 
 

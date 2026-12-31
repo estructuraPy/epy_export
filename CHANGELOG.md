@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- An identity whose licensed font is missing is shown disabled, naming the font, instead of stopping the whole appearance gallery (issue #1).
+- Tests that need Arial Narrow are skipped by name where it is absent, and the registry and base-href tests run outside Windows (issue #2).
 - `diagram_fence` writes the suite's one fence form, `diagram <kind>`.
 - The `.zepy` manifest keeps each leaf object on one line.
 - A custom theme left out of a catalogue is reported by name.

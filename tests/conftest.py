@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import os
 from collections.abc import Iterator
 from typing import TYPE_CHECKING
@@ -80,3 +81,36 @@ def qt_session_app() -> Iterator[QApplication]:
     app.processEvents()
     if existing is None and shiboken6.isValid(app):
         shiboken6.delete(app)
+
+
+@functools.cache
+def _arial_narrow_is_absent() -> bool:
+    """Whether the licensed font of the ``corporate`` identity is missing."""
+    from epy_export._core._styles import _door
+
+    try:
+        _door.resolve_fonts(_door.load_layout("corporate"))
+    except _door.door().AssetError as exc:
+        return "font_arial_narrow" in str(exc)
+    return False
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_runtest_makereport(item, call):
+    """Skip, by name, a test that stops at the absent Arial Narrow.
+
+    Only on a machine without the font, and only when the failure names it:
+    where the font is installed nothing is changed.
+    """
+    outcome = yield
+    report = outcome.get_result()
+    error = call.excinfo.value if call.excinfo else None
+    while error is not None and "font_arial_narrow" not in str(error):
+        error = error.__cause__
+    if report.failed and error is not None and _arial_narrow_is_absent():
+        report.outcome = "skipped"
+        report.longrepr = (
+            str(item.path),
+            item.location[1],
+            "Skipped: requires the licensed font Arial Narrow",
+        )

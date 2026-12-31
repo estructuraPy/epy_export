@@ -15,8 +15,7 @@ def test_base_href_names_the_directory_with_a_trailing_slash(tmp_path):
 
 def test_base_href_of_a_root_directory_is_not_given_a_second_slash(tmp_path):
     root = Path(tmp_path.anchor)
-    assert base_href(root).endswith('/">')
-    assert '//"' not in base_href(root)
+    assert base_href(root) == f'<base href="{root.as_uri()}">'
 
 
 def test_base_href_without_a_directory_is_empty():
