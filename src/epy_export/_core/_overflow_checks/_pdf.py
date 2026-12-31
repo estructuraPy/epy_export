@@ -283,12 +283,13 @@ def find_pdf_overflows(
                     continue
                 if reach is not None and layer == DECORATION_LAYER:
                     worst = _past_bleed(box, sheet, reach, slack)
-                elif frame is not None and layer == FRAME_LAYER:
-                    grown = _grown(content, sheet, frame)
-                    worst = _excess(box, sheet, grown, slack)
                 else:
                     bled = _bleeds(kind, box, sheet, slack)
-                    area = sheet if bled else content
+                    area = content
+                    if frame is not None and layer == FRAME_LAYER:
+                        area = _grown(content, sheet, frame)
+                    if bled:
+                        area = sheet
                     worst = _excess(box, sheet, area, slack)
                 if worst is None:
                     continue

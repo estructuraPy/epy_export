@@ -231,6 +231,12 @@ def test_a_frame_may_reach_only_so_far_past_the_content_area(
     assert [o.edge for o in _find(path, frame_reach_mm=5.0)] == edges
 
 
+def test_a_frame_flush_with_the_sheet_is_still_a_bleed(tmp_path: Path) -> None:
+    rule = _shape((0, 100, 210, 100.2), layer=FRAME_LAYER)
+    path = _pdf(tmp_path / "grid.pdf", rule)
+    assert _find(path, frame_reach_mm=2.0) == []
+
+
 def _clipped(
     clip_mm: tuple[float, float, float, float],
     line_mm: tuple[float, float, float, float],
