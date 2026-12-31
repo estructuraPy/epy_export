@@ -33,6 +33,7 @@ from epy_export._core._styles import _door
 __all__ = [
     "AXES",
     "CustomTile",
+    "IdentityUnavailableError",
     "FORMAT",
     "IDENTITY",
     "AppearanceError",
@@ -66,6 +67,10 @@ Point = tuple[float, float]
 
 class AppearanceError(ValueError):
     """An identity, a page format, a language or a declaration is unknown."""
+
+
+class IdentityUnavailableError(AppearanceError):
+    """A published identity whose licensed files are not on this machine."""
 
 
 @dataclass(frozen=True)
@@ -377,10 +382,17 @@ def identity_look(identity_id: str) -> IdentityLook:
 
     Raises:
         AppearanceError: If epy_docs does not publish the identity.
+        IdentityUnavailableError: Naming the font, when a font the identity
+            needs is not installed.
     """
     _known(IDENTITY, identity_id)
     layout = _door.load_layout(identity_id)
-    fonts = _door.resolve_fonts(layout)
+    try:
+        fonts = _door.resolve_fonts(layout)
+    except _door.door().AssetError as exc:
+        raise IdentityUnavailableError(
+            f"identity {identity_id!r}: {exc}"
+        ) from exc
     files = {
         role: fonts.roles[role].faces[fonts.roles[role].weight]
         for role in FONT_ROLES

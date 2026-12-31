@@ -498,6 +498,7 @@ def identity_thumbnail(
 
     Raises:
         AppearanceError: If epy_docs does not publish the identity.
+        IdentityUnavailableError: If a font the identity needs is missing.
     """
     return draw_identity(_look.identity_look(identity), size)
 

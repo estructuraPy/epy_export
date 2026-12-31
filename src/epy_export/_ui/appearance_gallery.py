@@ -24,6 +24,7 @@ from epy_export._core._styles._appearance import (
     AXES,
     AppearanceError,
     CustomTile,
+    IdentityUnavailableError,
 )
 from epy_export._ui._thumbnails import (
     FORMAT_THUMBNAIL,
@@ -37,6 +38,7 @@ __all__ = ["AppearanceGallery"]
 
 ID_ROLE = int(Qt.ItemDataRole.UserRole)
 SPACING = 12
+_UNAVAILABLE = {"en": "unavailable", "es": "no disponible"}
 
 _IDS: dict[str, Callable[[], tuple[str, ...]]] = {
     "identity": _look.identity_ids,
@@ -132,18 +134,32 @@ class AppearanceGallery(QListWidget):
                 f"label for {stray[0]!r}, which the gallery does not show"
             )
         for item_id in published:
-            self._add(
+            self._add_drawn(
                 item_id,
                 renamed.get(item_id, _look.label(axis, item_id, language)),
-                QIcon(_THUMBNAILS[axis](item_id, thumb)),
+                lambda item_id=item_id: _THUMBNAILS[axis](item_id, thumb),
+                thumb,
+                language,
             )
         for tile in custom:
-            self._add(
+            self._add_drawn(
                 tile.tile_id,
                 renamed.get(tile.tile_id, tile.label),
-                QIcon(custom_thumbnail(tile, thumb)),
+                lambda tile=tile: custom_thumbnail(tile, thumb),
+                thumb,
+                language,
             )
-        self.setCurrentRow(0)
+        enabled = Qt.ItemFlag.ItemIsEnabled
+        self.setCurrentRow(
+            next(
+                (
+                    row
+                    for row in range(self.count())
+                    if self.item(row).flags() & enabled
+                ),
+                0,
+            )
+        )
         if current_id is not None:
             self.set_current_id(current_id)
         self.currentItemChanged.connect(self._emit_chosen)
@@ -176,6 +192,33 @@ class AppearanceGallery(QListWidget):
                 f"current_id {current_id!r} is outside ids {list(shown)}"
             )
         return shown
+
+    def _add_drawn(
+        self,
+        item_id: str,
+        text: str,
+        draw: Callable[[], QPixmap],
+        size: QSize,
+        language: str,
+    ) -> None:
+        """Add one tile; one that cannot be drawn is shown disabled.
+
+        The disabled tile says so under its name and its tooltip names what
+        is missing, so one absent font does not take the gallery down.
+        """
+        try:
+            icon = QIcon(draw())
+        except IdentityUnavailableError as exc:
+            blank = QPixmap(size)
+            blank.fill(Qt.GlobalColor.lightGray)
+            self._add(
+                item_id, f"{text}\n({_UNAVAILABLE[language]})", QIcon(blank)
+            )
+            item = self.item(self.count() - 1)
+            item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEnabled)
+            item.setToolTip(str(exc))
+            return
+        self._add(item_id, text, icon)
 
     def _add(self, item_id: str, text: str, icon: QIcon) -> None:
         item = QListWidgetItem(text)

@@ -198,3 +198,26 @@ def test_ids_refuses_empty_unknown_and_hidden_current() -> None:
         AppearanceGallery(
             "format", ids=[catalogue[0]], current_id=catalogue[1]
         )
+
+
+def test_an_identity_without_its_font_is_shown_disabled(monkeypatch) -> None:
+    """epy_export#1: one missing licensed font must not stop the gallery."""
+    from epy_export._core._styles import _door
+
+    missing = _door.load_layout("corporate")
+    resolve = _door.resolve_fonts
+
+    def fake(layout):
+        if layout == missing:
+            raise _door.asset_error("font 'font_arial_narrow' is not bundled")
+        return resolve(layout)
+
+    monkeypatch.setattr(_door, "resolve_fonts", fake)
+    gallery = AppearanceGallery(
+        "identity", language="es", ids=["corporate", "academic"]
+    )
+    broken = gallery.item(gallery.ids().index("corporate"))
+    assert not broken.flags() & Qt.ItemFlag.ItemIsEnabled
+    assert "no disponible" in broken.text()
+    assert "font_arial_narrow" in broken.toolTip()
+    assert gallery.current_id() == "academic"
