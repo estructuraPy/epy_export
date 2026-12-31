@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A vector path is measured where its clipping path lets it show.
+- A line of text that reaches the edge of its area is measured by the ink of its glyphs: a large initial without a descender is no longer refused for one.
 
 ### Fixed
 

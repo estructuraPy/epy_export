@@ -18,7 +18,8 @@ never exempt.
 
 from __future__ import annotations
 
-from collections.abc import Collection, Iterator
+import functools
+from collections.abc import Callable, Collection, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -47,13 +48,18 @@ _DESCENT = 0.2
 """Vertical extent of a text line as fractions of its size, from the
 baseline. The font's declared ascender box is taller than its ink and
 would report every first line of a page."""
+_DEEPEST = 0.35
+"""No descender reaches further below the baseline: a line that would cross
+with one this deep has its real ink measured."""
 _EXCERPT = 60
 _WHITE = 0.999
 
 _Box = tuple[float, float, float, float]
 
 
-def _text_elements(page: Any, fitz: Any) -> Iterator[tuple[str, str, _Box]]:
+def _text_elements(
+    page: Any, fitz: Any
+) -> Iterator[tuple[str, str, _Box, tuple[float, ...] | None]]:
     """Yield every visible text span, including what lies off the sheet."""
     flags = fitz.TEXT_PRESERVE_WHITESPACE | fitz.TEXT_PRESERVE_LIGATURES
     for block in page.get_text("dict", flags=flags)["blocks"]:
@@ -64,11 +70,66 @@ def _text_elements(page: Any, fitz: Any) -> Iterator[tuple[str, str, _Box]]:
                 if not text:
                     continue
                 x0, y0, x1, y1 = span["bbox"]
+                line_of_text = None
                 if upright:
                     baseline = span["origin"][1]
                     y0 = baseline - _CAP_HEIGHT * span["size"]
-                    y1 = baseline + _DESCENT * span["size"]
-                yield "text", text[:_EXCERPT], (x0, y0, x1, y1)
+                    y1 = baseline + _DEEPEST * span["size"]
+                    line_of_text = (x0, x1, baseline, span["size"])
+                yield "text", text[:_EXCERPT], (x0, y0, x1, y1), line_of_text
+
+
+def _font_key(name: str) -> str:
+    """Return a font name as the two lists of a page can be matched by."""
+    return name.split("+")[-1].replace(" ", "").replace("-", "").casefold()
+
+
+def _ink_reader(
+    page: Any, fitz: Any
+) -> Callable[[tuple[float, float, float, float]], float | None]:
+    """Return the reader of the lowest ink of a line of text on ``page``.
+
+    The reader takes ``(x0, x1, baseline, size)`` of a line, in points, and
+    returns the ordinate its glyphs really reach, or ``None`` when no glyph
+    of it has an outline to measure (a font that is not embedded). The fonts
+    and the glyphs of the page are read once, when first asked for.
+    """
+    mupdf = fitz.mupdf
+    identity = mupdf.FzMatrix()
+
+    @functools.cache
+    def glyphs() -> list[tuple[Any, float, float, int]]:
+        fonts = {}
+        for entry in page.get_fonts(full=True):
+            buffer = page.parent.extract_font(entry[0])[3]
+            if buffer:
+                fonts[_font_key(entry[3])] = fitz.Font(fontbuffer=buffer)
+        found = []
+        for trace in page.get_texttrace():
+            font = fonts.get(_font_key(trace["font"]))
+            if font is not None:
+                for _, glyph, origin, _ in trace["chars"]:
+                    found.append((font, trace["size"], origin, glyph))
+        return found
+
+    def lowest(line: tuple[float, float, float, float]) -> float | None:
+        x0, x1, baseline, size = line
+        depths = []
+        for font, traced, origin, glyph in glyphs():
+            if abs(traced - size) > 0.01 or abs(origin[1] - baseline) > 0.01:
+                continue
+            if not x0 - 0.5 <= origin[0] <= x1:
+                continue
+            outline = mupdf.fz_outline_glyph(font.this, glyph, identity)
+            path = outline.m_internal
+            box = path and mupdf.ll_fz_bound_path(
+                path, None, identity.internal()
+            )
+            if box and box.y0 <= box.y1:  # a space has no ink
+                depths.append(baseline - box.y0 * size)
+        return max(depths, default=None)
+
+    return lowest
 
 
 def _painted(path: dict[str, Any]) -> bool:
@@ -120,25 +181,30 @@ def _paths(page: Any, fitz: Any) -> Iterator[tuple[dict[str, Any], Any]]:
 
 def _elements(
     page: Any, fitz: Any
-) -> Iterator[tuple[str, str, _Box, str]]:
-    """Yield ``(kind, excerpt, box, layer)`` of everything on ``page``."""
-    for kind, excerpt, box in _text_elements(page, fitz):
-        yield kind, excerpt, box, ""
+) -> Iterator[tuple[str, str, _Box, str, tuple[float, ...] | None]]:
+    """Yield ``(kind, excerpt, box, layer, line)`` of everything on ``page``.
+
+    ``line`` is ``(x0, x1, baseline, size)`` of an upright line of text,
+    whose box is still to be measured, and ``None`` for everything else.
+    """
+    for kind, excerpt, box, line in _text_elements(page, fitz):
+        yield kind, excerpt, box, "", line
     for info in page.get_image_info():
         excerpt = f"{info['width']} x {info['height']} px"
         x0, y0, x1, y1 = info["bbox"]
-        yield "image", excerpt, (x0, y0, x1, y1), ""
+        yield "image", excerpt, (x0, y0, x1, y1), "", None
     for path, shown in _paths(page, fitz):
         x0, y0, x1, y1 = shown
         excerpt = (
             f"{(x1 - x0) * _MM_PER_PT:.0f} x {(y1 - y0) * _MM_PER_PT:.0f} mm"
         )
-        yield "drawing", excerpt, (x0, y0, x1, y1), path.get("layer") or ""
+        layer = path.get("layer") or ""
+        yield "drawing", excerpt, (x0, y0, x1, y1), layer, None
     for annot in page.annots():
         content = annot.info.get("content", "")[:_EXCERPT]
         rect = annot.rect
         box = (rect.x0, rect.y0, rect.x1, rect.y1)
-        yield "annotation", content, box, ""
+        yield "annotation", content, box, "", None
 
 
 def _is_background(kind: str, box: _Box, sheet: _Box, slack: float) -> bool:
@@ -278,7 +344,8 @@ def find_pdf_overflows(
             content = (left, top, width - right, height - bottom)
             if number in bleed_pages:
                 content = sheet
-            for kind, excerpt, box, layer in _elements(page, pymupdf):
+            lowest_ink = _ink_reader(page, pymupdf)
+            for kind, excerpt, box, layer, line in _elements(page, pymupdf):
                 if _is_background(kind, box, sheet, slack):
                     continue
                 if reach is not None and layer == DECORATION_LAYER:
@@ -291,6 +358,12 @@ def find_pdf_overflows(
                     if bled:
                         area = sheet
                     worst = _excess(box, sheet, area, slack)
+                    if worst is not None and line is not None:
+                        ink = lowest_ink(line)
+                        if ink is None:
+                            ink = line[2] + _DESCENT * line[3]
+                        box = (box[0], box[1], box[2], ink)
+                        worst = _excess(box, sheet, area, slack)
                 if worst is None:
                     continue
                 edge, points = worst

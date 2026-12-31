@@ -176,7 +176,7 @@ def _shape(
 
 
 def test_tagged_page_art_may_reach_its_declared_bleed(tmp_path: Path) -> None:
-    art = _shape((-7, -7, 120, 60), layer=DECORATION_LAYER)
+    art = _shape((-7, -5, 120, 60), layer=DECORATION_LAYER)
     path = _pdf(tmp_path / "art.pdf", art)
     assert _find(path, decoration_bleed_mm=8.0) == []
     assert [o.edge for o in _find(path, decoration_bleed_mm=2.0)] == ["left"]
@@ -273,3 +273,66 @@ def test_a_clipping_path_past_the_area_hides_nothing(tmp_path: Path) -> None:
 def test_a_path_wholly_outside_its_clip_is_dropped(tmp_path: Path) -> None:
     rule = _clipped((40, 40, 80, 80), (-60, 100, -20, 100))
     assert _find(_pdf(tmp_path / "gone.pdf", rule)) == []
+
+
+def _initial(letter: str, *, embedded: bool = True) -> Callable[[Any], object]:
+    """A large initial set on the bottom line of the content area (277 mm)."""
+
+    def draw(page: Any) -> None:
+        name = "helv"
+        if embedded:
+            name = "initial"
+            page.insert_font(name, fontbuffer=pymupdf.Font("helv").buffer)
+        at = (60 * _PT, 277 * _PT)
+        page.insert_text(at, letter, fontsize=120, fontname=name)
+
+    return draw
+
+
+def test_a_letter_without_a_descender_ends_on_its_baseline(
+    tmp_path: Path,
+) -> None:
+    path = _pdf(tmp_path / "b.pdf", _initial("B"))
+    assert _find(path) == []
+
+
+@pytest.mark.parametrize("letter", ["Q", "p"])
+def test_the_descender_of_a_glyph_past_the_margin_is_refused(
+    tmp_path: Path, letter: str
+) -> None:
+    path = _pdf(tmp_path / "q.pdf", _initial(letter))
+    assert [(o.kind, o.edge) for o in _find(path)] == [("text", "bottom")]
+
+
+def test_a_font_without_outlines_is_held_to_the_usual_descent(
+    tmp_path: Path,
+) -> None:
+    path = _pdf(tmp_path / "base14.pdf", _initial("B", embedded=False))
+    assert [o.edge for o in _find(path)] == ["bottom"]
+
+
+def test_the_ink_of_one_line_is_read_among_the_others_of_the_page(
+    tmp_path: Path,
+) -> None:
+    """Spaces have no ink, and other lines and sizes are not this one."""
+
+    def draw(page: Any) -> None:
+        _initial("B B")(page)
+        f = "initial"
+        page.insert_text((150 * _PT, 277 * _PT), "Q", fontsize=40, fontname=f)
+        page.insert_text((60 * _PT, 100 * _PT), "p", fontsize=120, fontname=f)
+        page.insert_text((175 * _PT, 277 * _PT), "Q", fontsize=120, fontname=f)
+
+    found = _find(_pdf(tmp_path / "lines.pdf", draw))
+    assert {o.excerpt for o in found} == {"Q"}
+
+
+def test_a_clip_ends_with_the_group_of_drawings_that_set_it(
+    tmp_path: Path,
+) -> None:
+    def after(page: Any) -> None:
+        _clipped((40, 40, 80, 80), (50, 60, 70, 60))(page)
+        _shape((100, 100, 205, 100.4))(page)
+
+    found = _find(_pdf(tmp_path / "after.pdf", after))
+    assert [o.edge for o in found] == ["right"]
