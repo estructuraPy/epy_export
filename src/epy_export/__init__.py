@@ -91,7 +91,7 @@ from .epy_suite_connect._contracts._engine import (
 )
 from .epy_suite_connect._data._catalog import ENGINES, engine, engine_ids
 
-__version__ = "0.6.0"
+__version__ = "0.7.0"
 __author__ = "Ing. Angel Navarro-Mora M.Sc."
 
 if TYPE_CHECKING:

@@ -117,6 +117,8 @@ from epy_export._core._markdown_writers._snippets import (
     template as snippet_template,
 )
 from epy_export._core._overflow_checks import (
+    DECORATION_LAYER,
+    FRAME_LAYER,
     LayoutOverflowError,
     Overflow,
     dom_fit_script,
@@ -444,6 +446,8 @@ __all__ = [
     "fit_dom_elements",
     "require_latex_fits",
     "find_latex_overflows",
+    "DECORATION_LAYER",
+    "FRAME_LAYER",
     "find_pdf_overflows",
     "require_dom_fits",
     "require_pdf_fits",

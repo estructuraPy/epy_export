@@ -18,11 +18,15 @@ from epy_export._core._overflow_checks._model import (
     Overflow,
 )
 from epy_export._core._overflow_checks._pdf import (
+    DECORATION_LAYER,
+    FRAME_LAYER,
     find_pdf_overflows,
     require_pdf_fits,
 )
 
 __all__ = [
+    "DECORATION_LAYER",
+    "FRAME_LAYER",
     "LayoutOverflowError",
     "Overflow",
     "dom_fit_script",

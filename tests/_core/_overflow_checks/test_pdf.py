@@ -10,6 +10,8 @@ import pymupdf
 import pytest
 
 from epy_export.epy_suite_connect import (
+    DECORATION_LAYER,
+    FRAME_LAYER,
     LayoutOverflowError,
     find_pdf_overflows,
     require_pdf_fits,
@@ -160,3 +162,108 @@ def test_a_shape_flush_with_the_sheet_edge_is_a_declared_bleed(
 ) -> None:
     path = _pdf(tmp_path / "stripe.pdf", _image((0, 50, 60, 200)))
     assert _find(path) == []
+
+
+def _shape(
+    box_mm: tuple[float, float, float, float], *, layer: str = ""
+) -> Callable[[Any], object]:
+    def draw(page: Any) -> None:
+        oc = page.parent.add_ocg(layer) if layer else 0
+        rect = pymupdf.Rect(*(value * _PT for value in box_mm))
+        page.draw_rect(rect, color=(0, 0, 0), width=0.3, oc=oc)
+
+    return draw
+
+
+def test_tagged_page_art_may_reach_its_declared_bleed(tmp_path: Path) -> None:
+    art = _shape((-7, -7, 120, 60), layer=DECORATION_LAYER)
+    path = _pdf(tmp_path / "art.pdf", art)
+    assert _find(path, decoration_bleed_mm=8.0) == []
+    assert [o.edge for o in _find(path, decoration_bleed_mm=2.0)] == ["left"]
+
+
+def test_tagged_page_art_without_a_declared_bleed_is_content(
+    tmp_path: Path,
+) -> None:
+    art = _shape((10, 100, 120, 130), layer=DECORATION_LAYER)
+    path = _pdf(tmp_path / "undeclared.pdf", art)
+    assert [o.kind for o in _find(path)] == ["drawing"]
+
+
+@pytest.mark.parametrize(
+    "draw",
+    [
+        _shape((100, 100, 240, 100.4)),
+        _shape((10, 100, 190, 180), layer="chart"),
+        _image((100, 100, 230, 150)),
+        _text(150, 100, "w" * 40),
+    ],
+    ids=["table-rule", "chart", "picture", "text"],
+)
+def test_a_declared_bleed_exempts_only_the_page_art(
+    tmp_path: Path, draw: Callable[[Any], object]
+) -> None:
+    path = _pdf(tmp_path / "content.pdf", draw)
+    with pytest.raises(LayoutOverflowError):
+        require_pdf_fits(
+            path,
+            margins_mm=_MARGINS,
+            two_sided=False,
+            decoration_bleed_mm=200.0,
+        )
+
+
+@pytest.mark.parametrize(
+    ("box_mm", "edges"),
+    [
+        ((27, 15, 200, 280), []),
+        ((27, 100, 120, 288), ["bottom"]),
+        ((-5, 100, 120, 130), ["left"]),
+    ],
+    ids=["within-reach", "into-the-footer", "off-sheet"],
+)
+def test_a_frame_may_reach_only_so_far_past_the_content_area(
+    tmp_path: Path,
+    box_mm: tuple[float, float, float, float],
+    edges: list[str],
+) -> None:
+    path = _pdf(tmp_path / "frame.pdf", _shape(box_mm, layer=FRAME_LAYER))
+    assert [o.edge for o in _find(path, frame_reach_mm=5.0)] == edges
+
+
+def _clipped(
+    clip_mm: tuple[float, float, float, float],
+    line_mm: tuple[float, float, float, float],
+) -> Callable[[Any], object]:
+    """A rule drawn under a rectangular clipping path, in PDF operators."""
+
+    def draw(page: Any) -> None:
+        height = page.rect.height
+        x0, y0, x1, y1 = (value * _PT for value in clip_mm)
+        a, b, c, d = (value * _PT for value in line_mm)
+        stream = (
+            f"q {x0} {height - y1} {x1 - x0} {y1 - y0} re W n "
+            f"{a} {height - b} m {c} {height - d} l S Q"
+        )
+        page.draw_line((0, 0), (0, 0), stroke_opacity=0)
+        document = page.parent
+        xref = page.get_contents()[0]
+        document.update_stream(xref, stream.encode())
+
+    return draw
+
+
+def test_what_a_clipping_path_hides_is_not_measured(tmp_path: Path) -> None:
+    rule = _clipped((40, 40, 180, 200), (-80, 100, 300, 120))
+    assert _find(_pdf(tmp_path / "cut.pdf", rule)) == []
+
+
+def test_a_clipping_path_past_the_area_hides_nothing(tmp_path: Path) -> None:
+    rule = _clipped((0, 40, 210, 200), (100, 100, 204, 100))
+    found = _find(_pdf(tmp_path / "shown.pdf", rule))
+    assert [(o.kind, o.edge) for o in found] == [("drawing", "right")]
+
+
+def test_a_path_wholly_outside_its_clip_is_dropped(tmp_path: Path) -> None:
+    rule = _clipped((40, 40, 80, 80), (-60, 100, -20, 100))
+    assert _find(_pdf(tmp_path / "gone.pdf", rule)) == []

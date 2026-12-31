@@ -6,6 +6,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.0] — 2026-12-31
+
+### Added
+
+- The PDF guard takes `decoration_bleed_mm`: vector page art tagged with the `DECORATION_LAYER` optional content layer may reach that far past the sheet. Text, pictures and untagged vector content stay held to the content area (epy_docs issue #10).
+- `frame_reach_mm`: art tagged with `FRAME_LAYER` (panel frames, hand drawn rules) may reach that far past the content area, never off the sheet.
+
+### Changed
+
+- A vector path is measured where its clipping path lets it show.
+
 ### Fixed
 
 - An identity whose licensed font is missing is shown disabled, naming the font, instead of stopping the whole appearance gallery (issue #1).
