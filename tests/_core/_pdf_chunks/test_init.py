@@ -152,3 +152,34 @@ def test_parts_are_joined_with_their_links_and_bookmarks(
         assert [link.get("page") for link in forward] == [2, None]
         assert forward[1]["uri"] == "https://example.org/"
         assert [link["page"] for link in joined[2].get_links()] == [1]
+
+
+def test_headings_that_are_not_counted_or_cannot_be_bookmarked() -> None:
+    unnumbered = (
+        '<section id="pre" class="level1 unnumbered">'
+        '<h1 class="unnumbered">Preface</h1></section>\n'
+    )
+    document = split_document(
+        _document(unnumbered, "<h2>no id</h2>", _section("a")),
+        target_chars=10,
+    )
+    assert [chunk.headings for chunk in document.chunks] == [0, 0]
+    assert [ident for _, _, ident in document.outline] == ["pre", "a"]
+
+
+def test_a_destination_without_a_page_and_an_empty_outline_are_left_out(
+    tmp_path: Path,
+) -> None:
+    part = tmp_path / "a.pdf"
+    _part(part, 1, anchor="one", links=[])
+    with fitz.open(part) as document:
+        catalog = document.pdf_catalog()
+        dests = int(document.xref_get_key(catalog, "Dests")[1].split()[0])
+        held = document.xref_object(dests, compressed=True)
+        nowhere = held.replace(">>", "/lost[999 0 R/XYZ 0 700 0]>>")
+        document.update_object(dests, nowhere)
+        document.saveIncr()
+    out = tmp_path / "out.pdf"
+    assert join_chunks([(part, 0)], out, []) == {"one": 1}
+    with fitz.open(out) as joined:
+        assert joined.get_toc() == []
