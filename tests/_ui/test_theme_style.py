@@ -33,7 +33,7 @@ def suite_theme() -> dict[str, object]:
                 "code_fallback": "monospace",
             },
             "scales": _scales(),
-            "heading_color": "#33415c",
+            "heading_color": "#123456",
             "mark_color": "#b08d57",
         },
         "callouts": {
@@ -51,10 +51,10 @@ def papers_theme() -> dict[str, object]:
             "page": {
                 "background": [255, 255, 255],
                 "text": [26, 26, 26],
-                "header_color": [51, 65, 92],
+                "header_color": [18, 52, 86],
             },
             "code": {"background": [245, 245, 245], "text": [26, 26, 26]},
-            "colors": {"primary": [51, 65, 92]},
+            "colors": {"primary": [18, 52, 86]},
         },
     }
 
@@ -84,7 +84,7 @@ def test_a_suite_theme_file_loads_unchanged(themes_dir: Path) -> None:
     assert theme.typography["fonts"]["text"] == "Calibri"
     assert theme.typography["fonts"]["code_fallback"] == "monospace"
     assert theme.typography["scales"]["h1"] == {"size": 12.0, "weight": 700}
-    assert theme.typography["heading_color"] == "#33415c"
+    assert theme.typography["heading_color"] == "#123456"
     assert theme.typography["mark_color"] == "#b08d57"
     assert theme.callouts["note"] == {"bg": "#eaf2fb", "border": "#2f6fbf"}
     assert _theme.theme_palette("suite-sample") == theme.palette

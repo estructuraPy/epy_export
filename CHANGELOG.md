@@ -6,6 +6,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** `ORGANIZATION`, the organisation every application stores its settings under, is `ePy Suite`. Settings saved under a previous name are not read.
+- The `corporate` application palette is a neutral slate.
+
 ### Fixed
 
 - The style registry names the page-art keys of epy_docs (`decorations.art_bleed_mm`, `art_reach_mm`, `art_fixed_sides`), so the `creative` and `handwritten` identities are no longer refused; a test fails when a published layout declares an unregistered key.
