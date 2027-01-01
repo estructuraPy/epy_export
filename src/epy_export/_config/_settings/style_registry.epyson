@@ -1,6 +1,6 @@
 {
   "setting_id": "style_registry",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Registry of the layout key paths engine X reads, defers to a later stage, or ignores as metadata. Every leaf of a layout must match exactly one entry, so a key added to the layout schema cannot be dropped silently. A consumed entry names its reader: the stylesheet translator ('style', the default), the decoration drawer ('decorations') or the composition rules ('composition': a key the identity door merges into the composed style of a flow format, named by its 'via' path).",
   "audit_status": "n_a",
   "audit_notes": "Bookkeeping of which layout keys the engine reads. Path syntax: dot-separated segments, * matches one segment, a trailing ** matches one or more. A deferred entry is a key the layout declares and this engine does not yet draw; its reason names why and its stage names when.",
@@ -125,6 +125,9 @@
   ],
   "redundant": [
     {"path": "handwriting.**", "reason": "restates which roles use the handwriting font; engine X derives that from fonts.*"},
-    {"path": "tables.keep_with_heading", "reason": "opt-in table placement of the LaTeX engine (epy_docs): a table is kept with its heading by the LaTeX float rules; the CSS engine X has no such placement and does not apply it"}
+    {"path": "tables.keep_with_heading", "reason": "opt-in table placement of the LaTeX engine (epy_docs): a table is kept with its heading by the LaTeX float rules; the CSS engine X has no such placement and does not apply it"},
+    {"path": "decorations.art_bleed_mm", "reason": "how far past the sheet the page art of the LaTeX engine (epy_docs) may go before its overflow guard refuses it; engine X clips page art at the sheet"},
+    {"path": "decorations.art_reach_mm", "reason": "how far past the text block the framed page art of the LaTeX engine (epy_docs) may reach before its overflow guard refuses it; engine X clips page art at the sheet"},
+    {"path": "decorations.art_fixed_sides", "reason": "keeps the margins of a LaTeX (epy_docs) book on the side of its page art instead of mirroring them; the sheets of engine X do not mirror"}
   ]
 }

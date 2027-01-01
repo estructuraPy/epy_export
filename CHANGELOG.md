@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The style registry names the page-art keys of epy_docs (`decorations.art_bleed_mm`, `art_reach_mm`, `art_fixed_sides`), so the `creative` and `handwritten` identities are no longer refused; a test fails when a published layout declares an unregistered key.
 - - The PDF guard decides a line of text by the ink of its glyphs on all four sides and in any writing direction: a rotated or tall-fonted title inside its area is no longer refused for the font's declared box.
 
 ## [0.7.0] — 2026-12-31

@@ -11,6 +11,7 @@ import pytest
 from epy_export._core._loaders import SETTINGS
 from epy_export._core._styles import _registry
 from epy_export._core._styles._door import door
+from epy_export._core._styles._identity_css import identity_css, identity_ids
 
 from ._support import LAYOUT_IDS
 
@@ -305,3 +306,24 @@ def test_the_latex_only_table_placement_is_accounted_for_not_ignored() -> None:
     entries = _registry.registry().group("redundant")
     entry = next(e for e in entries if e.path == "tables.keep_with_heading")
     assert "LaTeX" in entry.note and "engine X" in entry.note
+
+
+def test_every_style_key_epy_docs_declares_is_registered() -> None:
+    # Both engines read one layout catalogue: a key epy_docs adds without an
+    # entry here breaks every app that styles itself with that layout.
+    unknown = {
+        (layout_id, path)
+        for layout_id in door().list_layout_ids()
+        for path in _registry.leaf_paths(door().load_layout(layout_id))
+        if _registry.classify(path) is None
+    }
+
+    assert unknown == set()
+
+
+def test_every_identity_composes_with_every_format_epy_docs_publishes() -> (
+    None
+):
+    for identity_id in identity_ids():
+        for format_id in (None, *door().list_document_profile_ids()):
+            assert identity_css(identity_id, format_id)
