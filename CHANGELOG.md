@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- - The PDF guard decides a line of text by the ink of its glyphs on all four sides and in any writing direction: a rotated or tall-fonted title inside its area is no longer refused for the font's declared box.
+
 ## [0.7.0] — 2026-12-31
 
 ### Added

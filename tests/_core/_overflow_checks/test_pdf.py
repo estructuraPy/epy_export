@@ -336,3 +336,50 @@ def test_a_clip_ends_with_the_group_of_drawings_that_set_it(
 
     found = _find(_pdf(tmp_path / "after.pdf", after))
     assert [o.edge for o in found] == ["right"]
+
+
+def _title(angle: float, x: float, y: float) -> Callable[[Any], object]:
+    """A large title whose baseline starts at ``(x, y)`` mm, turned."""
+
+    def draw(page: Any) -> None:
+        page.insert_font("title", fontbuffer=pymupdf.Font("helv").buffer)
+        at = pymupdf.Point(x * _PT, y * _PT)
+        turn = (at, pymupdf.Matrix(angle))
+        page.insert_text(at, "Atlp", fontsize=48, fontname="title", morph=turn)
+
+    return draw
+
+
+def _inked(path: Path) -> tuple[float, float, float, float]:
+    """The box in mm of the dark pixels of the first page, as rendered."""
+    with pymupdf.open(path) as document:
+        pixmap = document[0].get_pixmap(dpi=254, colorspace=pymupdf.csGRAY)
+    mask = bytes(value < 128 for value in range(256))
+    samples = pixmap.samples
+    across: list[int] = []
+    down: list[int] = []
+    for y in range(pixmap.height):
+        start = y * pixmap.stride
+        row = samples[start : start + pixmap.width].translate(mask)
+        first = row.find(1)
+        if first >= 0:
+            across += (first, row.rfind(1))
+            down.append(y)
+    return min(across) / 10, down[0] / 10, max(across) / 10, down[-1] / 10
+
+
+@pytest.mark.parametrize("past", [-0.4, 1.5], ids=["inside", "past"])
+@pytest.mark.parametrize("edge", ["left", "top", "right", "bottom"])
+@pytest.mark.parametrize("angle", [0, 90, -90, 180, 4, -4])
+def test_a_title_in_any_direction_is_held_by_its_ink(
+    tmp_path: Path, angle: float, edge: str, past: float
+) -> None:
+    """The rendered ink, not the font's box, decides on every side."""
+    probe = _inked(_pdf(tmp_path / "probe.pdf", _title(angle, 105, 150)))
+    side = ("left", "top", "right", "bottom").index(edge)
+    limit = (30.0, 20.0, 195.0, 277.0)[side]
+    at = [105.0, 150.0]
+    at[side % 2] += limit + (past if side > 1 else -past) - probe[side]
+    path = _pdf(tmp_path / "title.pdf", _title(angle, *at))
+    found = [(o.kind, o.edge) for o in _find(path)]
+    assert found == ([("text", edge)] if past > 0 else [])

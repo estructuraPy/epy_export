@@ -21,7 +21,7 @@ from __future__ import annotations
 import functools
 from collections.abc import Callable, Collection, Iterator
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 from epy_export._core._overflow_checks._model import (
     LayoutOverflowError,
@@ -45,38 +45,59 @@ _TOLERANCE_MM = 0.7
 """Measurement tolerance: a stroke's half width and a glyph's side bearing."""
 _CAP_HEIGHT = 0.7
 _DESCENT = 0.2
-"""Vertical extent of a text line as fractions of its size, from the
-baseline. The font's declared ascender box is taller than its ink and
-would report every first line of a page."""
 _DEEPEST = 0.35
-"""No descender reaches further below the baseline: a line that would cross
-with one this deep has its real ink measured."""
+"""Extent of a line as fractions of its size, from the baseline. A line is
+first boxed generously (the font's ascender, ``_DEEPEST`` below); when that
+box crosses its area the ink of the glyphs decides. A font with no outline
+to read is taken as ``_CAP_HEIGHT`` above and ``_DESCENT`` below, because
+the declared ascender box is taller than the ink and would report every
+first line of a page."""
+_ON_BASELINE = 0.05
+"""Points a glyph origin may be off the baseline of its line."""
 _EXCERPT = 60
 _WHITE = 0.999
 
 _Box = tuple[float, float, float, float]
 
 
+class _Line(NamedTuple):
+    """A line of text whose box is still to be measured by its ink."""
+
+    origin: tuple[float, float]
+    direction: tuple[float, float]
+    size: float
+    font_box: _Box
+    unread: _Box
+    """The box the line takes when no glyph of it has an outline."""
+
+
 def _text_elements(
     page: Any, fitz: Any
-) -> Iterator[tuple[str, str, _Box, tuple[float, ...] | None]]:
+) -> Iterator[tuple[str, str, _Box, _Line]]:
     """Yield every visible text span, including what lies off the sheet."""
     flags = fitz.TEXT_PRESERVE_WHITESPACE | fitz.TEXT_PRESERVE_LIGATURES
     for block in page.get_text("dict", flags=flags)["blocks"]:
         for line in block.get("lines", ()):
-            upright = abs(line["dir"][1]) < 1e-3 and line["dir"][0] > 0
+            direction = tuple(line["dir"])
+            upright = abs(direction[1]) < 1e-3 and direction[0] > 0
             for span in line["spans"]:
                 text = span["text"].strip()
                 if not text:
                     continue
-                x0, y0, x1, y1 = span["bbox"]
-                line_of_text = None
+                x0, y0, x1, y1 = font_box = tuple(span["bbox"])
+                size = span["size"]
+                box = unread = font_box
                 if upright:
                     baseline = span["origin"][1]
-                    y0 = baseline - _CAP_HEIGHT * span["size"]
-                    y1 = baseline + _DEEPEST * span["size"]
-                    line_of_text = (x0, x1, baseline, span["size"])
-                yield "text", text[:_EXCERPT], (x0, y0, x1, y1), line_of_text
+                    cap = baseline - _CAP_HEIGHT * size
+                    box = (x0, min(y0, cap), x1, baseline + _DEEPEST * size)
+                    unread = (x0, cap, x1, baseline + _DESCENT * size)
+                yield (
+                    "text",
+                    text[:_EXCERPT],
+                    box,
+                    _Line(span["origin"], direction, size, font_box, unread),
+                )
 
 
 def _font_key(name: str) -> str:
@@ -84,13 +105,11 @@ def _font_key(name: str) -> str:
     return name.split("+")[-1].replace(" ", "").replace("-", "").casefold()
 
 
-def _ink_reader(
-    page: Any, fitz: Any
-) -> Callable[[tuple[float, float, float, float]], float | None]:
-    """Return the reader of the lowest ink of a line of text on ``page``.
+def _ink_reader(page: Any, fitz: Any) -> Callable[[_Line], _Box | None]:
+    """Return the reader of the box of the ink of a line of text on ``page``.
 
-    The reader takes ``(x0, x1, baseline, size)`` of a line, in points, and
-    returns the ordinate its glyphs really reach, or ``None`` when no glyph
+    The reader returns ``(x0, y0, x1, y1)`` around the outlines the glyphs of
+    a line really draw, in any writing direction, or ``None`` when no glyph
     of it has an outline to measure (a font that is not embedded). The fonts
     and the glyphs of the page are read once, when first asked for.
     """
@@ -112,24 +131,45 @@ def _ink_reader(
                     found.append((font, trace["size"], origin, glyph))
         return found
 
-    def lowest(line: tuple[float, float, float, float]) -> float | None:
-        x0, x1, baseline, size = line
-        depths = []
+    def measured(line: _Line) -> _Box | None:
+        (x, y), (along_x, along_y), size = (
+            line.origin,
+            line.direction,
+            line.size,
+        )
+        x0, y0, x1, y1 = line.font_box
+        across: list[float] = []
+        down: list[float] = []
         for font, traced, origin, glyph in glyphs():
-            if abs(traced - size) > 0.01 or abs(origin[1] - baseline) > 0.01:
+            off = (origin[1] - y) * along_x - (origin[0] - x) * along_y
+            if abs(traced - size) > 0.01 or abs(off) > _ON_BASELINE:
                 continue
-            if not x0 - 0.5 <= origin[0] <= x1:
+            if not (
+                x0 - 0.5 <= origin[0] <= x1 + 0.5
+                and y0 - 0.5 <= origin[1] <= y1 + 0.5
+            ):
                 continue
             outline = mupdf.fz_outline_glyph(font.this, glyph, identity)
             path = outline.m_internal
             box = path and mupdf.ll_fz_bound_path(
                 path, None, identity.internal()
             )
-            if box and box.y0 <= box.y1:  # a space has no ink
-                depths.append(baseline - box.y0 * size)
-        return max(depths, default=None)
+            if not box or box.y0 > box.y1:  # a space has no ink
+                continue
+            # The outline box is in ems with its ordinate upwards.
+            for right in (box.x0, box.x1):
+                for up in (box.y0, box.y1):
+                    across.append(
+                        origin[0] + size * (right * along_x + up * along_y)
+                    )
+                    down.append(
+                        origin[1] + size * (right * along_y - up * along_x)
+                    )
+        if not across:
+            return None
+        return min(across), min(down), max(across), max(down)
 
-    return lowest
+    return measured
 
 
 def _painted(path: dict[str, Any]) -> bool:
@@ -181,11 +221,11 @@ def _paths(page: Any, fitz: Any) -> Iterator[tuple[dict[str, Any], Any]]:
 
 def _elements(
     page: Any, fitz: Any
-) -> Iterator[tuple[str, str, _Box, str, tuple[float, ...] | None]]:
+) -> Iterator[tuple[str, str, _Box, str, _Line | None]]:
     """Yield ``(kind, excerpt, box, layer, line)`` of everything on ``page``.
 
-    ``line`` is ``(x0, x1, baseline, size)`` of an upright line of text,
-    whose box is still to be measured, and ``None`` for everything else.
+    ``line`` is the line of text whose box is still to be measured, and
+    ``None`` for everything else.
     """
     for kind, excerpt, box, line in _text_elements(page, fitz):
         yield kind, excerpt, box, "", line
@@ -344,7 +384,7 @@ def find_pdf_overflows(
             content = (left, top, width - right, height - bottom)
             if number in bleed_pages:
                 content = sheet
-            lowest_ink = _ink_reader(page, pymupdf)
+            ink_of = _ink_reader(page, pymupdf)
             for kind, excerpt, box, layer, line in _elements(page, pymupdf):
                 if _is_background(kind, box, sheet, slack):
                     continue
@@ -359,10 +399,7 @@ def find_pdf_overflows(
                         area = sheet
                     worst = _excess(box, sheet, area, slack)
                     if worst is not None and line is not None:
-                        ink = lowest_ink(line)
-                        if ink is None:
-                            ink = line[2] + _DESCENT * line[3]
-                        box = (box[0], box[1], box[2], ink)
+                        box = ink_of(line) or line.unread
                         worst = _excess(box, sheet, area, slack)
                 if worst is None:
                     continue
