@@ -117,7 +117,7 @@ def _ink_reader(page: Any, fitz: Any) -> Callable[[_Line], _Box | None]:
     identity = mupdf.FzMatrix()
 
     @functools.cache
-    def glyphs() -> list[tuple[Any, float, float, int]]:
+    def glyphs() -> list[tuple[Any, float, tuple[float, float], int]]:
         fonts = {}
         for entry in page.get_fonts(full=True):
             buffer = page.parent.extract_font(entry[0])[3]

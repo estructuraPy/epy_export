@@ -213,6 +213,8 @@ def test_an_identity_without_its_font_is_shown_disabled(monkeypatch) -> None:
         return resolve(layout)
 
     monkeypatch.setattr(_door, "resolve_fonts", fake)
+    # A look drawn by an earlier test is cached and would never ask for fonts.
+    ap.identity_look.cache_clear()
     gallery = AppearanceGallery(
         "identity", language="es", ids=["corporate", "academic"]
     )
